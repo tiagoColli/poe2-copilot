@@ -1,0 +1,48 @@
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. The project is a TypeScript pnpm monorepo that must run on
+            macOS and Windows. Context: the PR description, which states the ticket and its
+            acceptance criteria. Design notes and the tracker are not in this repository.
+
+            Check:
+            - correctness and edge cases, including Windows paths, line endings and shell use
+              in package.json scripts;
+            - the PR stays inside its ticket's acceptance criteria;
+            - each acceptance criterion has a test or check that proves it;
+            - no secrets or credentials in the diff;
+            - simplicity: small functions, no dead code, only comments that matter.
+
+            Leave inline comments only for real problems, each with the concrete failure it
+            causes. Finish with one short summary comment. If nothing is wrong, say so briefly.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

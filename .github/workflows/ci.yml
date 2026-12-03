@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Skips everything until the workspace exists (E0-01 removes this guard).
+      - id: workspace
+        shell: bash
+        run: echo "exists=$([ -f package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.workspace.outputs.exists == 'true'
+        uses: pnpm/setup@v3
+        with:
+          cache: true
+          require-lockfile: true
+
+      - if: steps.workspace.outputs.exists == 'true'
+        run: pnpm lint
+
+      - if: steps.workspace.outputs.exists == 'true'
+        run: pnpm typecheck
+
+      - if: steps.workspace.outputs.exists == 'true'
+        run: pnpm test
