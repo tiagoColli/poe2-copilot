@@ -11,11 +11,15 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:generate": "pnpm --filter @poe2/db generate",
+    "db:migrate": "pnpm --filter @poe2/db migrate",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "format": "prettier --write ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@poe2/core": "workspace:*",
+    "@poe2/db": "workspace:*",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",
