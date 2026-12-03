@@ -9,6 +9,10 @@
     "start": "node src/index.ts"
   },
   "dependencies": {
-    "@poe2/core": "workspace:*"
+    "@poe2/core": "workspace:*",
+    "@poe2/tools": "workspace:*"
+  },
+  "devDependencies": {
+    "zod": "^4.6.7"
   }
 }

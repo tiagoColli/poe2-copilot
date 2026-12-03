@@ -227,6 +227,13 @@ importers:
       '@poe2/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@poe2/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
+    devDependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/core:
     dependencies:
