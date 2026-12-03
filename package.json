@@ -10,6 +10,7 @@
     "lint": "eslint . && prettier --check .",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "db:reset": "docker compose down -v && docker compose up -d --wait",
     "format": "prettier --write ."
   },
   "devDependencies": {
