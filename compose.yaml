@@ -1,0 +1,24 @@
+name: poe2-copilot
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    environment:
+      # Local-only credentials for a database on this machine; not secrets.
+      POSTGRES_USER: poe2
+      POSTGRES_PASSWORD: poe2
+      POSTGRES_DB: poe2_dev
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'poe2', '-d', 'poe2_dev']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  pgdata: {}

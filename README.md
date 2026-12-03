@@ -24,6 +24,9 @@ fnm use
 itself to the version pinned in `package.json` (`packageManager`), so no
 corepack is needed.
 
+**Docker Desktop** (macOS and Windows) with Compose v2, for the local
+database.
+
 ## Install
 
 ```
@@ -35,12 +38,46 @@ Install fails on Node older than 26 on purpose (`engineStrict` in
 
 ## Commands
 
-| Command          | What it does                |
-| ---------------- | --------------------------- |
-| `pnpm lint`      | ESLint, then Prettier check |
-| `pnpm typecheck` | `tsc -b` over every package |
-| `pnpm test`      | Vitest across every package |
-| `pnpm format`    | Prettier write              |
+| Command                 | What it does                                             |
+| ----------------------- | -------------------------------------------------------- |
+| `pnpm lint`             | ESLint, then Prettier check                              |
+| `pnpm typecheck`        | `tsc -b` over every package                              |
+| `pnpm test`             | Vitest unit tests across every package; no Docker needed |
+| `pnpm test:integration` | `*.int.test.ts` files; needs the local database running  |
+| `pnpm db:reset`         | Deletes and recreates the local database (see below)     |
+| `pnpm format`           | Prettier write                                           |
+
+## Local database
+
+Postgres 18 with the `vector` extension, in Docker. Start it from the checkout
+you're working in:
+
+```
+docker compose up -d --wait
+```
+
+It listens on `localhost` only and has two databases, with local-only
+credentials (not secrets):
+
+- dev: `postgres://poe2:poe2@localhost:5432/poe2_dev`
+- test: `postgres://poe2:poe2@localhost:5432/poe2_test`
+
+Stop it with `docker compose stop`. Data stays in the `pgdata` volume.
+
+Always bring it up with `docker compose up -d --wait`, not `docker compose start`.
+Every checkout and worktree shares the same database, and a container created
+from a deleted worktree keeps that worktree's old mount until `up` recreates it.
+
+**Another port.** `POSTGRES_PORT` changes the host port. Export it in your
+shell, so the integration tests connect to the same port:
+
+- macOS: `export POSTGRES_PORT=55433`
+- PowerShell: `$env:POSTGRES_PORT = '55433'`
+
+**Reset.** `pnpm db:reset` deletes the dev **and** test data, then starts a
+fresh database. Nothing runs it automatically. Every checkout and worktree
+shares this one database, so a reset clears it for all of them. Changes to
+`docker/postgres/init/` take effect only after a reset.
 
 ## Layout
 
@@ -48,10 +85,12 @@ Install fails on Node older than 26 on purpose (`engineStrict` in
 | --------------- | ------------------------------- |
 | `packages/core` | `@poe2/core`, shared code       |
 | `apps/server`   | `@poe2/server`, the tool server |
+| `docker/`       | local database init scripts     |
+| `test/`         | repo-level integration tests    |
 
 ## Contributing
 
 `main` is protected. Work on a branch named `{type}/{ticket-id}/{short-description}`
-and open a pull request. CI (`pnpm lint`, `typecheck`, `test`) must pass on
-Ubuntu and Windows, every review thread must be resolved, and Claude reviews
-each pull request automatically.
+and open a pull request. CI must pass: `pnpm lint`, `typecheck` and `test` on
+Ubuntu and Windows, plus `pnpm test:integration` on Ubuntu. Every review thread
+must be resolved, and Claude reviews each pull request automatically.

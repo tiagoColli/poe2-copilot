@@ -31,3 +31,17 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+
+      - if: runner.os == 'Linux'
+        run: docker compose version
+
+      - name: Start Postgres
+        if: runner.os == 'Linux'
+        run: docker compose up -d --wait
+
+      - if: runner.os == 'Linux'
+        run: pnpm test:integration
+
+      - name: Postgres logs
+        if: failure() && runner.os == 'Linux'
+        run: docker compose logs db

@@ -1,7 +1,19 @@
-import { defineConfig } from 'vitest/config'
+import { globSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { configDefaults, defineConfig } from 'vitest/config'
+
+// One project per workspace package. `*.int.test.ts` needs Docker Postgres and
+// runs only through `pnpm test:integration`.
+const packageDirs = globSync('{packages,apps}/*/package.json', {
+  cwd: import.meta.dirname,
+}).map(file => dirname(file).replaceAll('\\', '/'))
 
 export default defineConfig({
   test: {
-    projects: ['packages/*', 'apps/*'],
+    exclude: [...configDefaults.exclude, '**/*.int.test.ts'],
+    projects: packageDirs.map(dir => ({
+      extends: true,
+      test: { name: dir, root: dir },
+    })),
   },
 })
