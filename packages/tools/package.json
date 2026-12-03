@@ -1,0 +1,12 @@
+{
+  "name": "@poe2/tools",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@poe2/core": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
