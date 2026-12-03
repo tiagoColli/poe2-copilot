@@ -1,3 +1,6 @@
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { configSchema, loadConfig, parseConfig, secretKeys } from './config.ts'
@@ -275,4 +278,37 @@ describe('log context', () => {
     expect(two).toMatchObject({ requestId: 'r-1', msg: 'two' })
     expect(two).not.toHaveProperty('leaked')
   })
+})
+
+describe('destination', () => {
+  const loggerUrl = pathToFileURL(join(import.meta.dirname, 'logger.ts')).href
+
+  function logFrom(destination: string, nodeEnv = 'test') {
+    const script = [
+      `import { createLogger } from ${JSON.stringify(loggerUrl)}`,
+      `const settings = { level: 'info', nodeEnv: '${nodeEnv}', secrets: {} }`,
+      `createLogger(settings${destination}).info('hello-fd')`,
+    ].join('\n')
+    return spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      timeout: 20_000,
+    })
+  }
+
+  test('writes to stdout by default', () => {
+    const result = logFrom('')
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(JSON.parse(result.stdout)).toMatchObject({ msg: 'hello-fd' })
+  })
+
+  test.each([['test'], ['development']])(
+    'writes to stderr only when given fd 2 (%s)',
+    nodeEnv => {
+      const result = logFrom(', 2', nodeEnv)
+      expect(result.status).toBe(0)
+      expect(result.stdout).toBe('')
+      expect(result.stderr).toContain('hello-fd')
+    },
+  )
 })

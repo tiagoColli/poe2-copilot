@@ -14,6 +14,12 @@ export const configSchema = z.object({
     .default('info'),
   DATABASE_URL: postgresUrl.optional(),
   TEST_DATABASE_URL: postgresUrl.optional(),
+  HTTP_PORT: z
+    .string()
+    .regex(/^\d{1,5}$/)
+    .transform(Number)
+    .pipe(z.number().int().max(65535))
+    .default(8787),
 })
 
 export type Config = z.infer<typeof configSchema>

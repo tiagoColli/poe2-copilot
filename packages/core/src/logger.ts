@@ -47,15 +47,18 @@ export function scrubEnvSecrets(env: Env, text: string): string {
 
 export function createLogger(
   settings: LoggerSettings,
-  destination?: DestinationStream,
+  destination?: DestinationStream | 1 | 2,
 ): Logger {
   const keys = Object.keys(settings.secrets)
   const scrub = scrubSecrets(Object.values(settings.secrets))
 
+  const target = destination ?? 1
   const stream =
     settings.nodeEnv === 'development'
-      ? pretty({ destination: destination ?? 1, sync: true })
-      : (destination ?? pino.destination(1))
+      ? pretty({ destination: target, sync: true })
+      : typeof target === 'number'
+        ? pino.destination({ fd: target, sync: true })
+        : target
 
   return pino(
     {
