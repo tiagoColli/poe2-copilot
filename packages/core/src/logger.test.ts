@@ -1,0 +1,236 @@
+import { describe, expect, test } from 'vitest'
+import { z } from 'zod'
+import { configSchema, loadConfig, parseConfig, secretKeys } from './config.ts'
+import {
+  createLogger,
+  loggerSettings,
+  scrubSecrets,
+  type LoggerSettings,
+} from './logger.ts'
+import { capture } from './test-capture.ts'
+
+const SECRET = 's3cr"et\\value-9f2c'
+const ESCAPED = JSON.stringify(SECRET).slice(1, -1)
+
+function settings(overrides: Partial<LoggerSettings> = {}): LoggerSettings {
+  return {
+    level: 'info',
+    nodeEnv: 'test',
+    secrets: { FAKE_SECRET: SECRET },
+    ...overrides,
+  }
+}
+
+function expectRedacted(output: string) {
+  expect(output).not.toContain(SECRET)
+  expect(output).not.toContain(ESCAPED)
+  expect(output).toContain('[REDACTED]')
+}
+
+describe('secret redaction', () => {
+  test('redacts a secret logged as its config field', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).info({ FAKE_SECRET: SECRET }, 'x')
+    expectRedacted(out.text())
+    expect(out.lines()[0]).toHaveProperty('FAKE_SECRET', '[REDACTED]')
+  })
+
+  test('redacts a secret logged under a renamed field', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).info({ apiKey: SECRET }, 'x')
+    expectRedacted(out.text())
+  })
+
+  test('redacts a secret in a nested header', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).info(
+      { req: { headers: { 'x-api-key': SECRET } } },
+      'x',
+    )
+    expectRedacted(out.text())
+  })
+
+  test('redacts a secret inside the message', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).info(`token ${SECRET} used`)
+    expectRedacted(out.text())
+  })
+
+  test('redacts a secret in an Error message and stack', () => {
+    const out = capture()
+    const log = createLogger(settings(), out.stream)
+    const err = new Error(`postgres://u:${SECRET}@db/x`)
+    log.error(err)
+    log.error({ err }, 'failed')
+    expectRedacted(out.text())
+    const [positional, field] = out.lines()
+    expect(positional).toHaveProperty(
+      'err.message',
+      'postgres://u:[REDACTED]@db/x',
+    )
+    expect(positional).toHaveProperty(
+      'err.stack',
+      expect.stringContaining('[REDACTED]'),
+    )
+    expect(field).toHaveProperty(
+      'err.stack',
+      expect.stringContaining('[REDACTED]'),
+    )
+  })
+
+  test('redacts a secret in a child logger binding', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).child({ k: SECRET }).info('x')
+    expectRedacted(out.text())
+  })
+
+  test('redacts a secret in pretty output', () => {
+    const out = capture()
+    createLogger(settings({ nodeEnv: 'development' }), out.stream).error(
+      new Error(SECRET),
+    )
+    const text = out.text()
+    expect(text.startsWith('{')).toBe(false)
+    expectRedacted(text)
+  })
+
+  test('redacts the JSON-escaped form of a secret', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).info({ note: SECRET }, 'x')
+    expect(out.text()).not.toContain(ESCAPED)
+    expect(out.lines()[0]).toHaveProperty('note', '[REDACTED]')
+  })
+
+  test('redacts the longest secret first', () => {
+    const out = capture()
+    const log = createLogger(
+      settings({ secrets: { SHORT: 'abc123', LONG: 'abc123xyz' } }),
+      out.stream,
+    )
+    log.info({ v: 'abc123xyz' }, 'x')
+    expect(out.lines()[0]).toHaveProperty('v', '[REDACTED]')
+  })
+
+  test('redacts every secret in one pass, even one inside [REDACTED]', () => {
+    const out = capture()
+    const log = createLogger(
+      settings({ secrets: { LONG: 'abc123', SHORT: 'RED' } }),
+      out.stream,
+    )
+    log.info({ v: 'abc123 RED' }, 'x')
+    expect(out.lines()[0]).toHaveProperty('v', '[REDACTED] [REDACTED]')
+  })
+
+  test('redacts the URL-encoded form of a secret', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).info(
+      { url: `postgres://u:${encodeURIComponent(SECRET)}@db/x` },
+      'x',
+    )
+    expect(out.text()).not.toContain(encodeURIComponent(SECRET))
+    expect(out.lines()[0]).toHaveProperty('url', 'postgres://u:[REDACTED]@db/x')
+  })
+
+  test('redacts its config field even when the value is not the secret', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).info(
+      { FAKE_SECRET: 'partial-1', headers: { FAKE_SECRET: 'partial-2' } },
+      'x',
+    )
+    expect(out.text()).not.toContain('partial-')
+    expect(out.lines()[0]).toMatchObject({
+      FAKE_SECRET: '[REDACTED]',
+      headers: { FAKE_SECRET: '[REDACTED]' },
+    })
+  })
+
+  test('writes plain pino JSON when there are no secrets', () => {
+    const out = capture()
+    createLogger(settings({ secrets: {} }), out.stream).info(
+      { v: '[REDACTED] abc' },
+      'x',
+    )
+    expect(out.lines()[0]).toMatchObject({ v: '[REDACTED] abc', msg: 'x' })
+  })
+
+  test('skips secrets that are unset or empty', () => {
+    const out = capture()
+    const log = createLogger(
+      settings({ secrets: { UNSET: undefined, EMPTY: '' } }),
+      out.stream,
+    )
+    log.info({ v: 'plain value' }, 'hello')
+    expect(out.lines()[0]).toMatchObject({ v: 'plain value', msg: 'hello' })
+    expect(out.text()).not.toContain('[REDACTED]')
+  })
+
+  test('scrubSecrets leaves a line without secrets unchanged', () => {
+    const line = '{"msg":"nothing here"}\n'
+    expect(scrubSecrets([SECRET, undefined, ''])?.(line)).toBe(line)
+  })
+
+  test('scrubSecrets returns no scrubber when every secret is unset', () => {
+    expect(scrubSecrets([undefined, ''])).toBeUndefined()
+  })
+
+  test('redacts a secret end to end: parseConfig → loggerSettings → createLogger', () => {
+    const testSchema = configSchema.extend({ FAKE_SECRET: z.string().min(1) })
+    const config = parseConfig(testSchema, {
+      NODE_ENV: 'test',
+      FAKE_SECRET: SECRET,
+    })
+    const out = capture()
+    createLogger(loggerSettings(config, ['FAKE_SECRET']), out.stream).info(
+      { apiKey: config.FAKE_SECRET },
+      'x',
+    )
+    expectRedacted(out.text())
+  })
+
+  test('loggerSettings defaults to secretKeys', () => {
+    const config = loadConfig({ LOG_LEVEL: 'warn', NODE_ENV: 'test' })
+    expect(loggerSettings(config)).toEqual({
+      level: 'warn',
+      nodeEnv: 'test',
+      secrets: Object.fromEntries(secretKeys.map(key => [key, config[key]])),
+    })
+  })
+})
+
+describe('output format', () => {
+  test('writes one JSON object per line in production and test', () => {
+    for (const nodeEnv of ['production', 'test'] as const) {
+      const out = capture()
+      const log = createLogger(settings({ nodeEnv, secrets: {} }), out.stream)
+      log.info('one')
+      log.warn('two')
+      const lines = out.lines()
+      expect(lines).toHaveLength(2)
+      for (const line of lines) {
+        expect(line).toHaveProperty('level')
+        expect(line).toHaveProperty('time')
+        expect(line).toHaveProperty('msg')
+      }
+    }
+  })
+
+  test('respects LOG_LEVEL', () => {
+    const out = capture()
+    const log = createLogger(settings({ level: 'warn' }), out.stream)
+    log.info('hidden')
+    log.warn('shown')
+    expect(out.lines().map(line => line.msg)).toEqual(['shown'])
+  })
+
+  test('writes pretty, non-JSON output when NODE_ENV is development', () => {
+    const out = capture()
+    createLogger(
+      settings({ nodeEnv: 'development', secrets: {} }),
+      out.stream,
+    ).info('hello')
+    const text = out.text()
+    expect(text).toContain('hello')
+    expect(text.startsWith('{')).toBe(false)
+    expect(() => JSON.parse(text) as unknown).toThrow()
+  })
+})

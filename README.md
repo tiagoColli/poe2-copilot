@@ -36,6 +36,35 @@ pnpm install
 Install fails on Node older than 26 on purpose (`engineStrict` in
 `pnpm-workspace.yaml`).
 
+## Configuration
+
+Copy the example file at the repo root:
+
+```
+cp .env.example .env
+```
+
+On Windows: `copy .env.example .env`.
+
+- Variables come from the real environment first, then from `.env` at the
+  repo root. Set `ENV_FILE` to load a different file (relative to the repo
+  root).
+- Without `NODE_ENV` the default is `production`, which writes JSON logs. Set
+  `NODE_ENV=development` for pretty logs.
+- An invalid value stops startup with a message that names the variable.
+- To add a secret, add it to the schema in `packages/core/src/config.ts` and
+  to `secretKeys`. It is then redacted from logs, both as a field and by
+  value (raw, JSON-escaped and URL-encoded). Other encodings, such as
+  base64 in a Basic auth header, are not caught: don't log them.
+- Wrap each request and job in `withLogContext({ requestId })` or
+  `withLogContext({ jobId })` so every log line inside carries the id.
+
+Run the server:
+
+```
+pnpm --filter @poe2/server start
+```
+
 ## Commands
 
 | Command                 | What it does                                             |
