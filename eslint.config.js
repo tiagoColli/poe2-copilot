@@ -4,16 +4,23 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig(
-  globalIgnores(['dist/', 'coverage/', 'data/']),
+  globalIgnores([
+    '**/dist/',
+    '**/coverage/',
+    'data/',
+    '.claude/',
+    'docs/',
+    'reports/',
+    'research/',
+    'research_notes/',
+    'tracker/',
+  ]),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
       parserOptions: {
-        projectService: {
-          allowDefaultProject: ['*.js', '*.ts'],
-          defaultProject: 'tsconfig.config.json',
-        },
+        projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
     },

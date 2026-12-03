@@ -7,12 +7,14 @@ research_notes/
 tracker/
 
 node_modules/
-data/
+/data/
 .env
 .env.*
 !.env.example
 .DS_Store
 dist/
+build/
+out/
 *.tsbuildinfo
 coverage/
 Thumbs.db

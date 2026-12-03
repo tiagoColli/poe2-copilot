@@ -20,7 +20,7 @@ fnm install
 fnm use
 ```
 
-**pnpm** 10 or newer installed globally (`npm install -g pnpm`). It switches
+**pnpm** 11 or newer installed globally (`npm install -g pnpm`). It switches
 itself to the version pinned in `package.json` (`packageManager`), so no
 corepack is needed.
 
