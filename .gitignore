@@ -1,0 +1,14 @@
+# Private: plans, tracker, research and docs stay local
+.claude/
+docs/
+reports/
+research/
+research_notes/
+tracker/
+
+node_modules/
+data/
+.env
+.env.*
+!.env.example
+.DS_Store
