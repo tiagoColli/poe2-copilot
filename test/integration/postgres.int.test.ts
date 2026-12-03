@@ -1,0 +1,44 @@
+import pg from 'pg'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+
+const port = process.env['POSTGRES_PORT'] ?? '5432'
+
+describe.each([
+  { label: 'dev', database: 'poe2_dev' },
+  { label: 'test', database: 'poe2_test' },
+])('$label database', ({ database }) => {
+  const client = new pg.Client({
+    connectionString: `postgres://poe2:poe2@localhost:${port}/${database}`,
+  })
+
+  beforeAll(async () => {
+    await client.connect()
+  })
+
+  afterAll(async () => {
+    await client.end()
+  })
+
+  test('connects to its own database', async () => {
+    const { rows } = await client.query<{ name: string }>(
+      'select current_database() as name',
+    )
+    expect(rows[0]?.name).toBe(database)
+  })
+
+  test('has the vector extension installed', async () => {
+    const { rows } = await client.query(
+      "select 1 from pg_extension where extname = 'vector'",
+    )
+    expect(rows).toHaveLength(1)
+  })
+
+  test('runs Postgres 18', async () => {
+    const { rows } = await client.query<{ version: string }>(
+      "select current_setting('server_version_num') as version",
+    )
+    const version = Number(rows[0]?.version)
+    expect(version).toBeGreaterThanOrEqual(180000)
+    expect(version).toBeLessThan(190000)
+  })
+})
