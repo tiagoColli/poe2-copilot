@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "poe2": {
+      "command": "node",
+      "args": ["apps/server/src/stdio.ts"]
+    }
+  }
+}

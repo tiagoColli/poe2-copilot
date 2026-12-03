@@ -6,13 +6,17 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "start": "node src/index.ts"
+    "start": "node src/index.ts",
+    "mcp": "node src/stdio.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@poe2/core": "workspace:*",
     "@poe2/tools": "workspace:*"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "zod": "^4.6.7"
   }
 }
