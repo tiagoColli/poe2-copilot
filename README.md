@@ -70,6 +70,39 @@ Run the server:
 pnpm --filter @poe2/server start
 ```
 
+It serves `http://127.0.0.1:8787` (`HTTP_PORT` changes the port). It listens
+on `127.0.0.1` only and has no auth yet, so never expose it.
+
+## Tools and MCP
+
+A tool is a name, a description, a zod input schema and a handler. Every tool
+lives in `packages/tools/src/`: add one file there and one entry in the list in
+`packages/tools/src/index.ts`. The same tools are served three ways:
+
+| Transport           | Where                                                 |
+| ------------------- | ----------------------------------------------------- |
+| MCP over stdio      | `pnpm --filter @poe2/server mcp`, used by `.mcp.json` |
+| MCP Streamable HTTP | `POST http://127.0.0.1:8787/mcp`                      |
+| JSON over HTTP      | `GET /tools`, `POST /tools/:name` with a JSON body    |
+
+`POST /tools/:name` answers `200 { result }`, `400` for invalid input or JSON,
+`404` for an unknown tool, `422 { message }` when the tool refuses the call and
+`500 { requestId }` when it fails. The request id matches the server's log line.
+
+**Claude Code.** The repo's `.mcp.json` registers the `poe2` server. Start
+Claude Code **at the repo or worktree root**: the server path in `.mcp.json` is
+relative to the folder Claude Code starts in. Approve the `poe2` server once
+when asked. Claude Code runs `node` from its own environment, so that must be
+Node 26 (`fnm default 26`).
+
+- The `ping` tool answers `{ pong: true, at }` and echoes an optional
+  `message`. It is not the MCP protocol's own `ping` request.
+- Each tool call writes one `tool call` log line with `tool`, `transport`,
+  `durationMs`, `ok` and `requestId`, never the input or the result. In stdio
+  mode logs go to stderr, since stdout carries the protocol.
+- Over MCP, the SDK answers an unknown tool name itself with a protocol error,
+  so that call writes no `tool call` line. Over HTTP it is logged.
+
 ## Commands
 
 | Command                 | What it does                                             |
@@ -122,13 +155,14 @@ shares this one database, so a reset clears it for all of them. Changes to
 
 ## Layout
 
-| Path            | What                            |
-| --------------- | ------------------------------- |
-| `packages/core` | `@poe2/core`, shared code       |
-| `packages/db`   | `@poe2/db`, schema, migrations  |
-| `apps/server`   | `@poe2/server`, the tool server |
-| `docker/`       | local database init scripts     |
-| `test/`         | repo-level integration tests    |
+| Path             | What                             |
+| ---------------- | -------------------------------- |
+| `packages/core`  | `@poe2/core`, shared code        |
+| `packages/db`    | `@poe2/db`, schema, migrations   |
+| `packages/tools` | `@poe2/tools`, the tool registry |
+| `apps/server`    | `@poe2/server`, the tool server  |
+| `docker/`        | local database init scripts      |
+| `test/`          | repo-level integration tests     |
 
 A new package must be added to `references` in the root `tsconfig.json`, or
 `tsc -b` skips it.
