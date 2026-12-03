@@ -60,7 +60,7 @@ export function createLogger(
   return pino(
     {
       level: settings.level,
-      mixin: () => logContext(),
+      mixin: () => ({ ...logContext() }),
       ...(keys.length > 0 && {
         redact: { paths: keys.flatMap(k => [k, `*.${k}`]), censor: REDACTED },
       }),

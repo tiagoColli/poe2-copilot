@@ -8,6 +8,7 @@ import {
   scrubSecrets,
   type LoggerSettings,
 } from './logger.ts'
+import { withLogContext } from './log-context.ts'
 import { capture } from './test-capture.ts'
 
 const SECRET = 's3cr"et\\value-9f2c'
@@ -258,5 +259,20 @@ describe('output format', () => {
     expect(text).toContain('hello')
     expect(text.startsWith('{')).toBe(false)
     expect(() => JSON.parse(text) as unknown).toThrow()
+  })
+})
+
+describe('log context', () => {
+  test('fields of one line do not leak into the next line of the same context', () => {
+    const out = capture()
+    const log = createLogger(settings({ secrets: {} }), out.stream)
+    withLogContext({ requestId: 'r-1' }, () => {
+      log.info({ leaked: 'first-line-only' }, 'one')
+      log.info('two')
+    })
+    const [one, two] = out.lines()
+    expect(one).toMatchObject({ requestId: 'r-1', leaked: 'first-line-only' })
+    expect(two).toMatchObject({ requestId: 'r-1', msg: 'two' })
+    expect(two).not.toHaveProperty('leaked')
   })
 })
