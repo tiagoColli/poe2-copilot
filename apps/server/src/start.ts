@@ -5,6 +5,7 @@ import {
   loadConfig,
   loadEnvFile,
   loggerSettings,
+  scrubEnvSecrets,
 } from '@poe2/core'
 
 export type StartOptions = {
@@ -12,6 +13,10 @@ export type StartOptions = {
   root?: string | undefined
   destination?: Parameters<typeof createLogger>[1]
   stderr?: (message: string) => void
+}
+
+function stackOf(error: unknown): string {
+  return error instanceof Error ? (error.stack ?? error.message) : String(error)
 }
 
 export function start({
@@ -29,8 +34,11 @@ export function start({
     )
     return 0
   } catch (error) {
-    if (!(error instanceof ConfigError)) throw error
-    stderr(error.message)
+    if (error instanceof ConfigError) {
+      stderr(error.message)
+      return 1
+    }
+    stderr(scrubEnvSecrets(env, stackOf(error)))
     return 1
   }
 }

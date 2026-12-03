@@ -4,6 +4,7 @@ import { configSchema, loadConfig, parseConfig, secretKeys } from './config.ts'
 import {
   createLogger,
   loggerSettings,
+  scrubEnvSecrets,
   scrubSecrets,
   type LoggerSettings,
 } from './logger.ts'
@@ -185,6 +186,31 @@ describe('secret redaction', () => {
       'x',
     )
     expectRedacted(out.text())
+  })
+
+  test('DATABASE_URL inside a logged error is redacted', () => {
+    const url = 'postgres://poe2:pw-db-31@db.example:5432/poe2_dev'
+    const out = capture()
+    const log = createLogger(
+      loggerSettings(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url })),
+      out.stream,
+    )
+    log.error({ err: new Error(`connect failed: ${url}`) }, 'db down')
+    expect(out.text()).not.toContain(url)
+    expect(out.lines()[0]).toHaveProperty(
+      'err.message',
+      'connect failed: [REDACTED]',
+    )
+  })
+
+  test.each(secretKeys)('scrubEnvSecrets redacts %s by value', key => {
+    const url = `postgres://u:pw-${key}@h/db`
+    const text = scrubEnvSecrets({ [key]: url }, `failed: ${url}`)
+    expect(text).toBe('failed: [REDACTED]')
+  })
+
+  test('scrubEnvSecrets leaves text alone when no secret is set', () => {
+    expect(scrubEnvSecrets({}, 'plain')).toBe('plain')
   })
 
   test('loggerSettings defaults to secretKeys', () => {

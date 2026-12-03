@@ -3,7 +3,13 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
-import { ConfigError, configSchema, loadConfig, parseConfig } from './config.ts'
+import {
+  ConfigError,
+  configSchema,
+  loadConfig,
+  parseConfig,
+  secretKeys,
+} from './config.ts'
 import { findRepoRoot } from './env-file.ts'
 
 function configError(fn: () => unknown): ConfigError {
@@ -65,6 +71,43 @@ describe('loadConfig', () => {
     expect(() => {
       config.LOG_LEVEL = 'x'
     }).toThrow(TypeError)
+  })
+})
+
+describe('database URLs', () => {
+  test('accepts DATABASE_URL and TEST_DATABASE_URL as postgres URLs', () => {
+    const config = loadConfig({
+      DATABASE_URL: 'postgres://u:p@h:5432/db',
+      TEST_DATABASE_URL: 'postgresql://h/db_test',
+    })
+    expect(config.DATABASE_URL).toBe('postgres://u:p@h:5432/db')
+    expect(config.TEST_DATABASE_URL).toBe('postgresql://h/db_test')
+  })
+
+  test('leaves both URLs undefined when unset or empty', () => {
+    const config = loadConfig({ DATABASE_URL: '' })
+    expect(config.DATABASE_URL).toBeUndefined()
+    expect(config.TEST_DATABASE_URL).toBeUndefined()
+  })
+
+  test.each([
+    { key: 'DATABASE_URL', value: 'localhost:5432/db-x7' },
+    { key: 'TEST_DATABASE_URL', value: 'mysql://u:pw-q4@h/db' },
+    { key: 'DATABASE_URL', value: 'http://postgres.example/db' },
+    { key: 'DATABASE_URL', value: 'xpostgres://h/db' },
+    { key: 'DATABASE_URL', value: 'postgres://u:pw-q4@h:abc/db' },
+  ])(
+    'rejects $key that is not a postgres URL, without echoing it',
+    ({ key, value }) => {
+      const error = configError(() => loadConfig({ [key]: value }))
+      expect(error.message).toContain(`  ${key}: must be a postgres:// URL`)
+      expect(error.message).not.toContain(value)
+      expect(error.message).not.toContain('pw-q4')
+    },
+  )
+
+  test('marks both URLs as secrets', () => {
+    expect(secretKeys).toEqual(['DATABASE_URL', 'TEST_DATABASE_URL'])
   })
 })
 

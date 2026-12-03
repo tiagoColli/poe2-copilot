@@ -5,7 +5,7 @@ import {
   type Logger,
 } from 'pino'
 import pretty from 'pino-pretty'
-import { secretKeys, type Config } from './config.ts'
+import { secretKeys, type Config, type Env } from './config.ts'
 import { logContext } from './log-context.ts'
 
 export type { Logger }
@@ -38,6 +38,11 @@ export function scrubSecrets(
   const ordered = [...forms].sort((a, b) => b.length - a.length)
   const pattern = new RegExp(ordered.map(escapeRegExp).join('|'), 'g')
   return line => line.replace(pattern, REDACTED)
+}
+
+export function scrubEnvSecrets(env: Env, text: string): string {
+  const scrub = scrubSecrets(secretKeys.map(key => env[key]))
+  return scrub ? scrub(text) : text
 }
 
 export function createLogger(
@@ -75,9 +80,14 @@ type StringKeys<C> = {
 }[keyof C] &
   string
 
+export function loggerSettings(config: Readonly<Config>): LoggerSettings
 export function loggerSettings<C extends LoggerConfig>(
   config: C,
-  keys: readonly StringKeys<C>[] = secretKeys,
+  keys: readonly StringKeys<C>[],
+): LoggerSettings
+export function loggerSettings(
+  config: LoggerConfig & Readonly<Record<string, unknown>>,
+  keys: readonly string[] = secretKeys,
 ): LoggerSettings {
   const secrets: Record<string, string | undefined> = {}
   for (const key of keys) secrets[key] = config[key] as string | undefined

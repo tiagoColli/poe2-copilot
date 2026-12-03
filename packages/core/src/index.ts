@@ -14,6 +14,8 @@ export { logContext, withLogContext, type LogContext } from './log-context.ts'
 export {
   createLogger,
   loggerSettings,
+  scrubEnvSecrets,
+  scrubSecrets,
   type Logger,
   type LoggerSettings,
 } from './logger.ts'
