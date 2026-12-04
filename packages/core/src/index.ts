@@ -22,3 +22,5 @@ export {
   type Logger,
   type LoggerSettings,
 } from './logger.ts'
+export * from './http/index.ts'
+export { appVersion } from './version.ts'

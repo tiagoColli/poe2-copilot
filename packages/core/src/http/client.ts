@@ -1,0 +1,161 @@
+import { AsyncResource } from 'node:async_hooks'
+import { Agent, errors, interceptors, type Dispatcher } from 'undici'
+import type { Config } from '../config.ts'
+import type { Logger } from '../logger.ts'
+import { appVersion } from '../version.ts'
+import {
+  defaultClock,
+  type CallContext,
+  type Clock,
+  type LogLevel,
+} from './context.ts'
+import { HttpAuthError, HttpRequestError, HttpStatusError } from './errors.ts'
+import { rateLimitInterceptor } from './interceptors/rate-limit.ts'
+import { userAgentInterceptor } from './interceptors/user-agent.ts'
+import { createLimiter } from './limiter.ts'
+import { createRetryCallback, MAX_RETRIES } from './retry-policy.ts'
+import {
+  defaultSources,
+  type DefaultSource,
+  type SourceSettings,
+} from './sources.ts'
+import { scrubUrl } from './url.ts'
+
+export type HttpRequestInit = {
+  method?: Dispatcher.HttpMethod
+  headers?: Record<string, string>
+  body?: string | Buffer | Uint8Array
+  endpoint?: string
+  maxWaitMs?: number
+  signal?: AbortSignal
+}
+
+export type HttpResponse = Dispatcher.ResponseData
+
+export type HttpClient<S extends string = DefaultSource> = {
+  request(
+    source: S,
+    url: string | URL,
+    init?: HttpRequestInit,
+  ): Promise<HttpResponse>
+  get(
+    source: S,
+    url: string | URL,
+    init?: Omit<HttpRequestInit, 'method'>,
+  ): Promise<HttpResponse>
+  close(): Promise<void>
+}
+
+export type HttpClientOptions<S extends string> = {
+  config: Pick<Config, 'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS'>
+  logger: Logger
+  sources?: Readonly<Record<S, SourceSettings>>
+  dispatcher?: Dispatcher
+  clock?: Clock
+  version?: string
+}
+
+const RETRY_STATUSES = [429, 502, 503, 504]
+
+function parseUrl(source: string, url: string | URL): URL {
+  try {
+    return new URL(url)
+  } catch {
+    throw new HttpRequestError(source, `${source}: invalid URL`)
+  }
+}
+
+export function userAgent(version: string, contact: string): string {
+  return `poe2-copilot/${version} (contact: ${contact})`
+}
+
+export function createHttpClient<S extends string = DefaultSource>({
+  config,
+  logger,
+  sources = defaultSources as unknown as Readonly<Record<S, SourceSettings>>,
+  dispatcher,
+  clock = defaultClock,
+  version = appVersion(),
+}: HttpClientOptions<S>): HttpClient<S> {
+  const base = dispatcher ?? new Agent()
+  const limiter = createLimiter({ clock, sources })
+  const composed = base.compose(
+    userAgentInterceptor(userAgent(version, config.HTTP_CONTACT)),
+    rateLimitInterceptor({ limiter, clock }),
+    interceptors.retry({
+      retry: createRetryCallback({ clock }),
+      maxRetries: MAX_RETRIES,
+      statusCodes: RETRY_STATUSES,
+    }),
+  )
+
+  async function request(
+    source: S,
+    url: string | URL,
+    init: HttpRequestInit = {},
+  ): Promise<HttpResponse> {
+    if (!Object.hasOwn(sources, source)) {
+      throw new HttpRequestError(source, `${source}: unknown HTTP source`)
+    }
+    const target = parseUrl(source, url)
+    const method = init.method ?? 'GET'
+    const scrubbed = scrubUrl(target)
+    const log = AsyncResource.bind(
+      (level: LogLevel, fields: Record<string, unknown>) => {
+        logger[level](fields, 'http request')
+      },
+    )
+    const ctx: CallContext = {
+      source,
+      endpoint: init.endpoint ?? 'default',
+      method,
+      url: scrubbed,
+      maxWaitMs:
+        init.maxWaitMs ?? sources[source].maxWaitMs ?? config.HTTP_MAX_WAIT_MS,
+      waitedMs: 0,
+      attempt: 0,
+      log,
+    }
+    const options: Dispatcher.RequestOptions & { poe2: CallContext } = {
+      origin: target.origin,
+      path: `${target.pathname}${target.search}`,
+      method,
+      headers: init.headers ?? {},
+      poe2: ctx,
+      ...(init.body === undefined ? {} : { body: init.body }),
+      ...(init.signal === undefined ? {} : { signal: init.signal }),
+    }
+
+    let response: HttpResponse
+    try {
+      response = await composed.request(options)
+    } catch (error) {
+      if (
+        error instanceof errors.RequestRetryError &&
+        RETRY_STATUSES.includes(error.statusCode)
+      ) {
+        throw new HttpStatusError(
+          source,
+          error.statusCode,
+          ctx.attempt,
+          scrubbed,
+        )
+      }
+      throw error
+    }
+    if (response.statusCode === 401 || response.statusCode === 403) {
+      await response.body.dump()
+      throw new HttpAuthError(source, response.statusCode, scrubbed)
+    }
+    return response
+  }
+
+  return {
+    request,
+    get: (source, url, init = {}) =>
+      request(source, url, { ...init, method: 'GET' }),
+    async close() {
+      if (dispatcher === undefined) await base.close()
+    },
+  }
+}
