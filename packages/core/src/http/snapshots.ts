@@ -1,0 +1,267 @@
+import { readFile } from 'node:fs/promises'
+import { SnapshotAgent, type Dispatcher } from 'undici'
+import { z } from 'zod'
+
+/**
+ * SnapshotAgent stores exactly the request headers it matches on, and an
+ * empty list means "match every header", so this list is never empty.
+ */
+export const SNAPSHOT_REQUEST_HEADERS: readonly string[] = ['accept']
+
+export const SNAPSHOT_RESPONSE_HEADERS: readonly string[] = [
+  'content-type',
+  'etag',
+  'last-modified',
+  'cache-control',
+  'age',
+]
+
+const headersSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.array(z.string())]),
+)
+
+const responseSchema = z.looseObject({
+  statusCode: z.number(),
+  headers: headersSchema,
+  body: z.string(),
+  trailers: headersSchema.optional(),
+})
+
+const entrySchema = z.looseObject({
+  request: z.looseObject({
+    method: z.string(),
+    url: z.string(),
+    headers: headersSchema,
+    body: z.string().optional(),
+  }),
+  responses: z.array(responseSchema),
+})
+
+const fileSchema = z.array(z.looseObject({ snapshot: entrySchema }))
+
+type SnapshotHeaders = Record<string, string | string[]>
+
+export type SnapshotResponse = {
+  statusCode: number
+  headers: SnapshotHeaders
+  body: string
+  trailers?: SnapshotHeaders | undefined
+}
+
+export type SnapshotEntry = {
+  request: {
+    method: string
+    url: string
+    headers: SnapshotHeaders
+    body?: string | undefined
+  }
+  responses: SnapshotResponse[]
+}
+
+export type SaveResult = { saved: true } | { saved: false; reason: string }
+
+export type SnapshotRecorder = {
+  dispatcher: Dispatcher
+  /** Saves what was recorded since the last save, then forgets it. */
+  save(file: string): Promise<SaveResult>
+  close(): Promise<void>
+}
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+
+function isBase64(text: string): boolean {
+  return text.length % 4 === 0 && BASE64.test(text)
+}
+
+function urlProblems(url: string): string[] {
+  const parsed = URL.parse(url)
+  if (parsed === null) return ['request URL is not valid']
+  return parsed.username === '' && parsed.password === ''
+    ? []
+    : ['request URL holds credentials']
+}
+
+function notIn(allowed: readonly string[], headers: object): string[] {
+  return Object.keys(headers).filter(
+    name => !allowed.includes(name.toLowerCase()),
+  )
+}
+
+function contentEncoding(response: SnapshotResponse): string | undefined {
+  const entry = Object.entries(response.headers).find(
+    ([name]) => name.toLowerCase() === 'content-encoding',
+  )
+  return entry === undefined ? undefined : String(entry[1])
+}
+
+/** Why a recording must not be saved, or undefined when it may be. */
+export function recordingProblem(
+  entries: readonly SnapshotEntry[],
+): string | undefined {
+  if (entries.length === 0) return 'recorded no request'
+  const [entry] = entries
+  if (entries.length > 1 || entry === undefined) {
+    return `recorded ${String(entries.length)} requests`
+  }
+  const [response] = entry.responses
+  if (entry.responses.length !== 1 || response === undefined) {
+    const statuses = entry.responses.map(each => each.statusCode).join(', ')
+    return `recorded ${String(entry.responses.length)} responses (${statuses})`
+  }
+  if (response.statusCode !== 200) {
+    return `status ${String(response.statusCode)}`
+  }
+  const encoding = contentEncoding(response)
+  return encoding === undefined
+    ? undefined
+    : `the response is compressed (content-encoding: ${encoding})`
+}
+
+export function trimForStorage<E extends SnapshotEntry>(entry: E): E {
+  return {
+    ...entry,
+    responses: entry.responses.map(response => ({
+      ...response,
+      headers: Object.fromEntries(
+        Object.entries(response.headers).filter(([name]) =>
+          SNAPSHOT_RESPONSE_HEADERS.includes(name.toLowerCase()),
+        ),
+      ),
+      trailers: {},
+    })),
+  }
+}
+
+function responseProblems(response: SnapshotResponse): string[] {
+  return [
+    ...(response.statusCode === 200
+      ? []
+      : [`status ${String(response.statusCode)}`]),
+    ...notIn(SNAPSHOT_RESPONSE_HEADERS, response.headers).map(
+      name => `response header not allowed: ${name}`,
+    ),
+    ...Object.keys(response.trailers ?? {}).map(
+      name => `trailer not allowed: ${name}`,
+    ),
+    ...(isBase64(response.body) ? [] : ['body is not base64']),
+  ]
+}
+
+function entryProblems({ request, responses }: SnapshotEntry): string[] {
+  return [
+    ...(request.method === 'GET' ? [] : [`method ${request.method}`]),
+    ...urlProblems(request.url),
+    ...((request.body ?? '') === '' ? [] : ['request body not allowed']),
+    ...notIn(SNAPSHOT_REQUEST_HEADERS, request.headers).map(
+      name => `request header not allowed: ${name}`,
+    ),
+    ...(responses.length === 1
+      ? []
+      : [`expected 1 response, found ${String(responses.length)}`]),
+    ...responses.flatMap(responseProblems),
+  ]
+}
+
+/** Every rule a parsed snapshot file breaks. Empty when it breaks none. */
+export function snapshotFileProblems(parsed: unknown): string[] {
+  const file = fileSchema.safeParse(parsed)
+  if (!file.success) return ['not a snapshot list']
+  if (file.data.length === 0) return ['no entry']
+  return [
+    ...(file.data.length === 1
+      ? []
+      : [`expected 1 entry, found ${String(file.data.length)}`]),
+    ...file.data.flatMap(({ snapshot }) => entryProblems(snapshot)),
+  ]
+}
+
+function forbiddenProblem(
+  entries: readonly SnapshotEntry[],
+  forbidden: readonly string[],
+): string | undefined {
+  const values = forbidden.filter(value => value !== '')
+  const holds = (text: string) => values.some(value => text.includes(value))
+  for (const { request, responses } of entries) {
+    if (holds(request.url)) {
+      return 'the recorded URL holds a value that must not be stored'
+    }
+    for (const response of responses) {
+      if (holds(Buffer.from(response.body, 'base64').toString('utf8'))) {
+        return 'the recorded body holds a value that must not be stored'
+      }
+    }
+  }
+  return undefined
+}
+
+/**
+ * `forbidden` lists values that must never reach a file, such as the contact
+ * sent in the User-Agent: a recording whose URL or body holds one is refused.
+ */
+export function createSnapshotRecorder({
+  forbidden = [],
+}: { forbidden?: readonly string[] } = {}): SnapshotRecorder {
+  const agent = new SnapshotAgent({
+    mode: 'record',
+    matchHeaders: [...SNAPSHOT_REQUEST_HEADERS],
+  })
+  return {
+    dispatcher: agent,
+    async save(file) {
+      const live = agent.getRecorder().getSnapshots() as SnapshotEntry[]
+      const reason = recordingProblem(live) ?? forbiddenProblem(live, forbidden)
+      try {
+        if (reason !== undefined) return { saved: false, reason }
+        for (const entry of live) Object.assign(entry, trimForStorage(entry))
+        await agent.saveSnapshots(file)
+        return { saved: true }
+      } finally {
+        agent.clearSnapshots()
+      }
+    },
+    close: () => agent.close(),
+  }
+}
+
+async function readSnapshotFile(file: string): Promise<unknown> {
+  let text: string
+  try {
+    text = await readFile(file, 'utf8')
+  } catch (error) {
+    const code = (error as { code?: unknown }).code
+    throw new Error(`snapshot file ${file} cannot be read (${String(code)})`, {
+      cause: error,
+    })
+  }
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    throw new Error(`snapshot file ${file} is not valid JSON`)
+  }
+}
+
+/**
+ * A dispatcher that replays one snapshot file and never touches the network.
+ * A request the file does not hold fails with "No snapshot found".
+ */
+export async function createPlaybackAgent(file: string): Promise<Dispatcher> {
+  const problems = snapshotFileProblems(await readSnapshotFile(file))
+  if (problems.length > 0) {
+    throw new Error(
+      `snapshot file ${file} breaks the fixture rules: ${problems.join('; ')}`,
+    )
+  }
+  const agent = new SnapshotAgent({
+    mode: 'playback',
+    snapshotPath: file,
+    matchHeaders: [...SNAPSHOT_REQUEST_HEADERS],
+  })
+  try {
+    await agent.loadSnapshots()
+  } catch (error) {
+    await agent.close()
+    throw error
+  }
+  return agent
+}
