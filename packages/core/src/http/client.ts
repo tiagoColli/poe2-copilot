@@ -9,6 +9,9 @@ import {
   type Clock,
   type LogLevel,
 } from './context.ts'
+import { cachedGet } from './cache.ts'
+import { fetchedAtFrom } from './cache-policy.ts'
+import type { HttpCacheStore } from './cache-store.ts'
 import { HttpAuthError, HttpRequestError, HttpStatusError } from './errors.ts'
 import { rateLimitInterceptor } from './interceptors/rate-limit.ts'
 import { userAgentInterceptor } from './interceptors/user-agent.ts'
@@ -30,7 +33,24 @@ export type HttpRequestInit = {
   signal?: AbortSignal
 }
 
-export type HttpResponse = Dispatcher.ResponseData
+export type HttpResponse = Dispatcher.ResponseData & { fetchedAt: Date }
+
+export type CachedGetInit = Omit<HttpRequestInit, 'method' | 'body'>
+
+export type CachedResponse = {
+  statusCode: number
+  headers: Dispatcher.ResponseData['headers']
+  body: Buffer
+  fetchedAt: Date
+  cache: 'hit' | 'miss' | 'revalidated' | 'bypass'
+}
+
+export type HttpCacheOptions = {
+  store: HttpCacheStore
+  revalidateWindowMs?: number
+  maxEntryBytes?: number
+  storeTimeoutMs?: number
+}
 
 export type HttpClient<S extends string = DefaultSource> = {
   request(
@@ -43,6 +63,11 @@ export type HttpClient<S extends string = DefaultSource> = {
     url: string | URL,
     init?: Omit<HttpRequestInit, 'method'>,
   ): Promise<HttpResponse>
+  getCached(
+    source: S,
+    url: string | URL,
+    init?: CachedGetInit,
+  ): Promise<CachedResponse>
   close(): Promise<void>
 }
 
@@ -53,11 +78,19 @@ export type HttpClientOptions<S extends string> = {
   dispatcher?: Dispatcher
   clock?: Clock
   version?: string
+  cache?: HttpCacheOptions
 }
 
 const RETRY_STATUSES = [429, 502, 503, 504]
 
-function parseUrl(source: string, url: string | URL): URL {
+function resolveTarget(
+  sources: Readonly<Record<string, SourceSettings>>,
+  source: string,
+  url: string | URL,
+): URL {
+  if (!Object.hasOwn(sources, source)) {
+    throw new HttpRequestError(source, `${source}: unknown HTTP source`)
+  }
   try {
     return new URL(url)
   } catch {
@@ -76,6 +109,7 @@ export function createHttpClient<S extends string = DefaultSource>({
   dispatcher,
   clock = defaultClock,
   version = appVersion(),
+  cache,
 }: HttpClientOptions<S>): HttpClient<S> {
   const base = dispatcher ?? new Agent()
   const limiter = createLimiter({ clock, sources })
@@ -94,10 +128,7 @@ export function createHttpClient<S extends string = DefaultSource>({
     url: string | URL,
     init: HttpRequestInit = {},
   ): Promise<HttpResponse> {
-    if (!Object.hasOwn(sources, source)) {
-      throw new HttpRequestError(source, `${source}: unknown HTTP source`)
-    }
-    const target = parseUrl(source, url)
+    const target = resolveTarget(sources, source, url)
     const method = init.method ?? 'GET'
     const scrubbed = scrubUrl(target)
     const log = AsyncResource.bind(
@@ -126,7 +157,7 @@ export function createHttpClient<S extends string = DefaultSource>({
       ...(init.signal === undefined ? {} : { signal: init.signal }),
     }
 
-    let response: HttpResponse
+    let response: Dispatcher.ResponseData
     try {
       response = await composed.request(options)
     } catch (error) {
@@ -143,17 +174,33 @@ export function createHttpClient<S extends string = DefaultSource>({
       }
       throw error
     }
+    const fetchedAt = fetchedAtFrom(response.headers, clock.now())
     if (response.statusCode === 401 || response.statusCode === 403) {
       await response.body.dump()
       throw new HttpAuthError(source, response.statusCode, scrubbed)
     }
-    return response
+    return Object.assign(response, { fetchedAt })
+  }
+
+  const cacheDeps = {
+    request,
+    sources,
+    store: cache?.store,
+    clock,
+    logger,
+    revalidateWindowMs: cache?.revalidateWindowMs ?? 3_600_000,
+    maxEntryBytes: cache?.maxEntryBytes ?? 5 * 1024 * 1024,
+    storeTimeoutMs: cache?.storeTimeoutMs ?? 1000,
   }
 
   return {
     request,
     get: (source, url, init = {}) =>
       request(source, url, { ...init, method: 'GET' }),
+    async getCached(source, url, init = {}) {
+      const target = resolveTarget(sources, source, url)
+      return cachedGet(cacheDeps, source, target, init)
+    },
     async close() {
       if (dispatcher === undefined) await base.close()
     },

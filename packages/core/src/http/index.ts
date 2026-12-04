@@ -1,6 +1,15 @@
+export { cacheTtlMs } from './cache-policy.ts'
+export type {
+  HttpCacheEntry,
+  HttpCacheKey,
+  HttpCacheStore,
+} from './cache-store.ts'
 export {
   createHttpClient,
   userAgent,
+  type CachedGetInit,
+  type CachedResponse,
+  type HttpCacheOptions,
   type HttpClient,
   type HttpClientOptions,
   type HttpRequestInit,
