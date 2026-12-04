@@ -6,3 +6,11 @@ export {
   type SourceEndpoint,
   type SourceEndpoints,
 } from './define.ts'
+export {
+  formatIssuePath,
+  SourceError,
+  SourceResponseError,
+  SourceSchemaError,
+  type SourceIssue,
+} from './errors.ts'
+export { fetchSource, type SourceHttp, type SourceResult } from './fetch.ts'
