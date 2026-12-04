@@ -1,0 +1,6 @@
+{
+  "name": "poe2",
+  "version": "0.1.0",
+  "description": "Routes Path of Exile 2 questions to specialist skills that use the poe2 MCP tools",
+  "author": { "name": "tiagoColli" }
+}
