@@ -1,4 +1,6 @@
+import { pgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, test } from 'vitest'
+import { bytea } from './columns.ts'
 import { createTableSql, fixtureTable } from './test-fixture.ts'
 
 describe('column helpers', () => {
@@ -21,6 +23,14 @@ describe('column helpers', () => {
     expect(statement).toMatch(
       /"id" uuid PRIMARY KEY DEFAULT uuidv7\(\) NOT NULL/,
     )
+  })
+
+  test('bytea() generates a bytea column', async () => {
+    const [statement] = await createTableSql(
+      pgTable('blobs', { payload: bytea().notNull(), extra: bytea() }),
+    )
+    expect(statement).toContain('"payload" "bytea" NOT NULL')
+    expect(statement).toMatch(/"extra" "bytea"\n/)
   })
 
   test('timestamps are timestamptz not null default now()', async () => {

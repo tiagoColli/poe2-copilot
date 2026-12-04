@@ -19,7 +19,8 @@ printed to stderr without the URL; pass `onError` to handle it yourself.
 ## Naming conventions
 
 - **Tables:** snake_case, plural (`price_checks`). Export every table from
-  `src/schema/index.ts`.
+  `src/schema/index.ts`. One exception: `http_cache`, which holds a cache
+  rather than records.
 - **Columns:** camelCase in TypeScript, snake_case in the database. Drizzle
   converts them (`casing: 'snake_case'` in `src/casing.ts`, shared by the client
   and `drizzle.config.ts`), so write `bodyText: text()`, never a column name
@@ -102,6 +103,26 @@ imported data, chunk the rows, and pass a list of keys as one array parameter
 with `sql.param(keys)` (a plain array inside `` sql`…` `` becomes one parameter
 per element). Match a key list with `not in (select * from unnest(…))`, not
 `<> all(…)`, which is slow on large lists under a generic plan.
+
+## HTTP cache
+
+`http_cache` holds the HTTP client's response cache (`getCached` in
+`@poe2/core`). Rows are short-lived copies: one per source, method and URL,
+deleted at most 1 hour after they go stale. Nothing reads them as history.
+
+```ts
+import { createHttpCacheStore, purgeExpiredHttpCache } from '@poe2/db'
+
+const http = createHttpClient({
+  config,
+  logger,
+  cache: { store: createHttpCacheStore(db) },
+})
+await purgeExpiredHttpCache(db) // returns the number of rows deleted
+```
+
+A read already deletes its own expired row. `purgeExpiredHttpCache` removes
+the rest and is meant for a scheduled job.
 
 ## Migrations
 

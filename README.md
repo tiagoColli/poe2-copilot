@@ -159,8 +159,9 @@ const http = createHttpClient({ config, logger, cache: { store } })
 const { body, fetchedAt } = await http.getCached('poe-ninja', url)
 ```
 
-- The store is any `HttpCacheStore`. Without a `cache` option, every call is
-  `bypass`.
+- The store is any `HttpCacheStore`. `@poe2/db` has the Postgres one,
+  `createHttpCacheStore(db)`, on the `http_cache` table. Without a `cache`
+  option, every call is `bypass`.
 - Caching is opt-in per source: `cacheTtlMs` in the source settings, and
   `endpointCacheTtlMs` to override it per `endpoint` (`0` turns it off).
   The default sources cache for 5 minutes, except `trade2`.
