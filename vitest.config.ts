@@ -24,6 +24,14 @@ export default defineConfig({
           include: ['test/agent/**/*.test.ts'],
         },
       },
+      {
+        extends: true,
+        test: {
+          name: 'workspace',
+          root: import.meta.dirname,
+          include: ['test/workspace/**/*.test.ts'],
+        },
+      },
     ],
   },
 })

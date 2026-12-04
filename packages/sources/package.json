@@ -1,0 +1,15 @@
+{
+  "name": "@poe2/sources",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@poe2/core": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "undici": "^8.14.0"
+  }
+}

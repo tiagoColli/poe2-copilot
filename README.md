@@ -265,17 +265,18 @@ shares this one database, so a reset clears it for all of them. Changes to
 
 ## Layout
 
-| Path              | What                                                    |
-| ----------------- | ------------------------------------------------------- |
-| `packages/core`   | `@poe2/core`, shared code                               |
-| `packages/db`     | `@poe2/db`, schema, migrations                          |
-| `packages/tools`  | `@poe2/tools`, the tool registry                        |
-| `packages/jobs`   | `@poe2/jobs`, background jobs                           |
-| `apps/server`     | `@poe2/server`, the tool server                         |
-| `docker/`         | local database init scripts                             |
-| `agent/`          | Claude Code plugin `poe2`: router and specialist skills |
-| `.claude-plugin/` | marketplace that lists it                               |
-| `test/`           | repo-level tests (integration, skill lint)              |
+| Path               | What                                                    |
+| ------------------ | ------------------------------------------------------- |
+| `packages/core`    | `@poe2/core`, shared code                               |
+| `packages/db`      | `@poe2/db`, schema, migrations                          |
+| `packages/tools`   | `@poe2/tools`, the tool registry                        |
+| `packages/jobs`    | `@poe2/jobs`, background jobs                           |
+| `packages/sources` | `@poe2/sources`, source adapters                        |
+| `apps/server`      | `@poe2/server`, the tool server                         |
+| `docker/`          | local database init scripts                             |
+| `agent/`           | Claude Code plugin `poe2`: router and specialist skills |
+| `.claude-plugin/`  | marketplace that lists it                               |
+| `test/`            | repo-level tests (integration, skill lint)              |
 
 A new package must be added to `references` in the root `tsconfig.json`, or
 `tsc -b` skips it.
