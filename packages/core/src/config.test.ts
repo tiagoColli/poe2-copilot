@@ -25,7 +25,11 @@ function configError(fn: () => unknown): ConfigError {
 describe('loadConfig', () => {
   test('returns typed defaults for an empty env', () => {
     const config = loadConfig({})
-    expect(config).toEqual({ NODE_ENV: 'production', LOG_LEVEL: 'info' })
+    expect(config).toEqual({
+      NODE_ENV: 'production',
+      LOG_LEVEL: 'info',
+      HTTP_PORT: 8787,
+    })
   })
 
   test('parses valid values from env', () => {
@@ -33,6 +37,7 @@ describe('loadConfig', () => {
       {
         NODE_ENV: 'development',
         LOG_LEVEL: 'debug',
+        HTTP_PORT: 8787,
       },
     )
   })
@@ -63,6 +68,7 @@ describe('loadConfig', () => {
     expect(loadConfig({ PATH: '/x', HOME: '/y', LOG_LEVEL: 'debug' })).toEqual({
       NODE_ENV: 'production',
       LOG_LEVEL: 'debug',
+      HTTP_PORT: 8787,
     })
   })
 
@@ -108,6 +114,34 @@ describe('database URLs', () => {
 
   test('marks both URLs as secrets', () => {
     expect(secretKeys).toEqual(['DATABASE_URL', 'TEST_DATABASE_URL'])
+  })
+})
+
+describe('HTTP_PORT', () => {
+  test('defaults to 8787', () => {
+    expect(loadConfig({}).HTTP_PORT).toBe(8787)
+  })
+
+  test.each([
+    ['0', 0],
+    ['80', 80],
+    ['65535', 65535],
+  ])('parses %j as %d', (value, port) => {
+    expect(loadConfig({ HTTP_PORT: value }).HTTP_PORT).toBe(port)
+  })
+
+  test.each([
+    ['65536'],
+    ['abc'],
+    ['80.5'],
+    ['0x1F90'],
+    ['1e3'],
+    ['-1'],
+    [' 80 '],
+  ])('rejects %j without echoing it', value => {
+    const error = configError(() => loadConfig({ HTTP_PORT: value }))
+    expect(error.message).toMatch(/^ {2}HTTP_PORT: /m)
+    expect(error.message).not.toContain(value.trim())
   })
 })
 

@@ -1,3 +1,6 @@
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { configSchema, loadConfig, parseConfig, secretKeys } from './config.ts'
@@ -8,6 +11,7 @@ import {
   scrubSecrets,
   type LoggerSettings,
 } from './logger.ts'
+import { withLogContext } from './log-context.ts'
 import { capture } from './test-capture.ts'
 
 const SECRET = 's3cr"et\\value-9f2c'
@@ -259,4 +263,52 @@ describe('output format', () => {
     expect(text.startsWith('{')).toBe(false)
     expect(() => JSON.parse(text) as unknown).toThrow()
   })
+})
+
+describe('log context', () => {
+  test('fields of one line do not leak into the next line of the same context', () => {
+    const out = capture()
+    const log = createLogger(settings({ secrets: {} }), out.stream)
+    withLogContext({ requestId: 'r-1' }, () => {
+      log.info({ leaked: 'first-line-only' }, 'one')
+      log.info('two')
+    })
+    const [one, two] = out.lines()
+    expect(one).toMatchObject({ requestId: 'r-1', leaked: 'first-line-only' })
+    expect(two).toMatchObject({ requestId: 'r-1', msg: 'two' })
+    expect(two).not.toHaveProperty('leaked')
+  })
+})
+
+describe('destination', () => {
+  const loggerUrl = pathToFileURL(join(import.meta.dirname, 'logger.ts')).href
+
+  function logFrom(destination: string, nodeEnv = 'test') {
+    const script = [
+      `import { createLogger } from ${JSON.stringify(loggerUrl)}`,
+      `const settings = { level: 'info', nodeEnv: '${nodeEnv}', secrets: {} }`,
+      `createLogger(settings${destination}).info('hello-fd')`,
+    ].join('\n')
+    return spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      timeout: 20_000,
+    })
+  }
+
+  test('writes to stdout by default', () => {
+    const result = logFrom('')
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+    expect(JSON.parse(result.stdout)).toMatchObject({ msg: 'hello-fd' })
+  })
+
+  test.each([['test'], ['development']])(
+    'writes to stderr only when given fd 2 (%s)',
+    nodeEnv => {
+      const result = logFrom(', 2', nodeEnv)
+      expect(result.status).toBe(0)
+      expect(result.stdout).toBe('')
+      expect(result.stderr).toContain('hello-fd')
+    },
+  )
 })

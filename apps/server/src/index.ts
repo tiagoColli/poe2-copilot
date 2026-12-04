@@ -1,3 +1,3 @@
-import { start } from './start.ts'
+import { main } from './start.ts'
 
-process.exitCode = start({ env: process.env })
+await main('http')

@@ -1,0 +1,20 @@
+import { ping } from './ping.ts'
+import { createRegistry } from './registry.ts'
+
+export {
+  defineTool,
+  ToolError,
+  toolJsonSchema,
+  type Tool,
+  type ToolContext,
+} from './define.ts'
+export {
+  createRegistry,
+  type CallResult,
+  type Issue,
+  type RegisteredTool,
+  type Registry,
+} from './registry.ts'
+
+// Adding a tool: one file in this folder and one entry in this list.
+export const registry = createRegistry([ping])
