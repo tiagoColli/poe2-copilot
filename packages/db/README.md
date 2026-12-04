@@ -56,6 +56,10 @@ Migrations run only when you ask. The server never runs them on start.
 4. Commit the schema, the SQL file and `migrations/meta/` together.
 5. `pnpm db:migrate` applies it to the database in `DATABASE_URL`.
 
+`pnpm db:migrate` also installs or upgrades the pg-boss job schema (`pgboss`),
+after the Drizzle migrations. It isn't part of `src/schema/`, so the drift
+check below ignores it.
+
 For SQL that Drizzle can't express (extensions, functions), run
 `pnpm --filter @poe2/db exec drizzle-kit generate --custom --name <what>` and
 write the SQL into the empty file.
