@@ -1,6 +1,10 @@
 export { casing } from './casing.ts'
 export { createDb, type Db, type DbHandle, type DbOptions } from './client.ts'
-export { id, timestamps } from './columns.ts'
+export { bytea, id, timestamps } from './columns.ts'
+export {
+  createHttpCacheStore,
+  purgeExpiredHttpCache,
+} from './http-cache-store.ts'
 export { installJobSchema, JOB_SCHEMA } from './jobs-schema.ts'
 export { migrateDatabase, type MigrateResult } from './migrate.ts'
 export {
@@ -12,7 +16,7 @@ export {
   type ImportRow,
   type LeagueInput,
 } from './reference.ts'
-export { gameVersions, leagues, refMods } from './schema/index.ts'
+export { gameVersions, httpCache, leagues, refMods } from './schema/index.ts'
 export {
   versionedRefTable,
   type VersionedRefTable,

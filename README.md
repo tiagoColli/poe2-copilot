@@ -145,6 +145,46 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   Other statuses come back as a response.
 - Each attempt is logged with source, URL (query values redacted), status,
   duration and wait time. Request and response headers are never logged.
+- Every response carries `fetchedAt`: when the data was fetched, which is
+  the receive time minus the `Age` header when a CDN served a copy.
+
+### Response cache
+
+`getCached` is a cached `GET`. It returns the body as a `Buffer`, plus
+`fetchedAt` and `cache`: `hit`, `miss`, `revalidated` or `bypass`. `request`
+and `get` never use the cache.
+
+```ts
+const http = createHttpClient({ config, logger, cache: { store } })
+const { body, fetchedAt } = await http.getCached('poe-ninja', url)
+```
+
+- The store is any `HttpCacheStore`. `@poe2/db` has the Postgres one,
+  `createHttpCacheStore(db)`, on the `http_cache` table. Without a `cache`
+  option, every call is `bypass`.
+- Caching is opt-in per source: `cacheTtlMs` in the source settings, and
+  `endpointCacheTtlMs` to override it per `endpoint` (`0` turns it off).
+  The default sources cache for 5 minutes, except `trade2`.
+- The TTL counts from when we received the response. A stale entry with an
+  `ETag` or `Last-Modified` is revalidated with a conditional request. A
+  `304` serves the stored body and keeps it fresh for another full TTL.
+  An entry can be deleted 1 hour after it goes stale, or as soon as it goes
+  stale if it has no validator. It is removed on the next read for its key,
+  or by the purge job.
+- Never stored: anything but a `200`, `Cache-Control: no-store` or
+  `private`, and bodies over 5 MiB. `Set-Cookie`, `Age` and hop-by-hop
+  headers are dropped from stored responses.
+- These bypass the cache: requests that send credentials (`Authorization`,
+  `Proxy-Authorization`, `X-Api-Key`, `Cookie`), their own conditional or
+  range headers (`If-None-Match`, `If-Modified-Since`, `If-Match`,
+  `If-Unmodified-Since`, `Range`, `If-Range`), and URLs over 2 kB.
+- A store that fails or takes longer than 1 s never fails the request: it
+  counts as a miss, and a warning is logged without the error message.
+
+Why not undici's cache interceptor: it never refreshes an entry after a
+`304` from its own revalidation, so every later call revalidates again. Its
+freshness also comes from the response headers and the origin's `Age`,
+while we need our own TTL per source and endpoint, counted from receipt.
 
 ## Commands
 

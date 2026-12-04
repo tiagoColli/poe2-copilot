@@ -4,7 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/test-capture.ts"
+    "./testing": "./src/test-capture.ts",
+    "./http-cache-testing": "./src/http/test-cache-store.ts",
+    "./http-cache-contract": "./src/http/test-cache-contract.ts"
   },
   "dependencies": {
     "pino": "^10.4.0",

@@ -15,6 +15,13 @@
       "when": 1796387808627,
       "tag": "0001_reference_data",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796393491078,
+      "tag": "0002_http_cache",
+      "breakpoints": true
     }
   ]
 }

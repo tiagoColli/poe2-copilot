@@ -173,6 +173,16 @@ describe('responses and logging', () => {
     ])
   })
 
+  test('request() results carry fetchedAt = receive time − Age', async () => {
+    reply('/a', 200)
+    reply('/b', 200, { age: '30' })
+    vi.setSystemTime(50_000)
+    const plain = await ok(client.get('fast', `${ORIGIN}/a`))
+    const aged = await ok(client.get('fast', `${ORIGIN}/b`))
+    expect(plain.fetchedAt).toEqual(new Date(50_000))
+    expect(aged.fetchedAt).toEqual(new Date(20_000))
+  })
+
   test('returns a 404 or 500 as a response, with no retry', async () => {
     reply('/a', 404)
     reply('/b', 500)
