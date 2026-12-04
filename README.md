@@ -112,8 +112,10 @@ Node 26 (`fnm default 26`).
 ## HTTP client
 
 Every external source goes through `createHttpClient` from `@poe2/core`.
-Lint rejects `fetch` (also through `globalThis` or `global`) and imports of
-`undici`, `http`, `https`, `http2`, `net`, `tls` or `dgram` anywhere else.
+Lint rejects `fetch` (also through `globalThis` or `global`), `undici`,
+`http2`, `tls`, `dgram`, and the client side of `http`, `https` and `net`
+(`request`, `get`, `connect`, …) anywhere else. Server code may still import
+`createServer` and its types; test files are exempt.
 
 ```ts
 const http = createHttpClient({ config, logger })
