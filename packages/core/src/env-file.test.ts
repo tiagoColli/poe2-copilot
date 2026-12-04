@@ -128,6 +128,8 @@ describe('loadEnvFile', () => {
     const env: Record<string, string | undefined> = {}
     loadEnvFile(env, root)
     expect(env.LOG_LEVEL).toBe('')
-    expect(loadConfig(env).LOG_LEVEL).toBe('info')
+    expect(
+      loadConfig({ ...env, HTTP_CONTACT: 'dev@example.com' }).LOG_LEVEL,
+    ).toBe('info')
   })
 })

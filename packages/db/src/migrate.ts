@@ -3,7 +3,7 @@ import {
   ConfigError,
   createLogger,
   findRepoRoot,
-  loadConfig,
+  loadDatabaseConfig,
   loadEnvFile,
   loggerSettings,
   scrubEnvSecrets,
@@ -73,7 +73,7 @@ export async function runMigrate({
 }: MigrateOptions): Promise<number> {
   try {
     loadEnvFile(env, root)
-    const config = loadConfig(env)
+    const config = loadDatabaseConfig(env)
     const url = requireUrl(config.DATABASE_URL, 'DATABASE_URL')
     const started = performance.now()
     const { applied } = await migrateDatabase(url)

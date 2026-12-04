@@ -24,7 +24,12 @@ let close: (() => Promise<void>) | undefined
 beforeAll(async () => {
   logs = capture()
   const result = await start({
-    env: { NODE_ENV: 'test', LOG_LEVEL: 'info', HTTP_PORT: '0' },
+    env: {
+      NODE_ENV: 'test',
+      LOG_LEVEL: 'info',
+      HTTP_PORT: '0',
+      HTTP_CONTACT: 'dev@example.com',
+    },
     mode: 'http',
     destination: logs.stream,
     registry: testRegistry,
@@ -441,7 +446,11 @@ describe('router failure', () => {
     }
     const out = capture()
     const result = await start({
-      env: { NODE_ENV: 'test', HTTP_PORT: '0' },
+      env: {
+        NODE_ENV: 'test',
+        HTTP_PORT: '0',
+        HTTP_CONTACT: 'dev@example.com',
+      },
       mode: 'http',
       destination: out.stream,
       registry: broken,

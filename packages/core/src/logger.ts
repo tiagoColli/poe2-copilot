@@ -83,7 +83,11 @@ type StringKeys<C> = {
 }[keyof C] &
   string
 
-export function loggerSettings(config: Readonly<Config>): LoggerSettings
+export function loggerSettings(
+  config: Readonly<
+    Pick<Config, 'LOG_LEVEL' | 'NODE_ENV' | (typeof secretKeys)[number]>
+  >,
+): LoggerSettings
 export function loggerSettings<C extends LoggerConfig>(
   config: C,
   keys: readonly StringKeys<C>[],

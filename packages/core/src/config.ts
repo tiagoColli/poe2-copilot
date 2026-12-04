@@ -20,9 +20,23 @@ export const configSchema = z.object({
     .transform(Number)
     .pipe(z.number().int().max(65535))
     .default(8787),
+  HTTP_CONTACT: z.union([
+    z.email(),
+    z.url({ protocol: /^https$/, hostname: z.regexes.domain }),
+  ]),
+  HTTP_MAX_WAIT_MS: z.coerce.number().int().positive().default(30000),
 })
 
 export type Config = z.infer<typeof configSchema>
+
+export const databaseConfigSchema = configSchema.pick({
+  NODE_ENV: true,
+  LOG_LEVEL: true,
+  DATABASE_URL: true,
+  TEST_DATABASE_URL: true,
+})
+
+export type DatabaseConfig = z.infer<typeof databaseConfigSchema>
 
 /** Every key listed here is redacted from logs, both as a field and by value. */
 export const secretKeys = [
@@ -56,4 +70,10 @@ export function parseConfig<S extends z.ZodType>(
 
 export function loadConfig(env: Env = process.env): Readonly<Config> {
   return parseConfig(configSchema, env)
+}
+
+export function loadDatabaseConfig(
+  env: Env = process.env,
+): Readonly<DatabaseConfig> {
+  return parseConfig(databaseConfigSchema, env)
 }

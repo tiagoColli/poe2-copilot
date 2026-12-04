@@ -182,6 +182,7 @@ describe('secret redaction', () => {
     const testSchema = configSchema.extend({ FAKE_SECRET: z.string().min(1) })
     const config = parseConfig(testSchema, {
       NODE_ENV: 'test',
+      HTTP_CONTACT: 'dev@example.com',
       FAKE_SECRET: SECRET,
     })
     const out = capture()
@@ -196,7 +197,13 @@ describe('secret redaction', () => {
     const url = 'postgres://poe2:pw-db-31@db.example:5432/poe2_dev'
     const out = capture()
     const log = createLogger(
-      loggerSettings(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url })),
+      loggerSettings(
+        loadConfig({
+          NODE_ENV: 'test',
+          HTTP_CONTACT: 'dev@example.com',
+          DATABASE_URL: url,
+        }),
+      ),
       out.stream,
     )
     log.error({ err: new Error(`connect failed: ${url}`) }, 'db down')
@@ -218,7 +225,11 @@ describe('secret redaction', () => {
   })
 
   test('loggerSettings defaults to secretKeys', () => {
-    const config = loadConfig({ LOG_LEVEL: 'warn', NODE_ENV: 'test' })
+    const config = loadConfig({
+      LOG_LEVEL: 'warn',
+      NODE_ENV: 'test',
+      HTTP_CONTACT: 'dev@example.com',
+    })
     expect(loggerSettings(config)).toEqual({
       level: 'warn',
       nodeEnv: 'test',

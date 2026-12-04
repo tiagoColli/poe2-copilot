@@ -46,7 +46,13 @@ function childEnv(extra: Record<string, string> = {}): Record<string, string> {
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) env[key] = value
   }
-  return { ...env, NODE_ENV: 'test', ENV_FILE: envFile, ...extra }
+  return {
+    ...env,
+    NODE_ENV: 'test',
+    ENV_FILE: envFile,
+    HTTP_CONTACT: 'dev@example.com',
+    ...extra,
+  }
 }
 
 async function connect(extra: Record<string, string> = {}) {
