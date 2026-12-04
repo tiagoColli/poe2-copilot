@@ -46,6 +46,63 @@ export const notes = pgTable('notes', {
 })
 ```
 
+## Versioned reference tables
+
+Game data (mods, uniques, base items) changes with each game version. A
+**snapshot** is every row of one table for one game version. Each version's
+snapshot is kept, so old builds can still be read against the data they were
+made with.
+
+```ts
+import { versionedRefTable } from './versioned-ref-table.ts'
+
+export const refMods = versionedRefTable('ref_mods', ['modId'])
+```
+
+`versionedRefTable(name, keys)` makes a table with `id`, `game_version_id`
+(a foreign key to `game_versions`), one `text not null` column per key,
+`data jsonb not null` and the timestamps, unique on `game_version_id` plus
+the keys. Keys are always text; every other field goes inside `data`. It
+throws `ReferenceDataError` for no keys, two keys with the same column name, or
+a key whose column name is one of the fixed columns.
+
+```ts
+import { importVersion, latestForVersion, refMods } from '@poe2/db'
+
+await importVersion(db, refMods, '0.4.0', rows)
+const mods = await latestForVersion(db, refMods, '0.5.0')
+```
+
+- **`importVersion(db, table, version, rows, { allowEmpty? })`** makes the
+  version's snapshot equal `rows` in one transaction: it inserts new keys,
+  updates rows whose `data` changed and deletes keys missing from `rows`. It
+  returns `{ upserted, deleted }`. Importing the same rows again changes
+  nothing, not even `updated_at`. It refuses an empty `rows` unless
+  `allowEmpty: true` (which deletes the snapshot), and refuses duplicate keys
+  or a key that is not a string, before any query. Only one import of a
+  (table, version) runs at a time; others wait. Rows are written in chunks, so
+  any number of rows works. Only the key columns and `data` of each row are
+  written. Every error is a `ReferenceDataError`: an unknown version, a bad
+  input, or a failed write, whose message names the chunk and whose `cause` is
+  the Postgres error (it never carries the rows).
+- **`latestForVersion(db, table, version)`** returns the snapshot of the
+  newest version, by `released_at`, at or before `version` that has rows in
+  this table, ordered by key. It returns `[]` when there is none, and throws
+  `ReferenceDataError` for an unknown version. A snapshot emptied with
+  `allowEmpty` has no rows, so the version falls back to the older snapshot.
+
+`game_versions` and `leagues` are filled by `upsertGameVersion(db, { version,
+releasedAt })` and `upsertLeague(db, { name, realm, active, startsAt?, endsAt?,
+gameVersion? })`, from the importers, never from a list in code or a
+migration. Sending a known version with another `releasedAt` updates it.
+`upsertLeague` keeps a stored field you leave out; `null` clears it.
+
+Postgres binds at most 65,535 parameters per statement. For bulk writes over
+imported data, chunk the rows, and pass a list of keys as one array parameter
+with `sql.param(keys)` (a plain array inside `` sql`…` `` becomes one parameter
+per element). Match a key list with `not in (select * from unnest(…))`, not
+`<> all(…)`, which is slow on large lists under a generic plan.
+
 ## Migrations
 
 Migrations run only when you ask. The server never runs them on start.

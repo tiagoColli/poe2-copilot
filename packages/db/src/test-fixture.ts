@@ -1,7 +1,8 @@
 import * as api from 'drizzle-kit/api'
-import { pgTable, text } from 'drizzle-orm/pg-core'
+import { pgTable, text, type PgTable } from 'drizzle-orm/pg-core'
 import { casing } from './casing.ts'
 import { id, timestamps } from './columns.ts'
+import { ReferenceDataError } from './reference-error.ts'
 
 type Snapshot = { id: string }
 
@@ -24,10 +25,30 @@ export function fixtureTable(name: string) {
   })
 }
 
-export async function createTableSql(
-  table: ReturnType<typeof fixtureTable>,
-): Promise<string[]> {
+export async function createTableSql(table: PgTable): Promise<string[]> {
   const empty = generateDrizzleJson({}, undefined, undefined, casing)
   const current = generateDrizzleJson({ table }, empty.id, undefined, casing)
   return generateMigration(empty, current)
+}
+
+export async function referenceError(
+  promise: Promise<unknown>,
+): Promise<ReferenceDataError> {
+  const error: unknown = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  )
+  if (!(error instanceof ReferenceDataError)) {
+    throw new Error(`expected a ReferenceDataError, got ${String(error)}`)
+  }
+  return error
+}
+
+export function seedStatements(sql: string): string[] {
+  return sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/--[^\n]*/g, ' ')
+    .split(';')
+    .map(statement => statement.trim())
+    .filter(statement => /\b(insert\s+into|copy)\b/i.test(statement))
 }
