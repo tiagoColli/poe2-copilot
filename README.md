@@ -167,12 +167,16 @@ const { body, fetchedAt } = await http.getCached('poe-ninja', url)
 - The TTL counts from when we received the response. A stale entry with an
   `ETag` or `Last-Modified` is revalidated with a conditional request. A
   `304` serves the stored body and keeps it fresh for another full TTL.
-  Entries are deleted 1 hour after they go stale, or as soon as they go
-  stale if they have no validator.
-- Never stored: anything but a `200`, `Cache-Control: no-store`, bodies over
-  5 MiB, and requests that send `Authorization`, `Cookie` or their own
-  `If-None-Match` / `If-Modified-Since` (those bypass the cache). The
-  `Set-Cookie` header is dropped from stored responses.
+  An entry can be deleted 1 hour after it goes stale, or as soon as it goes
+  stale if it has no validator. It is removed on the next read for its key,
+  or by the purge job.
+- Never stored: anything but a `200`, `Cache-Control: no-store` or
+  `private`, and bodies over 5 MiB. `Set-Cookie`, `Age` and hop-by-hop
+  headers are dropped from stored responses.
+- These bypass the cache: requests that send credentials (`Authorization`,
+  `Proxy-Authorization`, `X-Api-Key`, `Cookie`), their own conditional or
+  range headers (`If-None-Match`, `If-Modified-Since`, `If-Match`,
+  `If-Unmodified-Since`, `Range`, `If-Range`), and URLs over 2 kB.
 - A store that fails or takes longer than 1 s never fails the request: it
   counts as a miss, and a warning is logged without the error message.
 

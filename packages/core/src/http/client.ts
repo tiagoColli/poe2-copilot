@@ -83,6 +83,28 @@ export type HttpClientOptions<S extends string> = {
 
 const RETRY_STATUSES = [429, 502, 503, 504]
 
+function cacheLimits(cache: HttpCacheOptions | undefined) {
+  const limits = {
+    revalidateWindowMs: cache?.revalidateWindowMs ?? 3_600_000,
+    maxEntryBytes: cache?.maxEntryBytes ?? 5 * 1024 * 1024,
+    storeTimeoutMs: cache?.storeTimeoutMs ?? 1000,
+  }
+  if (!(Number.isFinite(limits.storeTimeoutMs) && limits.storeTimeoutMs > 0)) {
+    throw new Error('http cache: storeTimeoutMs must be a positive number')
+  }
+  if (!(
+    Number.isSafeInteger(limits.maxEntryBytes) && limits.maxEntryBytes >= 0
+  )) {
+    throw new Error('http cache: maxEntryBytes must be a whole number ≥ 0')
+  }
+  if (!(
+    Number.isFinite(limits.revalidateWindowMs) && limits.revalidateWindowMs >= 0
+  )) {
+    throw new Error('http cache: revalidateWindowMs must be a number ≥ 0')
+  }
+  return limits
+}
+
 function resolveTarget(
   sources: Readonly<Record<string, SourceSettings>>,
   source: string,
@@ -188,9 +210,7 @@ export function createHttpClient<S extends string = DefaultSource>({
     store: cache?.store,
     clock,
     logger,
-    revalidateWindowMs: cache?.revalidateWindowMs ?? 3_600_000,
-    maxEntryBytes: cache?.maxEntryBytes ?? 5 * 1024 * 1024,
-    storeTimeoutMs: cache?.storeTimeoutMs ?? 1000,
+    ...cacheLimits(cache),
   }
 
   return {

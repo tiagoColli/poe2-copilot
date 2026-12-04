@@ -10,9 +10,27 @@ export type LookupPlan =
 
 const BYPASS_HEADERS = new Set([
   'authorization',
+  'proxy-authorization',
+  'x-api-key',
   'cookie',
   'if-none-match',
   'if-modified-since',
+  'if-match',
+  'if-unmodified-since',
+  'range',
+  'if-range',
+])
+
+const UNSTORED_HEADERS = new Set([
+  'set-cookie',
+  'age',
+  'connection',
+  'keep-alive',
+  'proxy-connection',
+  'transfer-encoding',
+  'upgrade',
+  'trailer',
+  'te',
 ])
 
 function usableTtl(value: number | undefined): number | undefined {
@@ -33,10 +51,8 @@ export function cacheTtlMs(
 }
 
 export function isCacheableRequest(
-  method: string,
   headers: Record<string, string> = {},
 ): boolean {
-  if (method !== 'GET') return false
   return !Object.keys(headers).some(name =>
     BYPASS_HEADERS.has(name.toLowerCase()),
   )
@@ -62,7 +78,7 @@ function nonEmpty(value: string | undefined): string | null {
   return value === undefined || value === '' ? null : value
 }
 
-export function hasNoStore(
+export function forbidsStorage(
   cacheControl: string | string[] | undefined,
 ): boolean {
   if (cacheControl === undefined) return false
@@ -70,9 +86,10 @@ export function hasNoStore(
   return values.some(value =>
     value
       .split(',')
-      .some(
-        directive =>
-          (directive.split('=')[0] ?? '').trim().toLowerCase() === 'no-store',
+      .some(directive =>
+        ['no-store', 'private'].includes(
+          (directive.split('=')[0] ?? '').trim().toLowerCase(),
+        ),
       ),
   )
 }
@@ -83,7 +100,10 @@ export function fetchedAtFrom(
 ): Date {
   const raw = firstHeader(headers, 'age')?.trim()
   const ageS = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : 0
-  return new Date(receivedAtMs - ageS * 1000)
+  const fetchedAt = new Date(receivedAtMs - ageS * 1000)
+  return Number.isSafeInteger(ageS) && !Number.isNaN(fetchedAt.getTime())
+    ? fetchedAt
+    : new Date(receivedAtMs)
 }
 
 export function planLookup(
@@ -122,12 +142,14 @@ export function entryFromResponse({
   maxEntryBytes,
 }: EntryInput): HttpCacheEntry | undefined {
   if (statusCode !== 200) return undefined
-  if (hasNoStore(headerValues(headers, 'cache-control'))) return undefined
+  if (forbidsStorage(headerValues(headers, 'cache-control'))) return undefined
   if (body.byteLength > maxEntryBytes) return undefined
 
   const stored: Record<string, string | string[]> = {}
   for (const [name, value] of Object.entries(headers)) {
-    if (value === undefined || name.toLowerCase() === 'set-cookie') continue
+    if (value === undefined || UNSTORED_HEADERS.has(name.toLowerCase())) {
+      continue
+    }
     stored[name] = value
   }
   const etag = nonEmpty(firstHeader(headers, 'etag'))
@@ -141,16 +163,11 @@ export function entryFromResponse({
     lastModified,
     fetchedAt: fetchedAtFrom(headers, receivedAtMs),
     staleAt: new Date(staleAtMs),
-    deleteAt: revalidatedDeleteAt(
-      etag,
-      lastModified,
-      staleAtMs,
-      revalidateWindowMs,
-    ),
+    deleteAt: deleteAtFor(etag, lastModified, staleAtMs, revalidateWindowMs),
   }
 }
 
-function revalidatedDeleteAt(
+function deleteAtFor(
   etag: string | null,
   lastModified: string | null,
   staleAtMs: number,
@@ -176,7 +193,7 @@ export function refreshedEntry(
     ...entry,
     fetchedAt: fetchedAtFrom(headers, receivedAtMs),
     staleAt: new Date(staleAtMs),
-    deleteAt: revalidatedDeleteAt(
+    deleteAt: deleteAtFor(
       entry.etag,
       entry.lastModified,
       staleAtMs,

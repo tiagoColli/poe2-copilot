@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import {
-  createMemoryHttpCacheStore,
-  httpCacheStoreContract,
-} from './test-cache-store.ts'
+import { httpCacheStoreContract } from './test-cache-contract.ts'
+import { createMemoryHttpCacheStore } from './test-cache-store.ts'
 
 describe('memory HTTP cache store', () => {
   httpCacheStoreContract(async fn => {

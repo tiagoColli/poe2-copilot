@@ -14,6 +14,7 @@ import {
   type HttpCacheOptions,
   type HttpClient,
 } from './client.ts'
+import type { Clock } from './context.ts'
 import {
   HttpAuthError,
   HttpRequestError,
@@ -70,14 +71,23 @@ function spyStore(): SpyStore {
   return spy
 }
 
+type Seen = {
+  path: string
+  at: number
+  inm: string[]
+  ims: string[]
+  sent: (name: string) => string[]
+}
+
 let agent: MockAgent
 let out: Capture
 let store: SpyStore
 let client: HttpClient<Source>
-let seen: { path: string; at: number; inm: string[]; ims: string[] }[]
+let seen: Seen[]
 
 function makeClient(
   cache: Partial<HttpCacheOptions> | null = {},
+  clock?: Clock,
 ): HttpClient<Source> {
   return createHttpClient<Source>({
     config: { HTTP_CONTACT: 'dev@example.com', HTTP_MAX_WAIT_MS: 30000 },
@@ -88,6 +98,7 @@ function makeClient(
     sources,
     dispatcher: agent,
     version: '9.9.9',
+    ...(clock === undefined ? {} : { clock }),
     ...(cache === null ? {} : { cache: { store, ...cache } }),
   })
 }
@@ -103,9 +114,12 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  expect(vi.getTimerCount()).toBe(0)
-  await agent.close()
-  vi.useRealTimers()
+  try {
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    await agent.close()
+    vi.useRealTimers()
+  }
 })
 
 function headerValues(headers: unknown, name: string): string[] {
@@ -129,7 +143,11 @@ function reply(
     headers = {},
     body = `body ${String(status)}`,
     times = 1,
-  }: { headers?: Record<string, string>; body?: string; times?: number } = {},
+  }: {
+    headers?: Record<string, string | string[]>
+    body?: string
+    times?: number
+  } = {},
 ) {
   agent
     .get(ORIGIN)
@@ -142,6 +160,7 @@ function reply(
           at: Date.now(),
           inm: headerValues(opts.headers, 'if-none-match'),
           ims: headerValues(opts.headers, 'if-modified-since'),
+          sent: name => headerValues(opts.headers, name),
         })
         return status === 304 ? '' : body
       },
@@ -151,11 +170,18 @@ function reply(
 }
 
 async function settle<T>(promise: Promise<T>, ms = 0) {
+  const state = { done: false }
   const result = promise.then(
     value => ({ ok: true as const, value }),
     (error: unknown) => ({ ok: false as const, error }),
   )
+  void result.then(() => {
+    state.done = true
+  })
   await vi.advanceTimersByTimeAsync(ms)
+  if (!state.done) {
+    throw new Error(`the call did not settle after ${String(ms)} fake ms`)
+  }
   return result
 }
 
@@ -198,7 +224,7 @@ function puts() {
 const U = `${ORIGIN}/a`
 
 describe('miss, hit and revalidation', () => {
-  test('F1 a miss carries fetchedAt = receive time', async () => {
+  test('a miss carries fetchedAt = receive time', async () => {
     reply('/a', 200, { headers: { etag: '"v1"' }, body: 'v1' })
     const result = await ok(client.getCached('fast', U))
     expect(result).toMatchObject({ statusCode: 200, cache: 'miss' })
@@ -209,12 +235,17 @@ describe('miss, hit and revalidation', () => {
     expect((await stored('/a'))?.staleAt).toEqual(new Date(TTL))
   })
 
-  test('F2 a hit carries the original fetchedAt', async () => {
-    reply('/a', 200, { headers: { etag: '"v1"' }, body: 'v1' })
-    await ok(client.getCached('fast', U))
+  test('a hit carries the original fetchedAt, status and headers', async () => {
+    reply('/a', 200, {
+      headers: { etag: '"v1"', 'content-type': 'text/plain' },
+      body: 'v1',
+    })
+    const miss = await ok(client.getCached('fast', U))
     at(TTL - 1)
     const result = await ok(client.getCached('fast', U))
     expect(result.cache).toBe('hit')
+    expect(result.statusCode).toBe(200)
+    expect(result.headers).toStrictEqual(miss.headers)
     expect(result.body.toString()).toBe('v1')
     expect(result.fetchedAt).toEqual(new Date(0))
     expect(seen).toHaveLength(1)
@@ -230,14 +261,37 @@ describe('miss, hit and revalidation', () => {
     ])
   })
 
-  test('F3 a stale row with an ETag sends If-None-Match and a 304 serves the stored body', async () => {
-    reply('/a', 200, { headers: { etag: '"v1"' }, body: 'v1' })
+  test('a hit does not replay set-cookie or a stale age', async () => {
+    reply('/a', 200, {
+      headers: {
+        etag: '"v1"',
+        'content-type': 'text/plain',
+        'set-cookie': '__cf_bm=abc; path=/',
+        age: '3',
+      },
+    })
     await ok(client.getCached('fast', U))
+    at(60_000)
+    const result = await ok(client.getCached('fast', U))
+    expect(result.cache).toBe('hit')
+    expect(result.headers).toStrictEqual({
+      etag: '"v1"',
+      'content-type': 'text/plain',
+    })
+  })
+
+  test('a stale row with an ETag sends If-None-Match and a 304 serves the stored response', async () => {
+    reply('/a', 200, {
+      headers: { etag: '"v1"', 'content-type': 'text/plain' },
+      body: 'v1',
+    })
+    const miss = await ok(client.getCached('fast', U))
     at(TTL)
-    reply('/a', 304)
+    reply('/a', 304, { headers: { 'x-from-304': '1' } })
     const result = await ok(client.getCached('fast', U))
     expect(seen[1]?.inm).toEqual(['"v1"'])
     expect(result).toMatchObject({ statusCode: 200, cache: 'revalidated' })
+    expect(result.headers).toStrictEqual(miss.headers)
     expect(result.body.toString()).toBe('v1')
     expect(result.fetchedAt).toEqual(new Date(TTL))
     const entry = await stored('/a')
@@ -246,7 +300,7 @@ describe('miss, hit and revalidation', () => {
     expect(cacheLines()[0]).toMatchObject({ cache: 'revalidated', ageMs: 0 })
   })
 
-  test('F3b a 304 with age 558 sets fetchedAt to now − 558 s', async () => {
+  test('a 304 with age 558 sets fetchedAt to now − 558 s', async () => {
     reply('/a', 200, { headers: { etag: '"v1"' } })
     await ok(client.getCached('fast', U))
     at(TTL)
@@ -256,7 +310,18 @@ describe('miss, hit and revalidation', () => {
     expect((await stored('/a'))?.staleAt).toEqual(new Date(2 * TTL))
   })
 
-  test('F4 after a 304 the row is fresh for another full TTL: no request until the second expiry', async () => {
+  test('a 304 received after staleAt counts the next TTL from receipt', async () => {
+    reply('/a', 200, { headers: { etag: '"v1"' } })
+    await ok(client.getCached('fast', U))
+    at(TTL + 10_000)
+    reply('/a', 304)
+    await ok(client.getCached('fast', U))
+    const entry = await stored('/a')
+    expect(entry?.staleAt).toEqual(new Date(TTL + 10_000 + TTL))
+    expect(entry?.deleteAt).toEqual(new Date(TTL + 10_000 + TTL + HOUR))
+  })
+
+  test('after a 304 the row is fresh for another full TTL: no request until the second expiry', async () => {
     reply('/a', 200, { headers: { etag: '"v1"' }, body: 'v1' })
     await ok(client.getCached('fast', U))
     at(TTL)
@@ -277,7 +342,7 @@ describe('miss, hit and revalidation', () => {
     ])
   })
 
-  test('F5 Last-Modified only sends If-Modified-Since', async () => {
+  test('Last-Modified only sends If-Modified-Since', async () => {
     const lastModified = 'Thu, 01 Jan 2026 00:00:00 GMT'
     reply('/a', 200, { headers: { 'last-modified': lastModified } })
     await ok(client.getCached('fast', U))
@@ -287,7 +352,7 @@ describe('miss, hit and revalidation', () => {
     expect(seen[1]).toMatchObject({ inm: [], ims: [lastModified] })
   })
 
-  test('F6 a stale row without validators is refetched without conditional headers', async () => {
+  test('a stale row without validators is refetched without conditional headers', async () => {
     reply('/a', 200, { body: 'one' })
     await ok(client.getCached('fast', U))
     at(TTL)
@@ -296,9 +361,12 @@ describe('miss, hit and revalidation', () => {
     expect(result.cache).toBe('miss')
     expect(result.body.toString()).toBe('two')
     expect(seen[1]).toMatchObject({ inm: [], ims: [] })
+    const entry = await stored('/a')
+    expect(entry?.body.toString()).toBe('two')
+    expect(entry?.fetchedAt).toEqual(new Date(TTL))
   })
 
-  test('F7 a 200 to a conditional request replaces the entry', async () => {
+  test('a 200 to a conditional request replaces the entry', async () => {
     reply('/a', 200, { headers: { etag: '"v1"' }, body: 'v1' })
     await ok(client.getCached('fast', U))
     at(TTL)
@@ -311,7 +379,7 @@ describe('miss, hit and revalidation', () => {
     expect(entry?.body.toString()).toBe('v2')
   })
 
-  test('F11 Age 7189 moves fetchedAt back 7189 s and the row stays fresh for a full TTL', async () => {
+  test('Age 7189 moves fetchedAt back 7189 s and the row stays fresh for a full TTL', async () => {
     reply('/a', 200, { headers: { age: '7189', etag: '"v1"' } })
     const first = await ok(client.getCached('fast', U))
     expect(first.fetchedAt).toEqual(new Date(-7_189_000))
@@ -320,10 +388,27 @@ describe('miss, hit and revalidation', () => {
     expect(second.cache).toBe('hit')
     expect(second.fetchedAt).toEqual(new Date(-7_189_000))
   })
+
+  test('a miss returns the fetchedAt it stores, even when the clock moves', async () => {
+    let ticks = 0
+    client = makeClient(
+      {},
+      {
+        now: () => Date.now() + ticks++,
+        sleep: ms =>
+          new Promise(resolve => {
+            setTimeout(resolve, ms)
+          }),
+      },
+    )
+    reply('/a', 200, { headers: { etag: '"v1"' } })
+    const result = await ok(client.getCached('fast', U))
+    expect(result.fetchedAt).toEqual((await stored('/a'))?.fetchedAt)
+  })
 })
 
 describe('what is not stored', () => {
-  test('F9 no-store is served and never stored', async () => {
+  test('no-store is served and never stored', async () => {
     reply('/a', 200, { headers: { 'cache-control': 'no-store' }, times: 2 })
     expect((await ok(client.getCached('fast', U))).cache).toBe('miss')
     await ok(client.getCached('fast', U))
@@ -331,7 +416,18 @@ describe('what is not stored', () => {
     expect(seen).toHaveLength(2)
   })
 
-  test('F10 404 and 500 are returned and not stored', async () => {
+  test('private is served and never stored', async () => {
+    reply('/a', 200, {
+      headers: { 'cache-control': 'private, max-age=60', etag: '"v1"' },
+      times: 2,
+    })
+    await ok(client.getCached('fast', U))
+    await ok(client.getCached('fast', U))
+    expect(puts()).toEqual([])
+    expect(seen).toHaveLength(2)
+  })
+
+  test('404 and 500 are returned and not stored', async () => {
     reply('/a', 404)
     reply('/b', 500)
     const notFound = await ok(client.getCached('fast', U))
@@ -343,7 +439,7 @@ describe('what is not stored', () => {
     expect(puts()).toEqual([])
   })
 
-  test('F10 429 ×3 throws HttpStatusError and 401 throws HttpAuthError, nothing stored', async () => {
+  test('429 ×3 throws HttpStatusError and 401 throws HttpAuthError, nothing stored', async () => {
     reply('/a', 429, { headers: { 'retry-after': '1' }, times: 3 })
     reply('/b', 401)
     const status = await failure(client.getCached('fast', U), 3000)
@@ -354,7 +450,7 @@ describe('what is not stored', () => {
     expect(puts()).toEqual([])
   })
 
-  test('F12 a body larger than maxEntryBytes is served and not stored', async () => {
+  test('a body larger than maxEntryBytes is served and not stored', async () => {
     client = makeClient({ maxEntryBytes: 10 })
     reply('/a', 200, { body: 'x'.repeat(11) })
     const result = await ok(client.getCached('fast', U))
@@ -364,14 +460,14 @@ describe('what is not stored', () => {
 })
 
 describe('TTL settings and bypass', () => {
-  test('F13 a source without a TTL bypasses the store', async () => {
+  test('a source without a TTL bypasses the store', async () => {
     reply('/a', 200)
     const result = await ok(client.getCached('nottl', U))
     expect(result.cache).toBe('bypass')
     expect(store.calls).toEqual([])
   })
 
-  test('F14 an endpoint TTL of 1 h serves a hit at 30 min where the source TTL is 5 min', async () => {
+  test('an endpoint TTL of 1 h serves a hit at 30 min where the source TTL is 5 min', async () => {
     reply('/l', 200, { headers: { etag: '"v1"' } })
     const url = `${ORIGIN}/l`
     await ok(client.getCached('leagues', url, { endpoint: 'leagues' }))
@@ -383,10 +479,15 @@ describe('TTL settings and bypass', () => {
     expect(seen).toHaveLength(1)
   })
 
-  test.each([{ authorization: 'Bearer x' }, { cookie: 'POESESSID=x' }])(
-    'F15 a request with %o bypasses the store',
-    async headers => {
+  test.each<[string, string]>([
+    ['authorization', 'Bearer x'],
+    ['cookie', 'POESESSID=x'],
+    ['x-api-key', 'k-1'],
+  ])(
+    'a request with %s bypasses the store and still sends it',
+    async (name, value) => {
       reply('/a', 200, { times: 2 })
+      const headers = { [name]: value }
       expect((await ok(client.getCached('fast', U, { headers }))).cache).toBe(
         'bypass',
       )
@@ -394,11 +495,25 @@ describe('TTL settings and bypass', () => {
         'bypass',
       )
       expect(store.calls).toEqual([])
-      expect(seen).toHaveLength(2)
+      expect(seen.map(s => s.sent(name))).toEqual([[value], [value]])
     },
   )
 
-  test('F19 with no cache option every call is bypass, buffered, with fetchedAt', async () => {
+  test('a bypassed call passes endpoint and signal to request', async () => {
+    reply('/a', 200)
+    await ok(client.getCached('nottl', U, { endpoint: 'items' }))
+    expect(out.lines().find(line => line.msg === 'http request')).toMatchObject(
+      { endpoint: 'items' },
+    )
+    reply('/b', 200)
+    const aborted = await failure(
+      client.getCached('nottl', `${ORIGIN}/b`, { signal: AbortSignal.abort() }),
+    )
+    expect(aborted).toMatchObject({ name: 'AbortError' })
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test('with no cache option every call is bypass, buffered, with fetchedAt', async () => {
     client = makeClient(null)
     reply('/a', 200, {
       headers: { etag: '"v1"', age: '5' },
@@ -416,7 +531,7 @@ describe('TTL settings and bypass', () => {
     expect(store.calls).toEqual([])
   })
 
-  test("F24 a caller's own If-None-Match bypasses and gets the 304", async () => {
+  test("a caller's own If-None-Match bypasses and gets the 304", async () => {
     reply('/a', 304)
     const result = await ok(
       client.getCached('fast', U, { headers: { 'if-none-match': '"x"' } }),
@@ -424,10 +539,66 @@ describe('TTL settings and bypass', () => {
     expect(result).toMatchObject({ cache: 'bypass', statusCode: 304 })
     expect(store.calls).toEqual([])
   })
+
+  test('a URL longer than 2 kB bypasses the store', async () => {
+    const path = `/a?q=${'x'.repeat(2048)}`
+    reply(path, 200, { times: 2 })
+    expect((await ok(client.getCached('fast', `${ORIGIN}${path}`))).cache).toBe(
+      'bypass',
+    )
+    expect(store.calls).toEqual([])
+  })
+
+  test('a URL of exactly 2048 bytes is cached', async () => {
+    const path = `/a?q=${'x'.repeat(2048 - ORIGIN.length - 5)}`
+    expect(`${ORIGIN}${path}`).toHaveLength(2048)
+    reply(path, 200)
+    expect((await ok(client.getCached('fast', `${ORIGIN}${path}`))).cache).toBe(
+      'miss',
+    )
+  })
+})
+
+describe('cache options', () => {
+  test('storeTimeoutMs sets how long a get may take', async () => {
+    client = makeClient({ storeTimeoutMs: 50 })
+    store.onGet = () => new Promise(() => {})
+    reply('/a', 200)
+    const result = await ok(client.getCached('fast', U), 50)
+    expect(result.cache).toBe('miss')
+    expect(seen.map(s => s.at)).toEqual([50])
+  })
+
+  test('revalidateWindowMs sets how long a stale row with a validator is kept', async () => {
+    client = makeClient({ revalidateWindowMs: 60_000 })
+    reply('/a', 200, { headers: { etag: '"v1"' } })
+    await ok(client.getCached('fast', U))
+    expect((await stored('/a'))?.deleteAt).toEqual(new Date(TTL + 60_000))
+  })
+
+  test.each<[string, Partial<HttpCacheOptions>]>([
+    ['storeTimeoutMs 0', { storeTimeoutMs: 0 }],
+    ['storeTimeoutMs NaN', { storeTimeoutMs: Number.NaN }],
+    ['maxEntryBytes -1', { maxEntryBytes: -1 }],
+    ['maxEntryBytes 1.5', { maxEntryBytes: 1.5 }],
+    ['revalidateWindowMs -1', { revalidateWindowMs: -1 }],
+    [
+      'revalidateWindowMs Infinity',
+      { revalidateWindowMs: Number.POSITIVE_INFINITY },
+    ],
+  ])('%s is rejected', (_name, options) => {
+    expect(() => makeClient(options)).toThrow(/^http cache: /)
+  })
+
+  test('maxEntryBytes 0 and revalidateWindowMs 0 are allowed', () => {
+    expect(() =>
+      makeClient({ maxEntryBytes: 0, revalidateWindowMs: 0 }),
+    ).not.toThrow()
+  })
 })
 
 describe('store failures', () => {
-  test('F16 a failed get counts as a miss', async () => {
+  test('a failed get counts as a miss', async () => {
     store.onGet = () => Promise.reject(new Error('connection refused'))
     reply('/a', 200)
     const result = await ok(client.getCached('fast', U))
@@ -444,7 +615,21 @@ describe('store failures', () => {
     ])
   })
 
-  test('F17 a get that never settles times out after 1 s', async () => {
+  test('the error code of a wrapped driver error is logged', async () => {
+    store.onGet = () =>
+      Promise.reject(
+        new Error('Failed query', {
+          cause: Object.assign(new Error('terminating'), { code: '57P01' }),
+        }),
+      )
+    reply('/a', 200)
+    await ok(client.getCached('fast', U))
+    expect(storeErrors()).toEqual([
+      expect.objectContaining({ errorName: 'Error', errorCode: '57P01' }),
+    ])
+  })
+
+  test('a get that never settles times out after 1 s', async () => {
     store.onGet = () => new Promise(() => {})
     reply('/a', 200)
     const result = await ok(client.getCached('fast', U), 1000)
@@ -455,7 +640,18 @@ describe('store failures', () => {
     ])
   })
 
-  test('F18 a failed put after a 200 still returns the response', async () => {
+  test('a put that never settles times out after 1 s and the response is returned', async () => {
+    store.onPut = () => new Promise(() => {})
+    reply('/a', 200, { body: 'v1' })
+    const result = await ok(client.getCached('fast', U), 1000)
+    expect(result).toMatchObject({ cache: 'miss', statusCode: 200 })
+    expect(result.body.toString()).toBe('v1')
+    expect(storeErrors()).toEqual([
+      expect.objectContaining({ op: 'put', errorName: 'TimeoutError' }),
+    ])
+  })
+
+  test('a failed put after a 200 still returns the response', async () => {
     store.onPut = () => Promise.reject(new Error('disk full'))
     reply('/a', 200, { body: 'v1' })
     const result = await ok(client.getCached('fast', U))
@@ -464,7 +660,7 @@ describe('store failures', () => {
     expect(storeErrors()).toEqual([expect.objectContaining({ op: 'put' })])
   })
 
-  test('F18 a failed put after a 304 still serves the stored body', async () => {
+  test('a failed put after a 304 still serves the stored body', async () => {
     reply('/a', 200, { headers: { etag: '"v1"' }, body: 'v1' })
     await ok(client.getCached('fast', U))
     store.onPut = () => Promise.reject(new Error('disk full'))
@@ -476,7 +672,7 @@ describe('store failures', () => {
     expect(storeErrors()).toEqual([expect.objectContaining({ op: 'put' })])
   })
 
-  test('F29 a get that rejects after its timeout logs once and leaves nothing behind', async () => {
+  test('a get that rejects after its timeout logs once and leaves nothing behind', async () => {
     store.onGet = () =>
       new Promise((_resolve, reject) => {
         setTimeout(() => {
@@ -493,7 +689,7 @@ describe('store failures', () => {
 })
 
 describe('keys, context and secrets', () => {
-  test('F20 the http cache line carries requestId from withLogContext', async () => {
+  test('the http cache line carries requestId from withLogContext', async () => {
     reply('/a', 200, { headers: { etag: '"v1"' } })
     await ok(client.getCached('fast', U))
     await ok(
@@ -504,7 +700,7 @@ describe('keys, context and secrets', () => {
     ])
   })
 
-  test('F21 the same URL under two sources is fetched and stored twice', async () => {
+  test('the same URL under two sources is fetched and stored twice', async () => {
     reply('/a', 200, { times: 2 })
     await ok(client.getCached('a', U))
     await ok(client.getCached('b', U))
@@ -513,7 +709,7 @@ describe('keys, context and secrets', () => {
     expect(store.inner.size()).toBe(2)
   })
 
-  test('F22 three concurrent misses for one URL make three requests and leave one entry', async () => {
+  test('three concurrent misses for one URL make three requests and leave one entry', async () => {
     reply('/a', 200, { times: 3 })
     const results = await Promise.all([
       ok(client.getCached('fast', U)),
@@ -525,7 +721,7 @@ describe('keys, context and secrets', () => {
     expect(store.inner.size()).toBe(1)
   })
 
-  test('F23 a query token never reaches the logs', async () => {
+  test('a query token never reaches the logs', async () => {
     const secretUrl = `${ORIGIN}/a?token=tok-q-55ab`
     reply('/a?token=tok-q-55ab', 200, { headers: { etag: '"v1"' } })
     await ok(client.getCached('fast', secretUrl))
@@ -550,7 +746,7 @@ describe('keys, context and secrets', () => {
     expect(out.text()).not.toContain('tok-q-55ab')
   })
 
-  test('F25 the fragment is not part of the key', async () => {
+  test('the fragment is not part of the key', async () => {
     reply('/a', 200, { headers: { etag: '"v1"' } })
     await ok(client.getCached('fast', `${U}#one`))
     expect((await ok(client.getCached('fast', `${U}#two`))).cache).toBe('hit')
@@ -558,7 +754,13 @@ describe('keys, context and secrets', () => {
     expect(store.calls.map(c => c.key.url)).toEqual([U, U, U])
   })
 
-  test('F26 endpoint, maxWaitMs and signal reach request', async () => {
+  test('userinfo is not part of the key', async () => {
+    reply('/a', 200, { headers: { etag: '"v1"' } })
+    await ok(client.getCached('fast', 'https://user:pw-9x@h.test/a'))
+    expect(store.calls.map(c => c.key.url)).toEqual([U, U])
+  })
+
+  test('endpoint, maxWaitMs and signal reach request', async () => {
     reply('/a', 429, { headers: { 'retry-after': '5' } })
     const error = await failure(
       client.getCached('fast', U, { endpoint: 'items', maxWaitMs: 2000 }),
@@ -577,20 +779,22 @@ describe('keys, context and secrets', () => {
     expect(agent.pendingInterceptors()).toHaveLength(1)
   })
 
-  test('F27 unknown source throws HttpRequestError with no store call', async () => {
+  test('an unknown source throws HttpRequestError with no store call', async () => {
     const error = await failure(client.getCached('nope' as Source, U))
     expect(error).toBeInstanceOf(HttpRequestError)
     expect((error as Error).message).toBe('nope: unknown HTTP source')
     expect(store.calls).toEqual([])
   })
 
-  test('F28 an invalid URL throws HttpRequestError without the token', async () => {
+  test('an invalid URL throws HttpRequestError without the token', async () => {
     const error = await failure(
       client.getCached('fast', 'not a url ?token=tok-q-55ab'),
     )
     expect(error).toBeInstanceOf(HttpRequestError)
+    expect(error).toMatchObject({ code: 'POE2_HTTP_REQUEST', source: 'fast' })
     const err = error as Error
     expect(err.message).toBe('fast: invalid URL')
+    expect(err).not.toHaveProperty('input')
     expect(
       [err.message, err.stack, JSON.stringify(err), String(err.cause)].join(
         ' ',

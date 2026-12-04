@@ -3,7 +3,7 @@ import {
   cacheTtlMs,
   entryFromResponse,
   fetchedAtFrom,
-  hasNoStore,
+  forbidsStorage,
   isCacheableRequest,
   planLookup,
   refreshedEntry,
@@ -11,6 +11,7 @@ import {
   type ResponseHeaders,
 } from './cache-policy.ts'
 import type { HttpCacheEntry } from './cache-store.ts'
+import { defaultSources } from './sources.ts'
 
 const RULES = [{ hits: 1, periodS: 1, restrictS: 0 }]
 const HOUR = 3_600_000
@@ -22,25 +23,25 @@ describe('cacheTtlMs', () => {
     endpointCacheTtlMs: { leagues: HOUR },
   }
 
-  test('T1 returns the source TTL', () => {
+  test('returns the source TTL', () => {
     expect(cacheTtlMs({ rules: RULES, cacheTtlMs: 300_000 }, 'default')).toBe(
       300_000,
     )
   })
 
-  test('T2 endpoint TTL overrides the source TTL', () => {
+  test('an endpoint TTL overrides the source TTL', () => {
     expect(cacheTtlMs(withLeagues, 'leagues')).toBe(HOUR)
   })
 
-  test('T3 an endpoint without its own TTL uses the source TTL', () => {
+  test('an endpoint without its own TTL uses the source TTL', () => {
     expect(cacheTtlMs(withLeagues, 'items')).toBe(300_000)
   })
 
-  test('T4 default has no special case', () => {
+  test('default has no special case', () => {
     expect(cacheTtlMs(withLeagues, 'default')).toBe(300_000)
   })
 
-  test('T5 endpoint TTL 0 disables caching', () => {
+  test('an endpoint TTL of 0 disables caching', () => {
     expect(
       cacheTtlMs(
         {
@@ -53,18 +54,18 @@ describe('cacheTtlMs', () => {
     ).toBeUndefined()
   })
 
-  test('T6 an endpoint TTL turns caching on for a source without one', () => {
+  test('an endpoint TTL turns caching on for a source without one', () => {
     const settings = { rules: RULES, endpointCacheTtlMs: { leagues: 60_000 } }
     expect(cacheTtlMs(settings, 'leagues')).toBe(60_000)
     expect(cacheTtlMs(settings, 'search')).toBeUndefined()
   })
 
-  test('T7 no TTL means not cached', () => {
+  test('no TTL means not cached', () => {
     expect(cacheTtlMs({ rules: RULES }, 'default')).toBeUndefined()
   })
 
   test.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
-    'T8 a TTL of %s means not cached',
+    'a TTL of %s means not cached',
     ttl => {
       expect(cacheTtlMs({ rules: RULES, cacheTtlMs: ttl }, 'default')).toBe(
         undefined,
@@ -86,46 +87,64 @@ describe('cacheTtlMs', () => {
       ),
     ).toBe(300_000)
   })
+
+  test.each([
+    ['ggg', 300_000],
+    ['poe-ninja', 300_000],
+    ['poe2scout', 300_000],
+    ['poe2db', 300_000],
+    ['trade2', undefined],
+  ] as const)('the default %s source caches for %s ms', (source, expected) => {
+    expect(cacheTtlMs(defaultSources[source], 'default')).toBe(expected)
+  })
 })
 
 describe('isCacheableRequest', () => {
-  test('B1 a GET with no headers is cacheable', () => {
-    expect(isCacheableRequest('GET', {})).toBe(true)
-    expect(isCacheableRequest('GET')).toBe(true)
+  test('a request with no headers is cacheable', () => {
+    expect(isCacheableRequest({})).toBe(true)
+    expect(isCacheableRequest()).toBe(true)
   })
 
-  test('B2 an accept header does not matter', () => {
-    expect(isCacheableRequest('GET', { accept: 'application/json' })).toBe(true)
+  test('an accept header does not matter', () => {
+    expect(isCacheableRequest({ accept: 'application/json' })).toBe(true)
   })
 
   test.each([
     { Authorization: 'Bearer x' },
     { authorization: 'Bearer x' },
-    { 'If-None-Match': '"a"' },
-    { 'if-modified-since': 'Wed, 01 Jan 2026 00:00:00 GMT' },
+    { 'Proxy-Authorization': 'Basic x' },
+    { 'x-api-key': 'k' },
     { Cookie: 'POESESSID=x' },
     { cookie: 'POESESSID=x' },
-  ])('B3–B5, B7 %o bypasses the cache', headers => {
-    expect(isCacheableRequest('GET', headers)).toBe(false)
-  })
-
-  test.each(['POST', 'HEAD'])('B6 %s is never cached', method => {
-    expect(isCacheableRequest(method, {})).toBe(false)
+    { 'If-None-Match': '"a"' },
+    { 'if-modified-since': 'Wed, 01 Jan 2026 00:00:00 GMT' },
+    { 'If-Match': '"a"' },
+    { 'if-unmodified-since': 'Wed, 01 Jan 2026 00:00:00 GMT' },
+    { Range: 'bytes=0-9' },
+    { 'if-range': '"a"' },
+  ])('%o bypasses the cache', headers => {
+    expect(isCacheableRequest(headers)).toBe(false)
   })
 })
 
-describe('hasNoStore', () => {
+describe('forbidsStorage', () => {
   test.each([
-    ['N1', 'no-store', true],
-    ['N2', 'public, max-age=60, No-Store', true],
-    ['N3', ['max-age=60', 'no-store'], true],
-    ['N4', 'no-cache', false],
-    ['N5', 'max-age=14400', false],
-    ['N6', 'no-storefront', false],
-    ['N7', undefined, false],
-    ['N7', '', false],
-  ] as const)('%s %o → %s', (_id, value, expected) => {
-    expect(hasNoStore(value as string | string[] | undefined)).toBe(expected)
+    ['no-store', true],
+    ['public, max-age=60, No-Store', true],
+    [['max-age=60', 'no-store'], true],
+    ['private', true],
+    ['Private, max-age=0', true],
+    ['private="set-cookie"', true],
+    ['no-cache', false],
+    ['max-age=14400', false],
+    ['no-storefront', false],
+    ['privately', false],
+    [undefined, false],
+    ['', false],
+  ] as const)('%o → %s', (value, expected) => {
+    expect(forbidsStorage(value as string | string[] | undefined)).toBe(
+      expected,
+    )
   })
 })
 
@@ -133,17 +152,19 @@ describe('fetchedAtFrom', () => {
   const R = 10_000_000
 
   test.each<[string, ResponseHeaders, number]>([
-    ['G1 missing', {}, R],
-    ['G2 zero', { age: '0' }, R],
-    ['G3 trade2 CDN hit', { age: '7189' }, R - 7_189_000],
-    ['G4 first value of two', { age: ['10', '20'] }, R - 10_000],
-    ['G5 negative', { age: '-5' }, R],
-    ['G5 not a number', { age: 'abc' }, R],
-    ['G5 decimal', { age: '1.5' }, R],
-    ['G5 empty', { age: '' }, R],
-    ['G6 padded', { age: ' 30 ' }, R - 30_000],
-    ['G7 huge', { age: '99999999999' }, R - 99_999_999_999_000],
-  ])('%s', (_name, headers, expected) => {
+    ['missing', {}, R],
+    ['zero', { age: '0' }, R],
+    ['trade2 CDN hit', { age: '7189' }, R - 7_189_000],
+    ['first value of two', { age: ['10', '20'] }, R - 10_000],
+    ['negative', { age: '-5' }, R],
+    ['not a number', { age: 'abc' }, R],
+    ['decimal', { age: '1.5' }, R],
+    ['empty', { age: '' }, R],
+    ['padded', { age: ' 30 ' }, R - 30_000],
+    ['huge but a valid date', { age: '99999999999' }, R - 99_999_999_999_000],
+    ['beyond a safe integer', { age: '99999999999999999' }, R],
+    ['a safe integer past the date range', { age: '9007199254740991' }, R],
+  ])('age %s', (_name, headers, expected) => {
     expect(fetchedAtFrom(headers, R).getTime()).toBe(expected)
   })
 })
@@ -165,30 +186,30 @@ function entry(overrides: Partial<HttpCacheEntry> = {}): HttpCacheEntry {
 const S = 300_000
 
 describe('planLookup', () => {
-  test('L1 no entry → fetch', () => {
+  test('no entry → fetch', () => {
     expect(planLookup(undefined, 0)).toEqual({ kind: 'fetch' })
   })
 
-  test('L2 before staleAt → hit', () => {
+  test('before staleAt → hit', () => {
     expect(planLookup(entry({ etag: '"v1"' }), S - 1)).toEqual({ kind: 'hit' })
   })
 
-  test('L3 stale at staleAt', () => {
+  test('stale at staleAt', () => {
     expect(planLookup(entry({ etag: '"v1"' }), S).kind).toBe('revalidate')
   })
 
-  test('L4 after staleAt → revalidate', () => {
+  test('after staleAt → revalidate', () => {
     expect(planLookup(entry({ etag: '"v1"' }), S + 1).kind).toBe('revalidate')
   })
 
-  test('L5 an etag sends if-none-match', () => {
+  test('an etag sends if-none-match', () => {
     expect(planLookup(entry({ etag: '"v1"' }), S)).toEqual({
       kind: 'revalidate',
       headers: { 'if-none-match': '"v1"' },
     })
   })
 
-  test('L6 last-modified alone sends if-modified-since', () => {
+  test('last-modified alone sends if-modified-since', () => {
     const lastModified = 'Wed, 01 Jan 2026 00:00:00 GMT'
     expect(planLookup(entry({ lastModified }), S)).toEqual({
       kind: 'revalidate',
@@ -196,7 +217,7 @@ describe('planLookup', () => {
     })
   })
 
-  test('L7 both validators send both headers', () => {
+  test('both validators send both headers', () => {
     const lastModified = 'Wed, 01 Jan 2026 00:00:00 GMT'
     expect(planLookup(entry({ etag: '"v1"', lastModified }), S)).toEqual({
       kind: 'revalidate',
@@ -204,7 +225,7 @@ describe('planLookup', () => {
     })
   })
 
-  test('L8 stale without validators → fetch', () => {
+  test('stale without validators → fetch', () => {
     expect(planLookup(entry(), S)).toEqual({ kind: 'fetch' })
   })
 })
@@ -225,7 +246,7 @@ describe('entryFromResponse', () => {
     }
   }
 
-  test('R1 a 200 with an etag is kept for TTL + the revalidation window', () => {
+  test('a 200 with an etag is kept for TTL + the revalidation window', () => {
     expect(entryFromResponse(input())).toEqual({
       status: 200,
       headers: { etag: '"v1"' },
@@ -238,34 +259,34 @@ describe('entryFromResponse', () => {
     })
   })
 
-  test('R2 without validators deleteAt = staleAt', () => {
+  test('without validators deleteAt = staleAt', () => {
     const result = entryFromResponse(input({ headers: {} }))
     expect(result?.deleteAt).toEqual(new Date(R + 300_000))
     expect(result?.staleAt).toEqual(new Date(R + 300_000))
   })
 
-  test('R2 an empty etag is no validator', () => {
+  test('an empty etag is no validator', () => {
     const result = entryFromResponse(input({ headers: { etag: '' } }))
     expect(result?.etag).toBeNull()
     expect(result?.deleteAt).toEqual(new Date(R + 300_000))
   })
 
-  test('R3 no-store is not stored', () => {
+  test.each(['no-store', 'private'])('%s is not stored', cacheControl => {
     expect(
       entryFromResponse(
-        input({ headers: { etag: '"v1"', 'cache-control': 'no-store' } }),
+        input({ headers: { etag: '"v1"', 'cache-control': cacheControl } }),
       ),
     ).toBeUndefined()
   })
 
-  test('R4 no-cache with an etag is stored: our TTL wins', () => {
+  test('no-cache with an etag is stored: our TTL wins', () => {
     const result = entryFromResponse(
       input({ headers: { etag: '"v1"', 'cache-control': 'no-cache' } }),
     )
     expect(result?.staleAt).toEqual(new Date(R + 300_000))
   })
 
-  test('R5 Age moves fetchedAt back but not staleAt', () => {
+  test('Age moves fetchedAt back but not staleAt', () => {
     const result = entryFromResponse(
       input({ headers: { etag: '"v1"', age: '7189' } }),
     )
@@ -274,13 +295,13 @@ describe('entryFromResponse', () => {
   })
 
   test.each([203, 204, 206, 301, 304, 404, 500])(
-    'R6 status %i is not stored',
+    'status %i is not stored',
     statusCode => {
       expect(entryFromResponse(input({ statusCode }))).toBeUndefined()
     },
   )
 
-  test('R7 the size cap is inclusive', () => {
+  test('the size cap is inclusive', () => {
     expect(entryFromResponse(input({ body: Buffer.alloc(100) }))).toBeDefined()
     expect(
       entryFromResponse(input({ body: Buffer.alloc(101) })),
@@ -288,25 +309,31 @@ describe('entryFromResponse', () => {
     expect(entryFromResponse(input({ body: Buffer.alloc(0) }))).toBeDefined()
   })
 
-  test('R8 set-cookie is dropped, content-type kept', () => {
+  test('set-cookie, age and hop-by-hop headers are dropped, content-type kept', () => {
     const result = entryFromResponse(
       input({
         headers: {
-          'set-cookie': ['__cf_bm=abc; path=/'],
+          'Set-Cookie': ['__cf_bm=abc; path=/'],
+          Age: '30',
+          connection: 'keep-alive',
+          'keep-alive': 'timeout=5',
+          'transfer-encoding': 'chunked',
           'content-type': 'application/json',
         },
       }),
     )
-    expect(result?.headers).toEqual({ 'content-type': 'application/json' })
+    expect(result?.headers).toStrictEqual({
+      'content-type': 'application/json',
+    })
   })
 
-  test('R9 undefined header values are left out', () => {
+  test('undefined header values are left out', () => {
     const result = entryFromResponse(
       input({
         headers: { 'content-type': 'text/plain', 'x-empty': undefined },
       }),
     )
-    expect(result?.headers).toEqual({ 'content-type': 'text/plain' })
+    expect(result?.headers).toStrictEqual({ 'content-type': 'text/plain' })
   })
 })
 
@@ -315,15 +342,15 @@ describe('refreshedEntry', () => {
     const old = entry({ etag: '"v1"', body: Buffer.from('kept') })
     const result = refreshedEntry(old, {
       headers: { age: '558' },
-      receivedAtMs: S,
+      receivedAtMs: S + 7000,
       ttlMs: 300_000,
       revalidateWindowMs: HOUR,
     })
     expect(result).toEqual({
       ...old,
-      fetchedAt: new Date(S - 558_000),
-      staleAt: new Date(S + 300_000),
-      deleteAt: new Date(S + 300_000 + HOUR),
+      fetchedAt: new Date(S + 7000 - 558_000),
+      staleAt: new Date(S + 7000 + 300_000),
+      deleteAt: new Date(S + 7000 + 300_000 + HOUR),
     })
   })
 })
