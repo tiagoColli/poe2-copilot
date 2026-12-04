@@ -13,6 +13,7 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 import { createPool, requireUrl } from './client.ts'
+import { installJobSchema } from './jobs-schema.ts'
 
 export const migrationsFolder = join(import.meta.dirname, '../migrations')
 
@@ -27,17 +28,23 @@ async function countApplied(pool: pg.Pool): Promise<number> {
   return rows[0]?.count ?? 0
 }
 
-export async function migrateDatabase(
-  url: string,
-): Promise<{ applied: number }> {
+export type MigrateResult = {
+  applied: number
+  jobSchemaVersion: number | null
+}
+
+export async function migrateDatabase(url: string): Promise<MigrateResult> {
   const pool = createPool(url)
+  let applied: number
   try {
     const before = await countApplied(pool)
     await migrate(drizzle({ client: pool }), { migrationsFolder })
-    return { applied: (await countApplied(pool)) - before }
+    applied = (await countApplied(pool)) - before
   } finally {
     await pool.end()
   }
+  const { version } = await installJobSchema(url)
+  return { applied, jobSchemaVersion: version }
 }
 
 export type MigrateOptions = {
@@ -76,10 +83,10 @@ export async function runMigrate({
     const config = loadDatabaseConfig(env)
     const url = requireUrl(config.DATABASE_URL, 'DATABASE_URL')
     const started = performance.now()
-    const { applied } = await migrateDatabase(url)
+    const { applied, jobSchemaVersion } = await migrateDatabase(url)
     const durationMs = Math.round(performance.now() - started)
     createLogger(loggerSettings(config), destination).info(
-      { applied, durationMs, migrationsFolder },
+      { applied, jobSchemaVersion, durationMs, migrationsFolder },
       'migrations applied',
     )
     return 0

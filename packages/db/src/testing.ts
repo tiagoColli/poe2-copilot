@@ -7,11 +7,12 @@ import {
 } from '@poe2/core'
 import pg from 'pg'
 import { createDb, requireUrl, type Db, type DbHandle } from './client.ts'
-import { migrateDatabase } from './migrate.ts'
+import { migrateDatabase, type MigrateResult } from './migrate.ts'
 
 declare module 'vitest' {
   export interface ProvidedContext {
     testDatabasePrepared: boolean
+    testJobSchemaVersion: number | null
   }
 }
 
@@ -88,7 +89,7 @@ async function ensureDatabase(url: string): Promise<void> {
 export async function prepareTestDatabase(
   env: Record<string, string | undefined>,
   root: string | undefined = findRepoRoot(),
-): Promise<{ applied: number }> {
+): Promise<MigrateResult> {
   loadEnvFile(env, root)
   const url = requireUrl(
     loadDatabaseConfig(env).TEST_DATABASE_URL,

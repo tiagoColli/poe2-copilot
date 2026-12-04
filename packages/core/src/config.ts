@@ -1,5 +1,13 @@
 import { z } from 'zod'
 
+function splitList(value: string): readonly string[] {
+  const items = value
+    .split(',')
+    .map(item => item.trim())
+    .filter(item => item !== '')
+  return [...new Set(items)]
+}
+
 const postgresUrl = z
   .string()
   .refine(
@@ -25,6 +33,7 @@ export const configSchema = z.object({
     z.url({ protocol: /^https$/, hostname: z.regexes.domain }),
   ]),
   HTTP_MAX_WAIT_MS: z.coerce.number().int().positive().default(30000),
+  JOBS_DISABLED_SCHEDULES: z.string().default('').transform(splitList),
 })
 
 export type Config = z.infer<typeof configSchema>

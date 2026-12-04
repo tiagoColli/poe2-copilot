@@ -79,6 +79,17 @@ pnpm --filter @poe2/server start
 It serves `http://127.0.0.1:8787` (`HTTP_PORT` changes the port). It listens
 on `127.0.0.1` only and has no auth yet, so never expose it.
 
+Run the job worker, a separate process, next to it:
+
+```
+pnpm worker
+```
+
+It needs `DATABASE_URL`, `HTTP_CONTACT` and a migrated database
+(`pnpm db:migrate`).
+`JOBS_DISABLED_SCHEDULES` (comma-separated job names) turns off those jobs'
+schedules. See [`packages/jobs/README.md`](packages/jobs/README.md).
+
 ## Tools and MCP
 
 A tool is a name, a description, a zod input schema and a handler. Every tool
@@ -146,6 +157,7 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
 | `pnpm db:generate`      | Writes a migration for schema changes (`packages/db`)    |
 | `pnpm db:migrate`       | Applies pending migrations to `DATABASE_URL`             |
 | `pnpm db:reset`         | Deletes and recreates the local database (see below)     |
+| `pnpm worker`           | Starts the job worker (`packages/jobs`)                  |
 | `pnpm format`           | Prettier write                                           |
 
 ## Local database
@@ -192,6 +204,7 @@ shares this one database, so a reset clears it for all of them. Changes to
 | `packages/core`  | `@poe2/core`, shared code        |
 | `packages/db`    | `@poe2/db`, schema, migrations   |
 | `packages/tools` | `@poe2/tools`, the tool registry |
+| `packages/jobs`  | `@poe2/jobs`, background jobs    |
 | `apps/server`    | `@poe2/server`, the tool server  |
 | `docker/`        | local database init scripts      |
 | `test/`          | repo-level integration tests     |

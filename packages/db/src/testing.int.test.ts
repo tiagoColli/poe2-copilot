@@ -7,6 +7,7 @@ import type { Db } from './client.ts'
 import {
   dropDatabase,
   hasVector,
+  JOB_SCHEMA_VERSION,
   migrationCount,
   randomName,
   testConfig,
@@ -149,6 +150,14 @@ describe('integration setup', () => {
   test('prepared the test database before any test ran', () => {
     expect(inject('testDatabasePrepared')).toBe(true)
   })
+
+  test('the prepared test database has the pg-boss schema', async () => {
+    expect(inject('testJobSchemaVersion')).toBe(JOB_SCHEMA_VERSION)
+    const result = await db.execute<{ found: boolean }>(
+      sql`select to_regnamespace('pgboss') is not null as found`,
+    )
+    expect(result.rows[0]?.found).toBe(true)
+  })
 })
 
 describe('prepareTestDatabase', () => {
@@ -170,8 +179,12 @@ describe('prepareTestDatabase', () => {
     const env = { TEST_DATABASE_URL: url }
     expect(await prepareTestDatabase(env, root)).toEqual({
       applied: migrationCount(),
+      jobSchemaVersion: JOB_SCHEMA_VERSION,
     })
     expect(await hasVector(url)).toBe(true)
-    expect(await prepareTestDatabase(env, root)).toEqual({ applied: 0 })
+    expect(await prepareTestDatabase(env, root)).toEqual({
+      applied: 0,
+      jobSchemaVersion: JOB_SCHEMA_VERSION,
+    })
   })
 })

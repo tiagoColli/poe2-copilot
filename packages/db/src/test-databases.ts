@@ -10,6 +10,8 @@ import pg from 'pg'
 import { requireUrl } from './client.ts'
 import { migrationsFolder } from './migrate.ts'
 
+export const JOB_SCHEMA_VERSION = 48
+
 export function testConfig(): Readonly<DatabaseConfig> {
   loadEnvFile(process.env)
   return loadDatabaseConfig(process.env)
