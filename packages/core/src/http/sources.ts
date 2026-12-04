@@ -1,0 +1,20 @@
+import type { RuleTuple } from './rate-limit-headers.ts'
+
+export type SourceSettings = {
+  rules: RuleTuple[]
+  maxWaitMs?: number
+}
+
+function rule(hits: number, periodS: number): RuleTuple {
+  return { hits, periodS, restrictS: 0 }
+}
+
+export const defaultSources = {
+  ggg: { rules: [rule(1, 5)] },
+  trade2: { rules: [rule(1, 5)] },
+  'poe-ninja': { rules: [rule(1, 2)] },
+  poe2scout: { rules: [rule(1, 2)] },
+  poe2db: { rules: [rule(1, 5)] },
+} as const satisfies Record<string, SourceSettings>
+
+export type DefaultSource = keyof typeof defaultSources
