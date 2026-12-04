@@ -3,6 +3,32 @@ import prettier from 'eslint-config-prettier'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
+const NETWORK_MESSAGE =
+  'Use createHttpClient from @poe2/core for network access.'
+const SERVER_SIDE = [
+  'createServer',
+  'Server',
+  'IncomingMessage',
+  'ServerResponse',
+  'STATUS_CODES',
+  'METHODS',
+]
+const NETWORK_MODULES = {
+  http: SERVER_SIDE,
+  https: SERVER_SIDE,
+  net: ['AddressInfo', 'isIP', 'isIPv4', 'isIPv6', 'Server', 'createServer'],
+  http2: [],
+  tls: [],
+  dgram: [],
+}
+
+/** @param {string} name @param {string[]} allowImportNames */
+function networkPath(name, allowImportNames) {
+  return allowImportNames.length === 0
+    ? { name, message: NETWORK_MESSAGE }
+    : { name, allowImportNames, message: NETWORK_MESSAGE }
+}
+
 export default defineConfig(
   globalIgnores([
     '**/dist/',
@@ -23,6 +49,35 @@ export default defineConfig(
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
+    },
+  },
+  {
+    ignores: ['packages/core/src/http/**', '**/*.test.ts', '**/test-*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: NETWORK_MESSAGE },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['globalThis', 'global'].map(object => ({
+          object,
+          property: 'fetch',
+          message: NETWORK_MESSAGE,
+        })),
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: Object.entries(NETWORK_MODULES)
+            .flatMap(([name, allowed]) => [
+              networkPath(name, allowed),
+              networkPath(`node:${name}`, allowed),
+            ])
+            .concat(networkPath('undici', [])),
+          patterns: [{ group: ['undici/*'], message: NETWORK_MESSAGE }],
+        },
+      ],
     },
   },
   prettier,

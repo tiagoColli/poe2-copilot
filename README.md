@@ -57,6 +57,12 @@ On Windows: `copy .env.example .env`.
   Both are secrets, so they never reach logs or startup errors. The server
   starts without them; code that opens the database fails with a message
   naming the missing one.
+- `HTTP_CONTACT` is required by the server and the HTTP client (not by
+  database tools): your email or an `https://` URL. It goes into the
+  User-Agent of every request to an external source
+  (`poe2-copilot/<version> (contact: …)`).
+- `HTTP_MAX_WAIT_MS` (default `30000`) is the longest a request may wait for
+  a rate-limit slot before it is rejected.
 - To add a secret, add it to the schema in `packages/core/src/config.ts` and
   to `secretKeys`. It is then redacted from logs, both as a field and by
   value (raw, JSON-escaped and URL-encoded). Other encodings, such as
@@ -102,6 +108,32 @@ Node 26 (`fnm default 26`).
   mode logs go to stderr, since stdout carries the protocol.
 - Over MCP, the SDK answers an unknown tool name itself with a protocol error,
   so that call writes no `tool call` line. Over HTTP it is logged.
+
+## HTTP client
+
+Every external source goes through `createHttpClient` from `@poe2/core`.
+Lint rejects `fetch` (also through `globalThis` or `global`), `undici`,
+`http2`, `tls`, `dgram`, and the client side of `http`, `https` and `net`
+(`request`, `get`, `connect`, …) anywhere else. Server code may still import
+`createServer` and its types; test files are exempt.
+
+```ts
+const http = createHttpClient({ config, logger })
+const response = await http.get('trade2', url, { endpoint: 'search' })
+```
+
+- Each source has a static rate limit (`defaultSources`). Responses with
+  `X-Rate-Limit-*` headers replace it with the server's rules, per policy.
+  Pass `endpoint` for sources whose endpoints have different policies.
+- A 429 waits for `Retry-After` (60 s when the header is missing). 502, 503,
+  504 and connection errors are retried with backoff. Only `GET`, `HEAD` and
+  `OPTIONS` are retried, at most twice.
+- Errors to expect: `RateLimitWaitError` (the wait would exceed the max
+  wait), `HttpAuthError` (401/403, never retried), `HttpStatusError`
+  (retries used up) and `HttpRequestError` (invalid URL or unknown source).
+  Other statuses come back as a response.
+- Each attempt is logged with source, URL (query values redacted), status,
+  duration and wait time. Request and response headers are never logged.
 
 ## Commands
 

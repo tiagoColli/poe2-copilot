@@ -38,10 +38,12 @@ function sink() {
   return { state, destination, stderr }
 }
 
+const CONTACT = { HTTP_CONTACT: 'dev@example.com' }
+
 async function run(env: Record<string, string | undefined>) {
   const { state, destination, stderr } = sink()
   const result = await start({
-    env: { HTTP_PORT: '0', ...env },
+    env: { HTTP_PORT: '0', ...CONTACT, ...env },
     mode: 'http',
     root,
     destination,
@@ -143,7 +145,7 @@ describe('start', () => {
       })
       const errors: string[] = []
       const result = await start({
-        env: { NODE_ENV: 'test', HTTP_PORT: '0', [key]: url },
+        env: { ...CONTACT, NODE_ENV: 'test', HTTP_PORT: '0', [key]: url },
         mode: 'http',
         root,
         destination,
@@ -169,7 +171,7 @@ describe('start in http mode', () => {
   test('listens on a free port on 127.0.0.1 and logs the url', async () => {
     const { state, destination, stderr } = sink()
     const result = await start({
-      env: { NODE_ENV: 'test', HTTP_PORT: '0' },
+      env: { ...CONTACT, NODE_ENV: 'test', HTTP_PORT: '0' },
       mode: 'http',
       root,
       destination,
@@ -192,7 +194,7 @@ describe('start in http mode', () => {
   test('binds 127.0.0.1 only', async () => {
     const { state, destination } = sink()
     const result = await start({
-      env: { NODE_ENV: 'test', HTTP_PORT: '0' },
+      env: { ...CONTACT, NODE_ENV: 'test', HTTP_PORT: '0' },
       mode: 'http',
       root,
       destination,
@@ -242,7 +244,7 @@ describe('start in http mode', () => {
       },
     })
     const result = await start({
-      env: { NODE_ENV: 'test', HTTP_PORT: String(port) },
+      env: { ...CONTACT, NODE_ENV: 'test', HTTP_PORT: String(port) },
       mode: 'http',
       root,
       destination,
@@ -260,7 +262,7 @@ describe('start in http mode', () => {
   test('close resolves while a request is still in flight', async () => {
     const { destination } = sink()
     const result = await start({
-      env: { NODE_ENV: 'test', HTTP_PORT: '0' },
+      env: { ...CONTACT, NODE_ENV: 'test', HTTP_PORT: '0' },
       mode: 'http',
       root,
       destination,

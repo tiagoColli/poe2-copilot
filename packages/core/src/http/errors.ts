@@ -1,0 +1,68 @@
+export abstract class HttpClientError extends Error {
+  abstract readonly code: string
+  readonly source: string
+
+  constructor(source: string, message: string) {
+    super(message)
+    this.source = source
+  }
+}
+
+export class RateLimitWaitError extends HttpClientError {
+  override name = 'RateLimitWaitError'
+  readonly code = 'POE2_RATE_LIMIT_WAIT'
+  readonly policy: string | undefined
+  readonly neededMs: number
+  readonly maxWaitMs: number
+
+  constructor(
+    source: string,
+    policy: string | undefined,
+    neededMs: number,
+    maxWaitMs: number,
+  ) {
+    super(
+      source,
+      `${source}: rate limit (policy ${policy ?? 'default'}) needs a ${String(neededMs)} ms wait, more than the ${String(maxWaitMs)} ms allowed`,
+    )
+    this.policy = policy
+    this.neededMs = neededMs
+    this.maxWaitMs = maxWaitMs
+  }
+}
+
+export class HttpAuthError extends HttpClientError {
+  override name = 'HttpAuthError'
+  readonly code = 'POE2_HTTP_AUTH'
+  readonly status: number
+  readonly url: string
+
+  constructor(source: string, status: number, url: string) {
+    super(source, `${source}: HTTP ${String(status)} for ${url}`)
+    this.status = status
+    this.url = url
+  }
+}
+
+export class HttpStatusError extends HttpClientError {
+  override name = 'HttpStatusError'
+  readonly code = 'POE2_HTTP_STATUS'
+  readonly status: number
+  readonly attempts: number
+  readonly url: string
+
+  constructor(source: string, status: number, attempts: number, url: string) {
+    super(
+      source,
+      `${source}: HTTP ${String(status)} for ${url} after ${String(attempts)} attempts`,
+    )
+    this.status = status
+    this.attempts = attempts
+    this.url = url
+  }
+}
+
+export class HttpRequestError extends HttpClientError {
+  override name = 'HttpRequestError'
+  readonly code = 'POE2_HTTP_REQUEST'
+}

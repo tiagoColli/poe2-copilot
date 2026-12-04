@@ -3,10 +3,13 @@ export const name = 'core'
 export {
   ConfigError,
   configSchema,
+  databaseConfigSchema,
   loadConfig,
+  loadDatabaseConfig,
   parseConfig,
   secretKeys,
   type Config,
+  type DatabaseConfig,
   type Env,
 } from './config.ts'
 export { findRepoRoot, loadEnvFile } from './env-file.ts'
@@ -19,3 +22,5 @@ export {
   type Logger,
   type LoggerSettings,
 } from './logger.ts'
+export * from './http/index.ts'
+export { appVersion } from './version.ts'

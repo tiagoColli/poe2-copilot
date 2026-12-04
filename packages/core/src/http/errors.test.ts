@@ -1,0 +1,59 @@
+import { describe, expect, test } from 'vitest'
+import {
+  HttpAuthError,
+  HttpClientError,
+  HttpStatusError,
+  RateLimitWaitError,
+} from './errors.ts'
+
+describe('HTTP client errors', () => {
+  test('RateLimitWaitError names source, policy, needed and max wait', () => {
+    const error = new RateLimitWaitError('trade2', 'trade-search', 60000, 30000)
+    expect(error).toBeInstanceOf(HttpClientError)
+    expect(error).toMatchObject({
+      name: 'RateLimitWaitError',
+      code: 'POE2_RATE_LIMIT_WAIT',
+      source: 'trade2',
+      policy: 'trade-search',
+      neededMs: 60000,
+      maxWaitMs: 30000,
+    })
+    expect(error.message).toContain('trade2')
+    expect(error.message).toContain('trade-search')
+    expect(error.message).toContain('60000')
+    expect(error.message).toContain('30000')
+  })
+
+  test('RateLimitWaitError without a policy says default', () => {
+    expect(
+      new RateLimitWaitError('poe-ninja', undefined, 4000, 3000).message,
+    ).toContain('policy default')
+  })
+
+  test('HttpAuthError carries source, status and url', () => {
+    const error = new HttpAuthError('ggg', 401, 'https://h.test/p')
+    expect(error).toBeInstanceOf(HttpClientError)
+    expect(error).toMatchObject({
+      name: 'HttpAuthError',
+      code: 'POE2_HTTP_AUTH',
+      source: 'ggg',
+      status: 401,
+      url: 'https://h.test/p',
+    })
+    expect(error.message).toBe('ggg: HTTP 401 for https://h.test/p')
+  })
+
+  test('HttpStatusError carries status and attempts', () => {
+    const error = new HttpStatusError('ggg', 429, 3, 'https://h.test/p')
+    expect(error).toBeInstanceOf(HttpClientError)
+    expect(error).toMatchObject({
+      name: 'HttpStatusError',
+      code: 'POE2_HTTP_STATUS',
+      status: 429,
+      attempts: 3,
+    })
+    expect(error.message).toBe(
+      'ggg: HTTP 429 for https://h.test/p after 3 attempts',
+    )
+  })
+})

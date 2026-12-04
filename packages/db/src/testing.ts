@@ -1,7 +1,7 @@
 import {
   ConfigError,
   findRepoRoot,
-  loadConfig,
+  loadDatabaseConfig,
   loadEnvFile,
   type Config,
 } from '@poe2/core'
@@ -90,7 +90,10 @@ export async function prepareTestDatabase(
   root: string | undefined = findRepoRoot(),
 ): Promise<{ applied: number }> {
   loadEnvFile(env, root)
-  const url = requireUrl(loadConfig(env).TEST_DATABASE_URL, 'TEST_DATABASE_URL')
+  const url = requireUrl(
+    loadDatabaseConfig(env).TEST_DATABASE_URL,
+    'TEST_DATABASE_URL',
+  )
   assertTestDatabase(url)
   await ensureDatabase(url)
   return migrateDatabase(url)

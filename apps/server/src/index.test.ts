@@ -26,6 +26,7 @@ function serverEnv(logLevel: string) {
     LOG_LEVEL: logLevel,
     ENV_FILE: envFile,
     HTTP_PORT: '0',
+    HTTP_CONTACT: 'dev@example.com',
   }
 }
 
@@ -43,6 +44,17 @@ describe('server process', () => {
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('LOG_LEVEL: ')
     expect(result.stderr).not.toContain('nope-z9')
+    expect(result.stdout).toBe('')
+  })
+
+  test('process exits 1 without HTTP_CONTACT and names it', () => {
+    const result = spawnSync(process.execPath, [entry], {
+      env: { ...serverEnv('info'), HTTP_CONTACT: '' },
+      encoding: 'utf8',
+      timeout: 20_000,
+    })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('HTTP_CONTACT: ')
     expect(result.stdout).toBe('')
   })
 

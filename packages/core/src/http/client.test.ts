@@ -1,0 +1,548 @@
+import { MockAgent } from 'undici'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { withLogContext } from '../log-context.ts'
+import { createLogger } from '../logger.ts'
+import { capture, type Capture } from '../test-capture.ts'
+import { createHttpClient, type HttpClient } from './client.ts'
+import {
+  HttpAuthError,
+  HttpRequestError,
+  HttpStatusError,
+  RateLimitWaitError,
+} from './errors.ts'
+import type { SourceSettings } from './sources.ts'
+
+const ORIGIN = 'https://h.test'
+const CONTACT = 'dev@example.com'
+const UA = `poe2-copilot/9.9.9 (contact: ${CONTACT})`
+
+const sources = {
+  fast: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
+  ninja: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
+  tight: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }], maxWaitMs: 2000 },
+  pair: { rules: [{ hits: 2, periodS: 8, restrictS: 0 }] },
+} satisfies Record<string, SourceSettings>
+
+type Source = keyof typeof sources
+
+let agent: MockAgent
+let out: Capture
+let client: HttpClient<Source>
+let seen: {
+  path: string
+  at: number
+  uas: string[]
+  auth: string[]
+}[]
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  agent = new MockAgent()
+  agent.disableNetConnect()
+  out = capture()
+  seen = []
+  client = createHttpClient<Source>({
+    config: { HTTP_CONTACT: CONTACT, HTTP_MAX_WAIT_MS: 30000 },
+    logger: createLogger(
+      { level: 'trace', nodeEnv: 'test', secrets: {} },
+      out.stream,
+    ),
+    sources,
+    dispatcher: agent,
+    version: '9.9.9',
+  })
+})
+
+afterEach(async () => {
+  expect(vi.getTimerCount()).toBe(0)
+  await agent.close()
+  vi.useRealTimers()
+})
+
+function headerValues(headers: unknown, name: string): string[] {
+  const pairs: [string, unknown][] = []
+  if (Array.isArray(headers)) {
+    for (let i = 0; i + 1 < headers.length; i += 2) {
+      pairs.push([String(headers[i]), headers[i + 1]])
+    }
+  } else if (headers !== null && typeof headers === 'object') {
+    pairs.push(...Object.entries(headers))
+  }
+  return pairs
+    .filter(([key]) => key.toLowerCase() === name)
+    .map(([, value]) => String(value))
+}
+
+function reply(
+  path: string,
+  status: number,
+  headers: Record<string, string> = {},
+  { method = 'GET', times = 1 }: { method?: string; times?: number } = {},
+) {
+  agent
+    .get(ORIGIN)
+    .intercept({ path, method })
+    .reply(
+      status,
+      opts => {
+        seen.push({
+          path: opts.path,
+          at: Date.now(),
+          uas: headerValues(opts.headers, 'user-agent'),
+          auth: headerValues(opts.headers, 'authorization'),
+        })
+        return `body ${String(status)}`
+      },
+      { headers },
+    )
+    .times(times)
+}
+
+function replyError(path: string, code: string, times = 1) {
+  agent
+    .get(ORIGIN)
+    .intercept({ path, method: 'GET' })
+    .replyWithError(Object.assign(new Error(`network ${code}`), { code }))
+    .times(times)
+}
+
+async function settle<T>(promise: Promise<T>, ms = 0) {
+  const result = promise.then(
+    value => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  )
+  await vi.advanceTimersByTimeAsync(ms)
+  return result
+}
+
+async function ok(promise: ReturnType<HttpClient<Source>['request']>, ms = 0) {
+  const result = await settle(promise, ms)
+  if (!result.ok) throw result.error
+  await result.value.body.dump()
+  return result.value
+}
+
+async function failure(promise: Promise<unknown>, ms = 0): Promise<unknown> {
+  const result = await settle(promise, ms)
+  if (result.ok) throw new Error('expected the request to fail')
+  return result.error
+}
+
+function lines() {
+  return out.lines().filter(line => line.msg === 'http request')
+}
+
+describe('user agent', () => {
+  test('sends poe2-copilot/<version> (contact: …) on every attempt, retries included', async () => {
+    reply('/a', 429, { 'retry-after': '1' })
+    reply('/a', 200)
+    await ok(client.get('fast', `${ORIGIN}/a`), 1000)
+    expect(seen.map(s => s.uas)).toEqual([[UA], [UA]])
+  })
+
+  test("overrides a caller's user-agent", async () => {
+    reply('/a', 200)
+    await ok(
+      client.get('fast', `${ORIGIN}/a`, {
+        headers: { 'User-Agent': 'curl/8', accept: 'application/json' },
+      }),
+    )
+    expect(seen.map(s => s.uas)).toEqual([[UA]])
+  })
+})
+
+describe('responses and logging', () => {
+  test('logs one line per attempt with source, url, status, durationMs, waitMs, attempt', async () => {
+    reply('/a?league=Standard', 200)
+    const response = await ok(
+      client.get('fast', `${ORIGIN}/a?league=Standard`, { endpoint: 'items' }),
+    )
+    expect(response.statusCode).toBe(200)
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        level: 30,
+        source: 'fast',
+        endpoint: 'items',
+        method: 'GET',
+        url: `${ORIGIN}/a?league=[REDACTED]`,
+        status: 200,
+        durationMs: 0,
+        waitMs: 0,
+        attempt: 1,
+      }),
+    ])
+  })
+
+  test('returns a 404 or 500 as a response, with no retry', async () => {
+    reply('/a', 404)
+    reply('/b', 500)
+    expect((await ok(client.get('fast', `${ORIGIN}/a`))).statusCode).toBe(404)
+    expect((await ok(client.get('fast', `${ORIGIN}/b`))).statusCode).toBe(500)
+    expect(seen).toHaveLength(2)
+  })
+
+  test('carries requestId from withLogContext', async () => {
+    reply('/a', 429, { 'retry-after': '1' })
+    reply('/a', 200)
+    await ok(
+      withLogContext({ requestId: 'r1' }, () =>
+        client.get('fast', `${ORIGIN}/a`),
+      ),
+      1000,
+    )
+    replyError('/n', 'EPROTO')
+    await failure(
+      withLogContext({ requestId: 'r2' }, () =>
+        client.get('fast', `${ORIGIN}/n`),
+      ),
+    )
+    reply('/x', 429, { 'retry-after': '60' })
+    await failure(
+      withLogContext({ requestId: 'r3' }, () =>
+        client.get('fast', `${ORIGIN}/x`),
+      ),
+    )
+    expect(lines().map(l => [l.requestId, l.status, l.rejected])).toEqual([
+      ['r1', 429, undefined],
+      ['r1', 200, undefined],
+      ['r2', null, undefined],
+      ['r3', 429, undefined],
+      ['r3', null, true],
+    ])
+  })
+
+  test('retries a HEAD and an OPTIONS on 502 and 504', async () => {
+    reply('/h', 502, {}, { method: 'HEAD' })
+    reply('/h', 200, {}, { method: 'HEAD' })
+    reply('/o', 504, {}, { method: 'OPTIONS' })
+    reply('/o', 200, {}, { method: 'OPTIONS' })
+    await ok(client.request('fast', `${ORIGIN}/h`, { method: 'HEAD' }), 500)
+    await ok(client.request('fast', `${ORIGIN}/o`, { method: 'OPTIONS' }), 500)
+    expect(seen.map(s => [s.path, s.at])).toEqual([
+      ['/h', 0],
+      ['/h', 500],
+      ['/o', 500],
+      ['/o', 1000],
+    ])
+  })
+
+  test('retries a 503, then a connection error, with growing backoff', async () => {
+    reply('/a', 503)
+    replyError('/a', 'ECONNRESET')
+    reply('/a', 200)
+    await ok(client.get('fast', `${ORIGIN}/a`), 1500)
+    expect(seen.map(s => s.at)).toEqual([0, 1500])
+    expect(lines().map(l => [l.attempt, l.status, l.waitMs])).toEqual([
+      [1, 503, 0],
+      [2, null, 500],
+      [3, 200, 1500],
+    ])
+  })
+
+  test('an aborted signal rejects without a dispatch', async () => {
+    reply('/a', 200)
+    const error = await failure(
+      client.get('fast', `${ORIGIN}/a`, { signal: AbortSignal.abort() }),
+    )
+    expect(error).toMatchObject({ name: 'AbortError' })
+    expect(seen).toHaveLength(0)
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test('rejects an invalid URL without echoing it', async () => {
+    const error = await failure(
+      client.get('fast', 'not a url?token=tok-bad-55'),
+    )
+    expect(error).toBeInstanceOf(HttpRequestError)
+    expect(error).toMatchObject({ code: 'POE2_HTTP_REQUEST', source: 'fast' })
+    const err = error as Error
+    const dump = [
+      err.message,
+      err.stack,
+      JSON.stringify(err),
+      String(err.cause),
+    ]
+    expect(dump.join(' ')).not.toContain('tok-bad-55')
+    expect(err).not.toHaveProperty('input')
+  })
+
+  test('rejects an unknown source with a clear error', async () => {
+    const error = await failure(client.get('nope' as Source, `${ORIGIN}/a`))
+    expect(error).toBeInstanceOf(HttpRequestError)
+    expect((error as Error).message).toBe('nope: unknown HTTP source')
+  })
+
+  test('logs a network error', async () => {
+    replyError('/a', 'ECONNRESET', 3)
+    const error = await failure(client.get('fast', `${ORIGIN}/a`), 1500)
+    expect(error).toMatchObject({ code: 'ECONNRESET' })
+    expect(seen).toHaveLength(0)
+    expect(lines()).toHaveLength(3)
+    for (const line of lines()) {
+      expect(line).toMatchObject({
+        status: null,
+        errorCode: 'ECONNRESET',
+        level: 40,
+      })
+    }
+    expect(lines().map(l => l.attempt)).toEqual([1, 2, 3])
+  })
+})
+
+describe('429 and Retry-After', () => {
+  test('429 with Retry-After 5 waits 5 s on fake timers, then returns 200', async () => {
+    reply('/a', 429, { 'retry-after': '5' })
+    reply('/a', 200)
+    const pending = settle(client.get('fast', `${ORIGIN}/a`), 4999)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(seen).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    const result = await pending
+    expect(seen).toHaveLength(2)
+    expect(seen[1]?.at).toBe(5000)
+    if (!result.ok) throw result.error
+    expect(result.value.statusCode).toBe(200)
+    await result.value.body.dump()
+  })
+
+  test('the limiter sees the 429 and both attempts', async () => {
+    reply('/a', 429, { 'retry-after': '5' })
+    reply('/a', 200)
+    await ok(client.get('fast', `${ORIGIN}/a`), 5000)
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        status: 429,
+        attempt: 1,
+        waitMs: 0,
+        level: 40,
+      }),
+      expect.objectContaining({
+        status: 200,
+        attempt: 2,
+        waitMs: 5000,
+        level: 30,
+      }),
+    ])
+  })
+
+  test('429 without Retry-After blocks the policy 60 s', async () => {
+    reply('/a', 429)
+    reply('/a', 200)
+    await ok(client.get('fast', `${ORIGIN}/a`, { maxWaitMs: 120000 }), 60000)
+    expect(seen.map(s => s.at)).toEqual([0, 60000])
+  })
+
+  test('a GGG-style response changes the wait of the next request', async () => {
+    reply('/a', 200, {
+      'x-rate-limit-policy': 'P',
+      'x-rate-limit-rules': 'Ip',
+      'x-rate-limit-ip': '2:10:60',
+      'x-rate-limit-ip-state': '1:10:0',
+    })
+    reply('/a', 200)
+    await ok(client.get('fast', `${ORIGIN}/a`))
+    await ok(client.get('fast', `${ORIGIN}/a`), 11000)
+    expect(seen.map(s => s.at)).toEqual([0, 11000])
+    expect(lines()[1]).toMatchObject({ policy: 'P', waitMs: 11000 })
+  })
+
+  test('gives up after 3 attempts with HttpStatusError', async () => {
+    reply('/a', 429, { 'retry-after': '1' }, { times: 3 })
+    const error = await failure(client.get('fast', `${ORIGIN}/a`), 2000)
+    expect(error).toBeInstanceOf(HttpStatusError)
+    expect(error).toMatchObject({ status: 429, attempts: 3, source: 'fast' })
+    expect(lines()).toHaveLength(3)
+  })
+
+  test('never retries a POST 429, and the next GET waits for the block', async () => {
+    reply('/a', 429, { 'retry-after': '5' }, { method: 'POST' })
+    reply('/b', 200)
+    const error = await failure(
+      client.request('fast', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+    )
+    expect(error).toBeInstanceOf(HttpStatusError)
+    expect(error).toMatchObject({ status: 429, attempts: 1 })
+    await ok(client.get('fast', `${ORIGIN}/b`), 5000)
+    expect(seen.map(s => s.at)).toEqual([0, 5000])
+  })
+
+  test('retries a 503 after 500 ms of backoff', async () => {
+    reply('/a', 503)
+    reply('/a', 200)
+    const response = await ok(client.get('fast', `${ORIGIN}/a`), 500)
+    expect(response.statusCode).toBe(200)
+    expect(seen.map(s => s.at)).toEqual([0, 500])
+  })
+})
+
+describe('401 and 403', () => {
+  test.each([401, 403])(
+    '%i makes one attempt and throws HttpAuthError',
+    async status => {
+      reply('/a?token=t', status, {}, { times: 3 })
+      const error = await failure(client.get('fast', `${ORIGIN}/a?token=t`))
+      expect(error).toBeInstanceOf(HttpAuthError)
+      expect(error).toMatchObject({
+        status,
+        source: 'fast',
+        url: `${ORIGIN}/a?token=[REDACTED]`,
+      })
+      expect(seen).toHaveLength(1)
+    },
+  )
+})
+
+describe('max wait', () => {
+  test('rejects at once when Retry-After exceeds maxWaitMs, with no sleep and one dispatch', async () => {
+    reply('/a', 429, { 'retry-after': '60' })
+    const error = await failure(client.get('fast', `${ORIGIN}/a`))
+    expect(error).toBeInstanceOf(RateLimitWaitError)
+    expect(error).toMatchObject({ neededMs: 60000, maxWaitMs: 30000 })
+    expect(Date.now()).toBe(0)
+    expect(seen).toHaveLength(1)
+    expect(lines()).toEqual([
+      expect.objectContaining({ status: 429, attempt: 1 }),
+      expect.objectContaining({ status: null, rejected: true, attempt: 2 }),
+    ])
+  })
+
+  test('logs a rejected request', async () => {
+    reply('/a', 429, { 'retry-after': '60' })
+    reply('/b', 200)
+    await failure(client.get('fast', `${ORIGIN}/a`))
+    await failure(client.get('fast', `${ORIGIN}/b?k=v`))
+    expect(lines()[2]).toMatchObject({
+      waitMs: 0,
+      durationMs: 0,
+      level: 40,
+      source: 'fast',
+      url: `${ORIGIN}/b?k=[REDACTED]`,
+      status: null,
+      rejected: true,
+      attempt: 1,
+      errorCode: 'POE2_RATE_LIMIT_WAIT',
+    })
+  })
+
+  test('per-request maxWaitMs overrides the config', async () => {
+    reply('/a', 429, { 'retry-after': '5' })
+    const error = await failure(
+      client.get('fast', `${ORIGIN}/a`, { maxWaitMs: 1000 }),
+    )
+    expect(error).toMatchObject({ neededMs: 5000, maxWaitMs: 1000 })
+  })
+
+  test("the source's maxWaitMs is used when the request has none", async () => {
+    reply('/a', 429, { 'retry-after': '5' })
+    const error = await failure(client.get('tight', `${ORIGIN}/a`))
+    expect(error).toMatchObject({ maxWaitMs: 2000 })
+  })
+
+  test('the retry wait counts toward the budget', async () => {
+    reply('/a', 503)
+    reply('/a', 429, { 'retry-after': '5' })
+    const error = await failure(
+      client.get('fast', `${ORIGIN}/a`, { maxWaitMs: 5000 }),
+      500,
+    )
+    expect(error).toBeInstanceOf(RateLimitWaitError)
+    expect(error).toMatchObject({ neededMs: 5000, maxWaitMs: 5000 })
+    expect(seen).toHaveLength(2)
+  })
+
+  test('a caller woken into a new block waits for it and frees its old slot', async () => {
+    reply('/a', 429, { 'retry-after': '9' })
+    reply('/a', 200)
+    reply('/b', 200)
+    reply('/c', 200)
+    const calls = ['/a', '/b', '/c'].map(path =>
+      settle(client.get('pair', `${ORIGIN}${path}`)),
+    )
+    await vi.advanceTimersByTimeAsync(9000)
+    for (const call of calls) {
+      const result = await call
+      if (!result.ok) throw result.error
+      await result.value.body.dump()
+    }
+    const at = (path: string) =>
+      seen.filter(s => s.path === path).map(s => s.at)
+    expect(at('/a')).toEqual([0, 9000])
+    expect(at('/b')).toEqual([0])
+    expect(at('/c')).toEqual([9000])
+  })
+
+  test('three concurrent GETs to a 1:2 source go out at 0, 2 s and 4 s, in call order', async () => {
+    for (const path of ['/a', '/b', '/c']) reply(path, 200)
+    const calls = ['/a', '/b', '/c'].map(path =>
+      settle(client.get('ninja', `${ORIGIN}${path}`)),
+    )
+    await vi.advanceTimersByTimeAsync(4000)
+    for (const call of calls) {
+      const result = await call
+      if (!result.ok) throw result.error
+      await result.value.body.dump()
+    }
+    expect(seen.map(s => [s.path, s.at])).toEqual([
+      ['/a', 0],
+      ['/b', 2000],
+      ['/c', 4000],
+    ])
+  })
+})
+
+describe('secrets', () => {
+  const HEADER_SECRET = 'tok-hdr-91ab'
+  const QUERY_SECRET = 'tok-q-77cd'
+  const url = `${ORIGIN}/s?token=${QUERY_SECRET}&league=Standard`
+  const path = `/s?token=${QUERY_SECRET}&league=Standard`
+  const init = { headers: { authorization: `Bearer ${HEADER_SECRET}` } }
+
+  function expectClean(...extra: unknown[]) {
+    const text =
+      out.text() +
+      extra
+        .map(e => {
+          const err = e as Error
+          return [JSON.stringify(e), String(e), err.stack, String(err.cause)]
+        })
+        .flat()
+        .join(' ')
+    expect(text).not.toContain(HEADER_SECRET)
+    expect(text).not.toContain(QUERY_SECRET)
+  }
+
+  test('never logs an Authorization header value or a query token', async () => {
+    reply(path, 200)
+    await ok(client.get('fast', url, init))
+
+    reply(path, 429, { 'retry-after': '1' })
+    reply(path, 200)
+    await ok(client.get('fast', url, init), 1000)
+
+    reply(path, 401)
+    const auth = await failure(client.get('fast', url, init))
+
+    reply(path, 429, { 'retry-after': '60' })
+    const rejected = await failure(client.get('fast', url, init))
+
+    expect(lines()).toHaveLength(6)
+    expect(seen.map(s => s.auth)).toEqual(
+      Array.from({ length: 5 }, () => [`Bearer ${HEADER_SECRET}`]),
+    )
+    expectClean(auth, rejected)
+  })
+
+  test('error messages carry the scrubbed URL only', async () => {
+    reply(path, 403)
+    reply(path, 503, {}, { times: 3 })
+    const auth = await failure(client.get('fast', url, init))
+    const status = await failure(client.get('fast', url, init), 1500)
+    expect(status).toBeInstanceOf(HttpStatusError)
+    for (const error of [auth, status]) {
+      expect((error as Error).message).toContain(
+        `${ORIGIN}/s?token=[REDACTED]&league=[REDACTED]`,
+      )
+    }
+    expectClean(auth, status)
+  })
+})

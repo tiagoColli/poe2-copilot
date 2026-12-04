@@ -1,9 +1,9 @@
-import { loadConfig, loadEnvFile } from '@poe2/core'
+import { loadDatabaseConfig, loadEnvFile } from '@poe2/core'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 loadEnvFile(process.env)
-const config = loadConfig(process.env)
+const config = loadDatabaseConfig(process.env)
 
 function databaseOf(url: string | undefined, key: string) {
   if (url === undefined) throw new Error(`${key} is not set`)

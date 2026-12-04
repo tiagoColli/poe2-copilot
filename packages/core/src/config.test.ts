@@ -7,10 +7,13 @@ import {
   ConfigError,
   configSchema,
   loadConfig,
+  loadDatabaseConfig,
   parseConfig,
   secretKeys,
 } from './config.ts'
 import { findRepoRoot } from './env-file.ts'
+
+const CONTACT = { HTTP_CONTACT: 'dev@example.com' }
 
 function configError(fn: () => unknown): ConfigError {
   try {
@@ -24,22 +27,31 @@ function configError(fn: () => unknown): ConfigError {
 
 describe('loadConfig', () => {
   test('returns typed defaults for an empty env', () => {
-    const config = loadConfig({})
+    const config = loadConfig(CONTACT)
     expect(config).toEqual({
       NODE_ENV: 'production',
       LOG_LEVEL: 'info',
       HTTP_PORT: 8787,
+      HTTP_CONTACT: 'dev@example.com',
+      HTTP_MAX_WAIT_MS: 30000,
     })
   })
 
   test('parses valid values from env', () => {
-    expect(loadConfig({ NODE_ENV: 'development', LOG_LEVEL: 'debug' })).toEqual(
-      {
+    expect(
+      loadConfig({
+        ...CONTACT,
         NODE_ENV: 'development',
         LOG_LEVEL: 'debug',
-        HTTP_PORT: 8787,
-      },
-    )
+        HTTP_MAX_WAIT_MS: '5000',
+      }),
+    ).toEqual({
+      NODE_ENV: 'development',
+      LOG_LEVEL: 'debug',
+      HTTP_PORT: 8787,
+      HTTP_CONTACT: 'dev@example.com',
+      HTTP_MAX_WAIT_MS: 5000,
+    })
   })
 
   test('reports every invalid variable in one ConfigError', () => {
@@ -61,19 +73,23 @@ describe('loadConfig', () => {
   })
 
   test('uses the default when a var is an empty string', () => {
-    expect(loadConfig({ LOG_LEVEL: '' }).LOG_LEVEL).toBe('info')
+    expect(loadConfig({ ...CONTACT, LOG_LEVEL: '' }).LOG_LEVEL).toBe('info')
   })
 
   test('drops keys the schema does not know', () => {
-    expect(loadConfig({ PATH: '/x', HOME: '/y', LOG_LEVEL: 'debug' })).toEqual({
+    expect(
+      loadConfig({ ...CONTACT, PATH: '/x', HOME: '/y', LOG_LEVEL: 'debug' }),
+    ).toEqual({
       NODE_ENV: 'production',
       LOG_LEVEL: 'debug',
       HTTP_PORT: 8787,
+      HTTP_CONTACT: 'dev@example.com',
+      HTTP_MAX_WAIT_MS: 30000,
     })
   })
 
   test('returns a frozen config', () => {
-    const config = loadConfig({}) as { LOG_LEVEL: string }
+    const config = loadConfig(CONTACT) as { LOG_LEVEL: string }
     expect(() => {
       config.LOG_LEVEL = 'x'
     }).toThrow(TypeError)
@@ -83,6 +99,7 @@ describe('loadConfig', () => {
 describe('database URLs', () => {
   test('accepts DATABASE_URL and TEST_DATABASE_URL as postgres URLs', () => {
     const config = loadConfig({
+      ...CONTACT,
       DATABASE_URL: 'postgres://u:p@h:5432/db',
       TEST_DATABASE_URL: 'postgresql://h/db_test',
     })
@@ -91,7 +108,7 @@ describe('database URLs', () => {
   })
 
   test('leaves both URLs undefined when unset or empty', () => {
-    const config = loadConfig({ DATABASE_URL: '' })
+    const config = loadConfig({ ...CONTACT, DATABASE_URL: '' })
     expect(config.DATABASE_URL).toBeUndefined()
     expect(config.TEST_DATABASE_URL).toBeUndefined()
   })
@@ -105,12 +122,23 @@ describe('database URLs', () => {
   ])(
     'rejects $key that is not a postgres URL, without echoing it',
     ({ key, value }) => {
-      const error = configError(() => loadConfig({ [key]: value }))
+      const error = configError(() => loadConfig({ ...CONTACT, [key]: value }))
       expect(error.message).toContain(`  ${key}: must be a postgres:// URL`)
       expect(error.message).not.toContain(value)
       expect(error.message).not.toContain('pw-q4')
     },
   )
+
+  test('the database config does not need HTTP_CONTACT', () => {
+    expect(
+      loadDatabaseConfig({ DATABASE_URL: 'postgres://u:p@h:5432/db' }),
+    ).toEqual({
+      NODE_ENV: 'production',
+      LOG_LEVEL: 'info',
+      DATABASE_URL: 'postgres://u:p@h:5432/db',
+    })
+    expect(() => loadConfig({})).toThrow(/HTTP_CONTACT/)
+  })
 
   test('marks both URLs as secrets', () => {
     expect(secretKeys).toEqual(['DATABASE_URL', 'TEST_DATABASE_URL'])
@@ -119,7 +147,7 @@ describe('database URLs', () => {
 
 describe('HTTP_PORT', () => {
   test('defaults to 8787', () => {
-    expect(loadConfig({}).HTTP_PORT).toBe(8787)
+    expect(loadConfig(CONTACT).HTTP_PORT).toBe(8787)
   })
 
   test.each([
@@ -127,7 +155,7 @@ describe('HTTP_PORT', () => {
     ['80', 80],
     ['65535', 65535],
   ])('parses %j as %d', (value, port) => {
-    expect(loadConfig({ HTTP_PORT: value }).HTTP_PORT).toBe(port)
+    expect(loadConfig({ ...CONTACT, HTTP_PORT: value }).HTTP_PORT).toBe(port)
   })
 
   test.each([
@@ -139,9 +167,57 @@ describe('HTTP_PORT', () => {
     ['-1'],
     [' 80 '],
   ])('rejects %j without echoing it', value => {
-    const error = configError(() => loadConfig({ HTTP_PORT: value }))
+    const error = configError(() =>
+      loadConfig({ ...CONTACT, HTTP_PORT: value }),
+    )
     expect(error.message).toMatch(/^ {2}HTTP_PORT: /m)
     expect(error.message).not.toContain(value.trim())
+  })
+})
+
+describe('HTTP config', () => {
+  test('requires HTTP_CONTACT', () => {
+    for (const env of [{}, { HTTP_CONTACT: '' }]) {
+      expect(configError(() => loadConfig(env)).message).toMatch(
+        /^ {2}HTTP_CONTACT: /m,
+      )
+    }
+  })
+
+  test('accepts an email or an https URL as HTTP_CONTACT', () => {
+    for (const contact of [
+      'dev@example.com',
+      'https://github.com/u/poe2-copilot',
+    ]) {
+      expect(loadConfig({ HTTP_CONTACT: contact }).HTTP_CONTACT).toBe(contact)
+    }
+  })
+
+  test('rejects an http:// or bare-word HTTP_CONTACT', () => {
+    for (const contact of [
+      'http://x-q1.test',
+      'tiago-q2',
+      'https:/x-q3',
+      'https://localhost',
+      'mailto:dev-q4@example.com',
+    ]) {
+      const error = configError(() => loadConfig({ HTTP_CONTACT: contact }))
+      expect(error.message).toMatch(/^ {2}HTTP_CONTACT: /m)
+      expect(error.message).not.toContain(contact)
+    }
+  })
+
+  test('defaults HTTP_MAX_WAIT_MS to 30000', () => {
+    expect(loadConfig(CONTACT).HTTP_MAX_WAIT_MS).toBe(30000)
+  })
+
+  test('rejects an HTTP_MAX_WAIT_MS that is not a positive integer', () => {
+    for (const value of ['abc', '0', '-5', '1.5']) {
+      const error = configError(() =>
+        loadConfig({ ...CONTACT, HTTP_MAX_WAIT_MS: value }),
+      )
+      expect(error.message).toMatch(/^ {2}HTTP_MAX_WAIT_MS: /m)
+    }
   })
 })
 
@@ -176,7 +252,15 @@ describe('.env.example', () => {
     )
   })
 
-  test('.env.example values pass validation', () => {
-    expect(() => loadConfig(example)).not.toThrow()
+  test('.env.example as written fails on the blank HTTP_CONTACT', () => {
+    const issues = configError(() => loadConfig(example))
+      .message.split('\n')
+      .slice(1)
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatch(/^ {2}HTTP_CONTACT: /)
+  })
+
+  test('.env.example values pass validation once required keys are filled', () => {
+    expect(() => loadConfig({ ...example, ...CONTACT })).not.toThrow()
   })
 })

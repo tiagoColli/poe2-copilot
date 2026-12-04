@@ -1,14 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { loadConfig, loadEnvFile, type Config } from '@poe2/core'
+import {
+  loadDatabaseConfig,
+  loadEnvFile,
+  type DatabaseConfig,
+} from '@poe2/core'
 import pg from 'pg'
 import { requireUrl } from './client.ts'
 import { migrationsFolder } from './migrate.ts'
 
-export function testConfig(): Readonly<Config> {
+export function testConfig(): Readonly<DatabaseConfig> {
   loadEnvFile(process.env)
-  return loadConfig(process.env)
+  return loadDatabaseConfig(process.env)
 }
 
 export function testDatabaseUrl(): string {
