@@ -34,6 +34,7 @@ describe('loadConfig', () => {
       HTTP_PORT: 8787,
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
+      JOBS_DISABLED_SCHEDULES: [],
     })
   })
 
@@ -51,6 +52,7 @@ describe('loadConfig', () => {
       HTTP_PORT: 8787,
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 5000,
+      JOBS_DISABLED_SCHEDULES: [],
     })
   })
 
@@ -85,6 +87,7 @@ describe('loadConfig', () => {
       HTTP_PORT: 8787,
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
+      JOBS_DISABLED_SCHEDULES: [],
     })
   })
 
@@ -217,6 +220,26 @@ describe('HTTP config', () => {
         loadConfig({ ...CONTACT, HTTP_MAX_WAIT_MS: value }),
       )
       expect(error.message).toMatch(/^ {2}HTTP_MAX_WAIT_MS: /m)
+    }
+  })
+})
+
+describe('JOBS_DISABLED_SCHEDULES', () => {
+  test('JOBS_DISABLED_SCHEDULES splits, trims and de-duplicates names', () => {
+    const cases: [string | undefined, string[]][] = [
+      [undefined, []],
+      ['', []],
+      ['a,b', ['a', 'b']],
+      [' a , ,b ', ['a', 'b']],
+      ['a,a', ['a']],
+      [',', []],
+    ]
+    for (const [value, expected] of cases) {
+      expect(
+        loadConfig({ ...CONTACT, JOBS_DISABLED_SCHEDULES: value })
+          .JOBS_DISABLED_SCHEDULES,
+        `value ${JSON.stringify(value)}`,
+      ).toEqual(expected)
     }
   })
 })
