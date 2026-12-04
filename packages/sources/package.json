@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/test-replay.ts"
+  },
+  "scripts": {
+    "fixtures:record": "node src/record-cli.ts"
   },
   "dependencies": {
     "@poe2/core": "workspace:*",

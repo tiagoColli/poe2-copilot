@@ -159,7 +159,8 @@ const http = createHttpClient({ config, logger })
 const response = await http.get('trade2', url, { endpoint: 'search' })
 ```
 
-- Each source has a static rate limit (`defaultSources`). Responses with
+- Each source has a static rate limit: `defaultSources`, or the source's
+  adapter through `sourceSettings` (see [Sources](#sources)). Responses with
   `X-Rate-Limit-*` headers replace it with the server's rules, per policy.
   Pass `endpoint` for sources whose endpoints have different policies.
 - A 429 waits for `Retry-After` (60 s when the header is missing). 502, 503,
@@ -182,7 +183,7 @@ and `get` never use the cache.
 
 ```ts
 const http = createHttpClient({ config, logger, cache: { store } })
-const { body, fetchedAt } = await http.getCached('poe-ninja', url)
+const { body, fetchedAt } = await http.getCached('ggg', url)
 ```
 
 - The store is any `HttpCacheStore`. `@poe2/db` has the Postgres one,
@@ -190,7 +191,8 @@ const { body, fetchedAt } = await http.getCached('poe-ninja', url)
   option, every call is `bypass`.
 - Caching is opt-in per source: `cacheTtlMs` in the source settings, and
   `endpointCacheTtlMs` to override it per `endpoint` (`0` turns it off).
-  The default sources cache for 5 minutes, except `trade2`.
+  The default sources cache for 5 minutes, except `trade2`. An adapter sets
+  its own TTLs.
 - The TTL counts from when we received the response. A stale entry with an
   `ETag` or `Last-Modified` is revalidated with a conditional request. A
   `304` serves the stored body and keeps it fresh for another full TTL.
@@ -212,19 +214,42 @@ Why not undici's cache interceptor: it never refreshes an entry after a
 freshness also comes from the response headers and the origin's `Age`,
 while we need our own TTL per source and endpoint, counted from receipt.
 
+### Sources
+
+A source with an adapter is called through `fetchSource` from
+`@poe2/sources`, not through the client directly. The adapter holds the
+source's rate limit, cache TTL, endpoints and response schemas, and
+`fetchSource` returns validated data or a typed error. `poe-ninja` is the
+first one; the other sources stay in `defaultSources` until they get an
+adapter.
+
+```ts
+const http = createHttpClient({
+  config,
+  logger,
+  sources: { ...defaultSources, ...sourceSettings([poeNinja]) },
+  cache: { store },
+})
+const { data } = await fetchSource(http, poeNinja, 'leagues', {})
+```
+
+Adapter tests replay real responses recorded once. See
+[`packages/sources/README.md`](packages/sources/README.md).
+
 ## Commands
 
-| Command                 | What it does                                             |
-| ----------------------- | -------------------------------------------------------- |
-| `pnpm lint`             | ESLint, then Prettier check                              |
-| `pnpm typecheck`        | `tsc -b` over every package                              |
-| `pnpm test`             | Vitest unit tests across every package; no Docker needed |
-| `pnpm test:integration` | `*.int.test.ts` files; needs the local database running  |
-| `pnpm db:generate`      | Writes a migration for schema changes (`packages/db`)    |
-| `pnpm db:migrate`       | Applies pending migrations to `DATABASE_URL`             |
-| `pnpm db:reset`         | Deletes and recreates the local database (see below)     |
-| `pnpm worker`           | Starts the job worker (`packages/jobs`)                  |
-| `pnpm format`           | Prettier write                                           |
+| Command                 | What it does                                                           |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `pnpm lint`             | ESLint, then Prettier check                                            |
+| `pnpm typecheck`        | `tsc -b` over every package                                            |
+| `pnpm test`             | Vitest unit tests across every package; no Docker needed               |
+| `pnpm test:integration` | `*.int.test.ts` files; needs the local database running                |
+| `pnpm db:generate`      | Writes a migration for schema changes (`packages/db`)                  |
+| `pnpm db:migrate`       | Applies pending migrations to `DATABASE_URL`                           |
+| `pnpm db:reset`         | Deletes and recreates the local database (see below)                   |
+| `pnpm worker`           | Starts the job worker (`packages/jobs`)                                |
+| `pnpm fixtures:record`  | Re-records the source fixtures with real requests (`packages/sources`) |
+| `pnpm format`           | Prettier write                                                         |
 
 ## Local database
 

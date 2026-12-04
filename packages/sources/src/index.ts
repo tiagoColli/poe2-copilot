@@ -14,3 +14,4 @@ export {
   type SourceIssue,
 } from './errors.ts'
 export { fetchSource, type SourceHttp, type SourceResult } from './fetch.ts'
+export { poeNinja } from './poe-ninja.ts'
