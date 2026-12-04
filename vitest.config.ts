@@ -11,9 +11,19 @@ const packageDirs = globSync('{packages,apps}/*/package.json', {
 export default defineConfig({
   test: {
     exclude: [...configDefaults.exclude, '**/*.int.test.ts'],
-    projects: packageDirs.map(dir => ({
-      extends: true,
-      test: { name: dir, root: dir },
-    })),
+    projects: [
+      ...packageDirs.map(dir => ({
+        extends: true,
+        test: { name: dir, root: dir },
+      })),
+      {
+        extends: true,
+        test: {
+          name: 'agent',
+          root: import.meta.dirname,
+          include: ['test/agent/**/*.test.ts'],
+        },
+      },
+    ],
   },
 })
