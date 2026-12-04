@@ -15,6 +15,7 @@
     "db:generate": "pnpm --filter @poe2/db generate",
     "db:migrate": "pnpm --filter @poe2/db migrate",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
+    "worker": "pnpm --filter @poe2/server worker",
     "format": "prettier --write ."
   },
   "devDependencies": {

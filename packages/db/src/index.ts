@@ -1,4 +1,5 @@
 export { casing } from './casing.ts'
 export { createDb, type Db, type DbHandle, type DbOptions } from './client.ts'
 export { id, timestamps } from './columns.ts'
-export { migrateDatabase } from './migrate.ts'
+export { installJobSchema, JOB_SCHEMA } from './jobs-schema.ts'
+export { migrateDatabase, type MigrateResult } from './migrate.ts'

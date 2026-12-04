@@ -56,19 +56,20 @@ describe('migration call sites', () => {
   if (root === undefined) throw new Error('repo root not found')
   const allowed = [
     'packages/db/src/index.ts',
+    'packages/db/src/jobs-schema.ts',
     'packages/db/src/migrate-cli.ts',
     'packages/db/src/migrate.ts',
     'packages/db/src/testing.ts',
   ]
 
-  test('only the migrate CLI and the test setup call the migrator', () => {
+  test('only the migrate CLI and the test setup call the migrators', () => {
     const callers = globSync('{apps/*/src,packages/*/src,test}/**/*.ts', {
       cwd: root,
     })
       .map(file => file.replaceAll('\\', '/'))
       .filter(file => !file.endsWith('.test.ts'))
       .filter(file =>
-        /\b(migrateDatabase|runMigrate)\b|\/migrator['"]/.test(
+        /\b(migrateDatabase|runMigrate|installJobSchema)\b|\/migrator['"]|\bmigrate:\s*true\b/.test(
           readFileSync(join(root, file), 'utf8'),
         ),
       )

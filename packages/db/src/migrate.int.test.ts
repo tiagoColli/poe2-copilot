@@ -8,14 +8,29 @@ import {
   createDatabase,
   dropDatabase,
   hasVector,
+  JOB_SCHEMA_VERSION,
   journalRows,
   migrationCount,
+  queryOne,
   randomName,
   testDatabaseUrl,
   urlForDatabase,
 } from './test-databases.ts'
 
 const serverUrl = testDatabaseUrl()
+
+async function jobSchemaVersion(url: string): Promise<number | undefined> {
+  const found = await queryOne<{ found: boolean }>(
+    url,
+    "select to_regclass('pgboss.version') is not null as found",
+  )
+  if (found?.found !== true) return undefined
+  const row = await queryOne<{ version: number }>(
+    url,
+    'select version from pgboss.version',
+  )
+  return row?.version
+}
 const created: string[] = []
 let root: string
 
@@ -39,7 +54,10 @@ describe('migrateDatabase', () => {
   test('migrations alone build a fresh database: vector extension installed', async () => {
     const url = await freshDatabase()
     expect(await hasVector(url)).toBe(false)
-    expect(await migrateDatabase(url)).toEqual({ applied: migrationCount() })
+    expect(await migrateDatabase(url)).toEqual({
+      applied: migrationCount(),
+      jobSchemaVersion: JOB_SCHEMA_VERSION,
+    })
     expect(await hasVector(url)).toBe(true)
     expect(await journalRows(url)).toBe(migrationCount())
   })
@@ -47,8 +65,18 @@ describe('migrateDatabase', () => {
   test('running migrate twice applies nothing new', async () => {
     const url = await freshDatabase()
     await migrateDatabase(url)
-    expect(await migrateDatabase(url)).toEqual({ applied: 0 })
+    expect(await migrateDatabase(url)).toEqual({
+      applied: 0,
+      jobSchemaVersion: JOB_SCHEMA_VERSION,
+    })
     expect(await journalRows(url)).toBe(migrationCount())
+  })
+
+  test('migrateDatabase installs the pg-boss schema on a fresh database', async () => {
+    const url = await freshDatabase()
+    expect(await jobSchemaVersion(url)).toBeUndefined()
+    await migrateDatabase(url)
+    expect(await jobSchemaVersion(url)).toBe(JOB_SCHEMA_VERSION)
   })
 
   test('the integration setup migrated the test database', async () => {
@@ -83,6 +111,7 @@ describe('runMigrate', () => {
     expect(JSON.parse(out)).toMatchObject({
       msg: 'migrations applied',
       applied: migrationCount(),
+      jobSchemaVersion: JOB_SCHEMA_VERSION,
       durationMs: expect.any(Number) as number,
     })
     expect(out).not.toContain(url)
