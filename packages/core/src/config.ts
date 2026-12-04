@@ -1,16 +1,28 @@
 import { z } from 'zod'
 
+const postgresUrl = z
+  .string()
+  .refine(
+    value => /^postgres(ql)?:\/\//.test(value) && URL.canParse(value),
+    'must be a postgres:// URL',
+  )
+
 export const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
+  DATABASE_URL: postgresUrl.optional(),
+  TEST_DATABASE_URL: postgresUrl.optional(),
 })
 
 export type Config = z.infer<typeof configSchema>
 
 /** Every key listed here is redacted from logs, both as a field and by value. */
-export const secretKeys = [] as const satisfies readonly (keyof Config)[]
+export const secretKeys = [
+  'DATABASE_URL',
+  'TEST_DATABASE_URL',
+] as const satisfies readonly (keyof Config)[]
 
 export type Env = Readonly<Record<string, string | undefined>>
 

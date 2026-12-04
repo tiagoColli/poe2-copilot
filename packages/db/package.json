@@ -1,0 +1,22 @@
+{
+  "name": "@poe2/db",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate",
+    "migrate": "node src/migrate-cli.ts"
+  },
+  "dependencies": {
+    "@poe2/core": "workspace:*",
+    "drizzle-orm": "~0.45.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "~0.31.11"
+  }
+}

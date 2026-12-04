@@ -1,15 +1,23 @@
+import { loadConfig, loadEnvFile } from '@poe2/core'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
-const port = process.env['POSTGRES_PORT'] ?? '5432'
+loadEnvFile(process.env)
+const config = loadConfig(process.env)
+
+function databaseOf(url: string | undefined, key: string) {
+  if (url === undefined) throw new Error(`${key} is not set`)
+  return { url, database: new URL(url).pathname.slice(1) }
+}
 
 describe.each([
-  { label: 'dev', database: 'poe2_dev' },
-  { label: 'test', database: 'poe2_test' },
-])('$label database', ({ database }) => {
-  const client = new pg.Client({
-    connectionString: `postgres://poe2:poe2@localhost:${port}/${database}`,
-  })
+  { label: 'dev', ...databaseOf(config.DATABASE_URL, 'DATABASE_URL') },
+  {
+    label: 'test',
+    ...databaseOf(config.TEST_DATABASE_URL, 'TEST_DATABASE_URL'),
+  },
+])('$label database', ({ url, database }) => {
+  const client = new pg.Client({ connectionString: url })
 
   beforeAll(async () => {
     await client.connect()

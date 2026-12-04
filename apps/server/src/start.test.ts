@@ -105,10 +105,43 @@ describe('start', () => {
     expect(out).toBe('')
   })
 
-  test('rethrows errors that are not ConfigError', () => {
+  test('a non-config error prints its stack and returns 1', () => {
     mkdirSync(join(root, '.env'))
-    expect(() => run({ NODE_ENV: 'test' })).toThrow(
-      expect.objectContaining({ code: 'EISDIR' }),
-    )
+    const { code, out, err } = run({ NODE_ENV: 'test' })
+    expect(code).toBe(1)
+    expect(err).toContain('EISDIR')
+    expect(err).toMatch(/\n\s+at /)
+    expect(out).toBe('')
+  })
+
+  test.each(['DATABASE_URL', 'TEST_DATABASE_URL'])(
+    'a non-config error prints a scrubbed stack and returns 1 (%s)',
+    key => {
+      const url = 'postgres://poe2:pw-start-58@db.example:5432/poe2_dev'
+      const destination = new Writable({
+        write() {
+          throw new Error(`cannot reach ${url}`)
+        },
+      })
+      const errors: string[] = []
+      const code = start({
+        env: { NODE_ENV: 'test', [key]: url },
+        root,
+        destination,
+        stderr: message => errors.push(message),
+      })
+      const err = errors.join('\n')
+      expect(code).toBe(1)
+      expect(err).toContain('cannot reach [REDACTED]')
+      expect(err).toMatch(/\n\s+at /)
+      expect(err).not.toContain(url)
+      expect(err).not.toContain('pw-start-58')
+    },
+  )
+
+  test('starts without DATABASE_URL', () => {
+    const { code, err } = run({ NODE_ENV: 'test' })
+    expect(code).toBe(0)
+    expect(err).toBe('')
   })
 })
