@@ -30,7 +30,7 @@ describe('column helpers', () => {
       pgTable('blobs', { payload: bytea().notNull(), extra: bytea() }),
     )
     expect(statement).toContain('"payload" "bytea" NOT NULL')
-    expect(statement).toMatch(/"extra" "bytea"\n/)
+    expect(statement).toMatch(/"extra" "bytea"(?! NOT NULL)/)
   })
 
   test('timestamps are timestamptz not null default now()', async () => {

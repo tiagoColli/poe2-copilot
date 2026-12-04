@@ -1,5 +1,5 @@
 import type { HttpCacheKey, HttpCacheStore } from '@poe2/core'
-import { and, eq, lte } from 'drizzle-orm'
+import { and, eq, gt, lte } from 'drizzle-orm'
 import type { Db } from './client.ts'
 import { httpCache } from './schema/index.ts'
 
@@ -17,7 +17,10 @@ export function createHttpCacheStore(db: Db): HttpCacheStore {
       await db
         .delete(httpCache)
         .where(and(byKey(key), lte(httpCache.deleteAt, now)))
-      const [row] = await db.select().from(httpCache).where(byKey(key))
+      const [row] = await db
+        .select()
+        .from(httpCache)
+        .where(and(byKey(key), gt(httpCache.deleteAt, now)))
       if (row === undefined) return undefined
       return {
         status: row.status,

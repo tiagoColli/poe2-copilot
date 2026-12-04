@@ -107,8 +107,10 @@ per element). Match a key list with `not in (select * from unnest(…))`, not
 ## HTTP cache
 
 `http_cache` holds the HTTP client's response cache (`getCached` in
-`@poe2/core`). Rows are short-lived copies: one per source, method and URL,
-deleted at most 1 hour after they go stale. Nothing reads them as history.
+`@poe2/core`). Rows are short-lived copies: one per source, method and URL.
+A row can be deleted at most 1 hour after it goes stale; it is removed on the
+next read for its key, or by `purgeExpiredHttpCache`. Nothing reads them as
+history.
 
 ```ts
 import { createHttpCacheStore, purgeExpiredHttpCache } from '@poe2/db'

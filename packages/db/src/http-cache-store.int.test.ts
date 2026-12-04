@@ -4,7 +4,7 @@ import {
   type HttpCacheEntry,
   type SourceSettings,
 } from '@poe2/core'
-import { httpCacheStoreContract } from '@poe2/core/http-cache-testing'
+import { httpCacheStoreContract } from '@poe2/core/http-cache-contract'
 import { capture } from '@poe2/core/testing'
 import { eq, sql } from 'drizzle-orm'
 import { MockAgent } from 'undici'
@@ -48,6 +48,18 @@ async function rows(tx: Db) {
   return tx.select().from(httpCache).orderBy(httpCache.url)
 }
 
+function withoutDeletes(tx: Db): Db {
+  return new Proxy(tx, {
+    get(target, prop) {
+      if (prop === 'delete') return () => ({ where: async () => {} })
+      const value: unknown = Reflect.get(target, prop, target)
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(target)
+        : value
+    },
+  })
+}
+
 describe('Postgres HTTP cache store', () => {
   httpCacheStoreContract(fn =>
     withRollback(db, tx => fn(createHttpCacheStore(tx))),
@@ -60,13 +72,45 @@ describe('Postgres HTTP cache store', () => {
     )
     expect(result.rows).toEqual([{ data_type: 'bytea' }])
   })
+
+  test('the applied table has the key and delete_at indexes', async () => {
+    const result = await db.execute<{ indexdef: string }>(
+      sql`select indexdef from pg_indexes
+          where tablename = 'http_cache' order by indexname`,
+    )
+    const defs = result.rows.map(r => r.indexdef).join('\n')
+    expect(defs).toMatch(/UNIQUE INDEX .* \(source, method, url\)/)
+    expect(defs).toMatch(/INDEX .* \(delete_at\)/)
+  })
+
+  test('get never returns an expired row, even one the delete did not remove', () =>
+    withRollback(db, async tx => {
+      const key = { source: 's', method: 'GET', url: `${ORIGIN}/race` }
+      await createHttpCacheStore(tx).put(key, entry())
+      const store = createHttpCacheStore(withoutDeletes(tx))
+      expect(await store.get(key, new Date(T0 + TTL))).toBeUndefined()
+      expect(await rows(tx)).toHaveLength(1)
+    }))
+
+  test('put bumps updated_at', () =>
+    withRollback(db, async tx => {
+      const store = createHttpCacheStore(tx)
+      const key = { source: 's', method: 'GET', url: `${ORIGIN}/u` }
+      await store.put(key, entry())
+      const old = new Date('2000-01-01T00:00:00Z')
+      await tx.update(httpCache).set({ updatedAt: old })
+      await store.put(key, entry({ etag: '"v2"' }))
+      const [row] = await rows(tx)
+      expect(row?.updatedAt.getTime()).toBeGreaterThan(old.getTime())
+    }))
 })
 
 describe('purgeExpiredHttpCache', () => {
   const now = new Date(T0 + HOUR)
 
-  test('P1 deletes rows at or before now, keeps later ones, returns the count', () =>
+  test('deletes rows at or before now, keeps later ones, returns the count', () =>
     withRollback(db, async tx => {
+      await tx.delete(httpCache)
       const store = createHttpCacheStore(tx)
       for (const [path, offset] of [
         ['/before', -1000],
@@ -82,19 +126,44 @@ describe('purgeExpiredHttpCache', () => {
       expect((await rows(tx)).map(r => r.url)).toEqual([`${ORIGIN}/after`])
     }))
 
-  test('P2 an empty table returns 0', () =>
+  test('an empty table returns 0', () =>
     withRollback(db, async tx => {
       await tx.delete(httpCache)
       expect(await purgeExpiredHttpCache(tx, now)).toBe(0)
     }))
 
-  test('P3 a fresh row survives the on-read delete', () =>
+  test('without now it purges against the current time', () =>
     withRollback(db, async tx => {
+      await tx.delete(httpCache)
+      const store = createHttpCacheStore(tx)
+      const at = (path: string, deleteAt: number) =>
+        store.put(
+          { source: 's', method: 'GET', url: `${ORIGIN}${path}` },
+          entry({ deleteAt: new Date(deleteAt) }),
+        )
+      await at('/past', Date.now() - 60_000)
+      await at('/future', Date.now() + HOUR)
+      expect(await purgeExpiredHttpCache(tx)).toBe(1)
+      expect((await rows(tx)).map(r => r.url)).toEqual([`${ORIGIN}/future`])
+    }))
+
+  test('a read deletes only its own expired row and keeps a fresh one', () =>
+    withRollback(db, async tx => {
+      await tx.delete(httpCache)
       const store = createHttpCacheStore(tx)
       const key = { source: 's', method: 'GET', url: `${ORIGIN}/fresh` }
-      await store.put(key, entry({ deleteAt: new Date(T0 + HOUR) }))
-      expect(await store.get(key, new Date(T0))).toBeDefined()
-      expect(await rows(tx)).toHaveLength(1)
+      const other = { source: 's', method: 'GET', url: `${ORIGIN}/other` }
+      await store.put(
+        key,
+        entry({ body: Buffer.from('fresh'), deleteAt: new Date(T0 + HOUR) }),
+      )
+      await store.put(other, entry({ deleteAt: new Date(T0 - 1000) }))
+      const got = await store.get(key, new Date(T0))
+      expect(got?.body.toString()).toBe('fresh')
+      expect((await rows(tx)).map(r => r.url)).toEqual([
+        `${ORIGIN}/fresh`,
+        `${ORIGIN}/other`,
+      ])
     }))
 })
 
@@ -149,7 +218,7 @@ describe('end to end through the HTTP client', () => {
       )
   }
 
-  test('E1 a second getCached through the real client is a hit served from the http_cache table (1 dispatch, 1 row)', () =>
+  test('a second getCached through the real client is a hit served from the http_cache table (1 dispatch, 1 row)', () =>
     withRollback(db, async tx => {
       await tx.delete(httpCache)
       const http = client(tx)
@@ -167,7 +236,7 @@ describe('end to end through the HTTP client', () => {
       expect(Number(count.rows[0]?.count)).toBe(1)
     }))
 
-  test('E2 revalidation against Postgres: 304 moves stale_at and delete_at', () =>
+  test('revalidation against Postgres: 304 moves stale_at and delete_at', () =>
     withRollback(db, async tx => {
       const http = client(tx)
       reply(200, { etag: '"v1"' })
@@ -181,11 +250,19 @@ describe('end to end through the HTTP client', () => {
         .select()
         .from(httpCache)
         .where(eq(httpCache.url, url))
-      expect(row?.staleAt).toEqual(new Date(T0 + 2 * TTL))
-      expect(row?.deleteAt).toEqual(new Date(T0 + 2 * TTL + HOUR))
+      expect(row).toMatchObject({
+        status: 200,
+        headers: { etag: '"v1"' },
+        etag: '"v1"',
+        lastModified: null,
+        fetchedAt: new Date(T0 + TTL),
+        staleAt: new Date(T0 + 2 * TTL),
+        deleteAt: new Date(T0 + 2 * TTL + HOUR),
+      })
+      expect(row?.body.toString()).toBe('payload')
     }))
 
-  test('E3 an expired row is gone from http_cache after a getCached read', () =>
+  test('an expired row is gone from http_cache after a getCached read', () =>
     withRollback(db, async tx => {
       const http = client(tx)
       reply(200)
