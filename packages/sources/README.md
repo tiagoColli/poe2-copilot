@@ -82,11 +82,14 @@ The client's own errors pass through unchanged: `HttpAuthError` (401/403),
 
 - `GET` only. An adapter sends no headers and no body.
 - **No secret and no personal identifier in a URL**, in the path or in the
-  query: no token, no account or character name. The cache key and the
-  recorded fixtures store the full URL, and an error's `url` keeps the path
-  and the query keys.
+  query: no token, no account or character name. The cache key stores the
+  full URL, and an error's `url` keeps the path and the query keys.
 - `url()` returns an absolute `https` URL on the source's own host and
-  encodes every param with `encodeURIComponent`.
+  encodes every param with `encodeURIComponent`. `fetchSource` refuses any
+  other scheme before the request, with a plain `Error` that doesn't quote
+  the URL. Plain `http` is accepted only for a server on this machine
+  (`localhost`, `127.0.0.1`, `[::1]`), which is what tests use. The host is
+  not checked.
 - Use `fetchedAt` for freshness. Never read the `Age` header; `fetchSource`
   returns no headers.
 - A field the source adds is not drift: zod drops unknown keys. A missing or

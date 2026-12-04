@@ -93,9 +93,44 @@ describe('sourceSettings', () => {
       'a: a rate-limit rule needs hits and periodS of 1 or more',
     ],
     [
-      'a rule with half a hit',
-      { rules: [{ hits: 0.5, periodS: 2, restrictS: 0 }] },
+      'a rule with one and a half hits',
+      { rules: [{ hits: 1.5, periodS: 2, restrictS: 0 }] },
       'a: a rate-limit rule needs hits and periodS of 1 or more',
+    ],
+    [
+      'a rule with a period of one and a half',
+      { rules: [{ hits: 1, periodS: 1.5, restrictS: 0 }] },
+      'a: a rate-limit rule needs hits and periodS of 1 or more',
+    ],
+    [
+      'a bad rule after a good one',
+      { rules: [...RULES, { hits: 0, periodS: 2, restrictS: 0 }] },
+      'a: a rate-limit rule needs hits and periodS of 1 or more',
+    ],
+    [
+      'a bad restriction after a good rule',
+      { rules: [...RULES, { hits: 1, periodS: 2, restrictS: -1 }] },
+      'a: a rate-limit rule needs restrictS of 0 or more',
+    ],
+    [
+      'a restriction that is not a number',
+      { rules: [{ hits: 1, periodS: 2, restrictS: Number.NaN }] },
+      'a: a rate-limit rule needs restrictS of 0 or more',
+    ],
+    [
+      'an infinite restriction',
+      { rules: [{ hits: 1, periodS: 2, restrictS: Number.POSITIVE_INFINITY }] },
+      'a: a rate-limit rule needs restrictS of 0 or more',
+    ],
+    [
+      'a maxWaitMs that is not a number',
+      { rules: RULES, maxWaitMs: Number.NaN },
+      'a: maxWaitMs must be 0 or more',
+    ],
+    [
+      'an infinite maxWaitMs',
+      { rules: RULES, maxWaitMs: Number.POSITIVE_INFINITY },
+      'a: maxWaitMs must be 0 or more',
     ],
     [
       'a negative restriction',

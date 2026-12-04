@@ -433,6 +433,50 @@ describe('fetchSource: caller mistakes', () => {
       expect(dispatched).toHaveLength(0)
     },
   )
+  test.each([
+    'http://s.test/list?token=tok-1',
+    '//s.test/list?token=tok-1',
+    '/list?token=tok-1',
+    'ftp://s.test/list?token=tok-1',
+    'javascript:fetch("tok-1")',
+  ])('the URL %s is refused before any request', async url => {
+    const bad = defineSource({
+      ...demo,
+      endpoints: {
+        list: defineEndpoint({
+          params: z.object({}),
+          url: () => url,
+          response: z.array(row),
+        }),
+      },
+    })
+    const error = await failure(fetchSource(http, bad, 'list', {}))
+    expect(error).not.toBeInstanceOf(HttpRequestError)
+    expect((error as Error).message).toBe(
+      'demo list: url() must return an absolute https URL',
+    )
+    expect(everyTextOf(error as Error)).not.toContain('tok-1')
+    expect(dispatched).toHaveLength(0)
+  })
+
+  test('plain http is accepted for a server on this machine', async () => {
+    const local = defineSource({
+      ...demo,
+      endpoints: {
+        list: defineEndpoint({
+          params: z.object({}),
+          url: () => 'http://127.0.0.1:8080/list',
+          response: z.array(row),
+        }),
+      },
+    })
+    agent
+      .get('http://127.0.0.1:8080')
+      .intercept({ path: '/list', method: 'GET' })
+      .reply(200, JSON.stringify(GOOD))
+    const result = await settle(fetchSource(http, local, 'list', {}))
+    expect(result).toMatchObject({ ok: true, value: { data: GOOD } })
+  })
 })
 
 describe('fetchSource: types', () => {

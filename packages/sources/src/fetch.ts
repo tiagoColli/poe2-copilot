@@ -1,4 +1,4 @@
-import { scrubUrl, type CachedResponse } from '@poe2/core'
+import { isSecureUrl, scrubUrl, type CachedResponse } from '@poe2/core'
 import type { z } from 'zod'
 import type { SourceAdapter, SourceEndpoints } from './define.ts'
 import {
@@ -51,6 +51,11 @@ export async function fetchSource<
     throw new Error(`${adapter.name}: unknown endpoint ${endpoint}`)
   }
   const url = definition.url(definition.params.parse(params))
+  if (!isSecureUrl(url)) {
+    throw new Error(
+      `${adapter.name} ${endpoint}: url() must return an absolute https URL`,
+    )
+  }
   const response = await http.getCached(adapter.name, url, { endpoint })
 
   const fields = { source: adapter.name, endpoint, url: scrubUrl(url) }
