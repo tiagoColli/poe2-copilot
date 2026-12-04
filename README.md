@@ -120,6 +120,32 @@ Node 26 (`fnm default 26`).
 - Over MCP, the SDK answers an unknown tool name itself with a protocol error,
   so that call writes no `tool call` line. Over HTTP it is logged.
 
+## Agent skills
+
+The agent's skills are a Claude Code plugin, `poe2`, in `agent/`: a router
+that picks the subject of a Path of Exile 2 question and hands it to a
+specialist skill, which calls the `poe2` MCP tools. Set it up once per
+checkout, from the repo root:
+
+1. Create `.env` as in [Configuration](#configuration). `HTTP_CONTACT` is
+   required, or the `poe2` server won't start.
+2. `pnpm install` (again after pulling changes, or the server fails to
+   connect).
+3. Add the marketplace and install the plugin for this checkout:
+
+   ```
+   claude plugin marketplace add ./
+   claude plugin install poe2@poe2-copilot --scope local
+   ```
+
+4. Start `claude` at the repo root, approve the `poe2` server, and ask a PoE2
+   question, such as "How much is a Divine Orb worth in Exalted Orbs right
+   now?". Claude loads `poe2:router`, then the specialist, which calls `ping`.
+   Approve the `Skill` and `ping` prompts when asked.
+
+How to write a skill, the lint that `pnpm test` runs on them, and how to test
+skills from a worktree: [`agent/README.md`](agent/README.md).
+
 ## HTTP client
 
 Every external source goes through `createHttpClient` from `@poe2/core`.
@@ -199,15 +225,17 @@ shares this one database, so a reset clears it for all of them. Changes to
 
 ## Layout
 
-| Path             | What                             |
-| ---------------- | -------------------------------- |
-| `packages/core`  | `@poe2/core`, shared code        |
-| `packages/db`    | `@poe2/db`, schema, migrations   |
-| `packages/tools` | `@poe2/tools`, the tool registry |
-| `packages/jobs`  | `@poe2/jobs`, background jobs    |
-| `apps/server`    | `@poe2/server`, the tool server  |
-| `docker/`        | local database init scripts      |
-| `test/`          | repo-level integration tests     |
+| Path              | What                                                    |
+| ----------------- | ------------------------------------------------------- |
+| `packages/core`   | `@poe2/core`, shared code                               |
+| `packages/db`     | `@poe2/db`, schema, migrations                          |
+| `packages/tools`  | `@poe2/tools`, the tool registry                        |
+| `packages/jobs`   | `@poe2/jobs`, background jobs                           |
+| `apps/server`     | `@poe2/server`, the tool server                         |
+| `docker/`         | local database init scripts                             |
+| `agent/`          | Claude Code plugin `poe2`: router and specialist skills |
+| `.claude-plugin/` | marketplace that lists it                               |
+| `test/`           | repo-level tests (integration, skill lint)              |
 
 A new package must be added to `references` in the root `tsconfig.json`, or
 `tsc -b` skips it.
