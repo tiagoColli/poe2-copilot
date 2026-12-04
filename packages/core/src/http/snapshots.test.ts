@@ -4,8 +4,8 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import type { Dispatcher } from 'undici'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { request, SnapshotAgent, type Dispatcher } from 'undici'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createLogger } from '../logger.ts'
 import { capture } from '../test-capture.ts'
 import { createHttpClient } from './client.ts'
@@ -98,6 +98,20 @@ describe('recordingProblem', () => {
   })
 })
 
+describe('recordingProblem: body size', () => {
+  test('a body of 6 MB may not be saved', () => {
+    const body = Buffer.alloc(6 * 1024 * 1024, 'a').toString('base64')
+    expect(recordingProblem([entry([response({ body })])])).toBe(
+      'the response body is larger than 5 MB',
+    )
+  })
+
+  test('a body of exactly 5 MB may be saved', () => {
+    const body = Buffer.alloc(5 * 1024 * 1024, 'a').toString('base64')
+    expect(recordingProblem([entry([response({ body })])])).toBeUndefined()
+  })
+})
+
 describe('trimForStorage', () => {
   const allowed = {
     'content-type': 'application/json',
@@ -172,23 +186,45 @@ describe('snapshotFileProblems', () => {
     ).toEqual([])
   })
 
-  test('a body of 8 MB is checked without a crash', () => {
-    const body = Buffer.alloc(6 * 1024 * 1024, 'a').toString('base64')
+  test('a body that uses + and / is base64', () => {
+    const body = Buffer.from([0xfb, 0xff, 0xbf]).toString('base64')
+    expect(body).toBe('+/+/')
     expect(snapshotFileProblems(file(entry([response({ body })])))).toEqual([])
+  })
+
+  test('a body of exactly 5 MB passes', () => {
+    const body = Buffer.alloc(5 * 1024 * 1024, 'a').toString('base64')
+    expect(snapshotFileProblems(file(entry([response({ body })])))).toEqual([])
+  })
+
+  test('a body of 6 MB is checked without a crash and reported as too large', () => {
+    const body = Buffer.alloc(6 * 1024 * 1024, 'a').toString('base64')
+    expect(snapshotFileProblems(file(entry([response({ body })])))).toEqual([
+      'body is larger than 5 MB',
+    ])
     expect(
       snapshotFileProblems(file(entry([response({ body: `${body}!` })]))),
-    ).toEqual(['body is not base64'])
+    ).toEqual(['body is not base64', 'body is larger than 5 MB'])
   })
 
   test.each([
-    ['an object', {}],
-    ['null', null],
+    [
+      'an object',
+      {},
+      'not a snapshot list: Invalid input: expected array, received object',
+    ],
+    [
+      'null',
+      null,
+      'not a snapshot list: Invalid input: expected array, received null',
+    ],
     [
       'an entry without responses',
       [{ hash: 'h', snapshot: { request: entry().request } }],
+      'not a snapshot list: 0.snapshot.responses: Invalid input: expected array, received undefined',
     ],
-  ])('%s is not a snapshot list', (_name, parsed) => {
-    expect(snapshotFileProblems(parsed)).toEqual(['not a snapshot list'])
+  ])('%s is not a snapshot list', (_name, parsed, problem) => {
+    expect(snapshotFileProblems(parsed)).toEqual([problem])
   })
 
   test.each([
@@ -249,6 +285,31 @@ describe('snapshotFileProblems', () => {
       'a request URL that does not parse',
       file(entry(undefined, { url: '/a' })),
       ['request URL is not valid'],
+    ],
+    [
+      'a user name in the request URL',
+      file(entry(undefined, { url: 'https://tok-u-2@s.test/a' })),
+      ['request URL holds credentials'],
+    ],
+    [
+      'a password alone in the request URL',
+      file(entry(undefined, { url: 'https://:tok-u-3@s.test/a' })),
+      ['request URL holds credentials'],
+    ],
+    [
+      'a plain http request URL',
+      file(entry(undefined, { url: 'http://s.test/a' })),
+      ['request URL is not https'],
+    ],
+    [
+      'a file request URL',
+      file(entry(undefined, { url: 'file:///etc/hosts' })),
+      ['request URL is not https'],
+    ],
+    [
+      'base64 with a character outside the alphabet',
+      file(entry([response({ body: 'QUJ!' })])),
+      ['body is not base64'],
     ],
     [
       'base64 with a wrong length',
@@ -331,6 +392,23 @@ beforeEach(async () => {
     } else if (url === '/echo') {
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ agent: req.headers['user-agent'] }))
+    } else if (url === '/echo-escaped') {
+      res.end(
+        JSON.stringify({ agent: req.headers['user-agent'] }).replaceAll(
+          '/',
+          '\\/',
+        ),
+      )
+    } else if (url === '/echo-encoded') {
+      res.end(encodeURIComponent(req.headers['user-agent'] ?? ''))
+    } else if (url === '/echo-upper') {
+      res.end((req.headers['user-agent'] ?? '').toUpperCase())
+    } else if (url === '/echo-etag') {
+      res.setHeader('etag', `"${req.headers['user-agent'] ?? ''}"`)
+      res.end(LEAGUES)
+    } else if (url === '/echo-dropped') {
+      res.setHeader('x-agent', req.headers['user-agent'] ?? '')
+      res.end(LEAGUES)
     } else if (url === '/gzip') {
       res.setHeader('content-encoding', 'gzip')
       res.end(gzipSync(LEAGUES))
@@ -517,8 +595,27 @@ describe('record and replay through the client', () => {
     const { message, cause } = error as Error
     expect(message).toBe(`snapshot file ${target} is not valid JSON`)
     expect(cause).toBeUndefined()
-    expect(JSON.stringify(Object.entries(error as Error))).not.toContain('tok-')
+    expect(
+      JSON.stringify([message, (error as Error).stack, cause]),
+    ).not.toContain('tok-')
   }, 2000)
+
+  test('the playback agent is closed when its file fails to load', async () => {
+    const target = join(dir, 'ok.json')
+    await writeFile(target, JSON.stringify(file(entry())))
+    const load = vi
+      .spyOn(SnapshotAgent.prototype, 'loadSnapshots')
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('load failed'))
+    const close = vi.spyOn(SnapshotAgent.prototype, 'close')
+    try {
+      await expect(createPlaybackAgent(target)).rejects.toThrow('load failed')
+      expect(close).toHaveBeenCalledTimes(1)
+    } finally {
+      load.mockRestore()
+      close.mockRestore()
+    }
+  })
 
   test('a fixture that breaks the rules rejects and lists each problem', async () => {
     const target = join(dir, 'two.json')
@@ -567,21 +664,30 @@ describe('what the recorder refuses to save', () => {
     },
   )
 
+  const LEAK = 'https://leak.example/Check'
+
   test.each([
     ['in the body', '/echo', 'body'],
-    ['in the URL', '/a?contact=leak-check@example.com', 'URL'],
+    ['JSON-escaped in the body', '/echo-escaped', 'body'],
+    ['percent-encoded in the body', '/echo-encoded', 'body'],
+    ['in another letter case in the body', '/echo-upper', 'body'],
+    ['in the URL', `/a?contact=${LEAK}`, 'URL'],
+    [
+      'percent-encoded in the URL',
+      `/a?contact=${encodeURIComponent(LEAK)}`,
+      'URL',
+    ],
+    ['in a kept response header', '/echo-etag', 'response header'],
   ])(
     'a forbidden value %s saves nothing and keeps the old file',
     async (_name, path, where) => {
       await recorder.close()
-      recorder = createSnapshotRecorder({
-        forbidden: ['', 'leak-check@example.com'],
-      })
+      recorder = createSnapshotRecorder({ forbidden: ['', LEAK] })
       const target = join(dir, 'old.json')
       await writeFile(target, OLD)
       const http = client(recorder.dispatcher, {
         cached: false,
-        contact: 'leak-check@example.com',
+        contact: LEAK,
       })
       await http.getCached('local', `${base}${path}`)
       expect(await recorder.save(target)).toEqual({
@@ -591,6 +697,33 @@ describe('what the recorder refuses to save', () => {
       expect(await readFile(target, 'utf8')).toBe(OLD)
     },
   )
+
+  test('a forbidden value in a response header that is not kept is saved without it', async () => {
+    await recorder.close()
+    recorder = createSnapshotRecorder({ forbidden: [LEAK] })
+    const target = join(dir, 'dropped.json')
+    const http = client(recorder.dispatcher, { cached: false, contact: LEAK })
+    await http.getCached('local', `${base}/echo-dropped`)
+    expect(await recorder.save(target)).toEqual({ saved: true })
+    expect((await readFile(target, 'utf8')).toLowerCase()).not.toContain(
+      'leak.example',
+    )
+  })
+
+  test('a POST recorded below the client is not saved', async () => {
+    const target = join(dir, 'old.json')
+    await writeFile(target, OLD)
+    const { body } = await request(`${base}/a`, {
+      method: 'POST',
+      dispatcher: recorder.dispatcher,
+    })
+    await body.dump()
+    expect(await recorder.save(target)).toEqual({
+      saved: false,
+      reason: 'method POST',
+    })
+    expect(await readFile(target, 'utf8')).toBe(OLD)
+  })
 
   test('a saved recording is cleared, so the next file holds only its own request', async () => {
     await record('/a', 'a.json')

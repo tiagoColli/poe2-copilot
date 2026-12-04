@@ -2,7 +2,9 @@ import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { snapshotFileProblems } from '@poe2/core/http-snapshots'
 import { replayClient } from '@poe2/sources/testing'
-import { describe, expect, test } from 'vitest'
+import { SnapshotAgent } from 'undici'
+import { describe, expect, test, vi } from 'vitest'
+import { defineSource } from './define.ts'
 import { fetchSource } from './fetch.ts'
 import { fixturePath, fixturesDir, recordList } from './fixtures.ts'
 
@@ -44,6 +46,24 @@ describe('committed fixtures', () => {
       }
     },
   )
+
+  test('the playback agent is closed when the client cannot be built', async () => {
+    const [entry] = recordList
+    if (entry === undefined) throw new Error('the record list is empty')
+    const unlimited = defineSource({
+      ...entry.adapter,
+      rateLimit: { rules: [] },
+    })
+    const close = vi.spyOn(SnapshotAgent.prototype, 'close')
+    try {
+      await expect(
+        replayClient(entry.file, { adapters: [unlimited] }),
+      ).rejects.toThrow('rateLimit needs at least one rule')
+      expect(close).toHaveBeenCalledTimes(1)
+    } finally {
+      close.mockRestore()
+    }
+  })
 
   test('a fixture path uses the platform separator', () => {
     expect(fixturePath('a/b.json', 'root')).toBe(join('root', 'a', 'b.json'))

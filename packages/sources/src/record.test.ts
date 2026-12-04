@@ -7,11 +7,12 @@ import { gzipSync } from 'node:zlib'
 import type { Clock } from '@poe2/core'
 import { snapshotFileProblems } from '@poe2/core/http-snapshots'
 import { capture } from '@poe2/core/testing'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { SnapshotAgent } from 'undici'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
 import { recordEntry, type RecordEntry } from './fixtures.ts'
-import { runRecord } from './record.ts'
+import { errorText, runRecord } from './record.ts'
 
 const CONTACT = 'leak-check@example.com'
 const ROWS = '[{"id":"x"}]'
@@ -303,6 +304,16 @@ describe('runRecord', () => {
     ['a backslash', 's\\out.json'],
     ['no .json ending', 's/out.txt'],
     ['an empty segment', 's//out.json'],
+    ['a leading ./', './out.json'],
+    ['a . segment', 's/./out.json'],
+    ['a folder that ends in a dot', 's./out.json'],
+    ['a name Windows reserves', 's/CON.json'],
+    ['a reserved name as a folder', 'nul/out.json'],
+    ['a wildcard', 's/o*t.json'],
+    ['a question mark', 's/o?t.json'],
+    ['a space', 's/o t.json'],
+    ['a NUL character', 's/o\u0000t.json'],
+    ['a line break', 's/o\nt.json'],
   ])('a file with %s stops the run before any request', async (_name, file) => {
     const adapter = source('s', ['a'])
     expect(await run([recordEntry(adapter, 'a', {}, file)])).toBe(1)
@@ -346,7 +357,7 @@ describe('runRecord', () => {
       endpoints: {
         down: defineEndpoint({
           params: z.object({}),
-          url: () => `http://localhost:${String(port)}/down`,
+          url: () => `http://127.0.0.1:${String(port)}/down`,
           response: z.unknown(),
         }),
       },
@@ -356,6 +367,48 @@ describe('runRecord', () => {
     expect(errors[0]).toMatch(
       /^s down \(s\/down\.json\): not saved: recorded no request: .*ECONNREFUSED/,
     )
+  }, 15_000)
+
+  test.each([
+    [
+      'an error with no message',
+      Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' }),
+      'AggregateError (ECONNREFUSED)',
+    ],
+    [
+      'an error with a cause',
+      new Error('outer', { cause: new Error('inner') }),
+      'outer: inner',
+    ],
+    [
+      'a cause with no message',
+      new Error('outer', {
+        cause: Object.assign(new AggregateError([]), { code: 'ETIMEDOUT' }),
+      }),
+      'outer: AggregateError (ETIMEDOUT)',
+    ],
+    [
+      'a cause that is not an error',
+      new Error('outer', { cause: 'x' }),
+      'outer',
+    ],
+    ['a thrown string', 'plain', 'plain'],
+  ])('%s is printed with a reason', (_name, error, text) => {
+    expect(errorText(error)).toBe(text)
+  })
+
+  test('every recorder is closed, even when one close fails', async () => {
+    const close = vi
+      .spyOn(SnapshotAgent.prototype, 'close')
+      .mockRejectedValueOnce(new Error('close failed'))
+    try {
+      const entries = [...entriesOf('s', ['a']), ...entriesOf('t', ['b'])]
+      expect(await run(entries)).toBe(0)
+      expect(errors).toEqual([])
+      expect(close).toHaveBeenCalledTimes(2)
+    } finally {
+      close.mockRestore()
+    }
   })
 
   test('a secret from the environment never reaches stderr', async () => {

@@ -82,8 +82,9 @@ The client's own errors pass through unchanged: `HttpAuthError` (401/403),
 
 - `GET` only. An adapter sends no headers and no body.
 - **No secret and no personal identifier in a URL**, in the path or in the
-  query: no token, no account or character name. The cache key stores the
-  full URL, and an error's `url` keeps the path and the query keys.
+  query: no token, no account or character name. The cache key and the
+  recorded fixtures store the full URL, and an error's `url` keeps the path
+  and the query keys.
 - `url()` returns an absolute `https` URL on the source's own host and
   encodes every param with `encodeURIComponent`. `fetchSource` refuses any
   other scheme before the request, with a plain `Error` that doesn't quote
@@ -139,16 +140,21 @@ contact goes to the source in the User-Agent and is not written to the
 file). All entries of a source go through one client, so the source's rate
 limit holds.
 
-The script saves an entry only when it recorded exactly one response, with
-status 200 and no `content-encoding`, and neither the URL nor the body holds
-the contact. A retried 503, a 404, a compressed body or a body that echoes
-the User-Agent saves nothing and leaves the old file. The exit code is 0 only when
-every entry was saved and still matches its schema.
+The script saves an entry only when it recorded exactly one `GET` with one
+response, with status 200, no `content-encoding` and a body of at most 5 MB,
+and when the contact is in none of the things the file keeps: the URL, the
+body and the kept response headers. The contact is looked for in any letter
+case, as it is, JSON-escaped (`\/`) and percent-encoded; any other encoding
+of it is not detected. A retried 503, a 404, a compressed body or a response
+that echoes the User-Agent saves nothing and leaves the old file. The exit
+code is 0 only when every entry was saved and still matches its schema.
 
 To add a recording: add an entry with `recordEntry(adapter, endpoint,
 params, file)`, run the script and commit the new file. `file` is a
-relative `.json` path with `/` separators. A test checks that
-the files on disk are exactly the record list.
+relative `.json` path with `/` separators. Each part starts with a letter or
+a digit, holds only letters, digits, `.`, `_` and `-`, doesn't end in a dot
+and isn't a name Windows reserves (`CON`, `NUL`, …). A test checks that the
+files on disk are exactly the record list.
 
 When a source changes:
 
@@ -165,13 +171,13 @@ Record and replay is undici's `SnapshotAgent`, through
 process. The fixture tests fail if an upgrade renames or drops a field the
 checks read; a field it adds is not checked.
 
-A fixture holds the request method and URL (no credentials), an empty
-request body, no request header other than `accept`, undici's own `hash`,
+A fixture holds the request method and an `https` URL with no credentials
+(plain `http` only for a server on this machine), an empty request body, no request header other than `accept`, undici's own `hash`,
 `callCount` and `timestamp`, and these response headers only:
 `content-type`, `etag`, `last-modified`, `cache-control`, `age`. Cookies, `cf-ray` and every other header are
 dropped before the file is written, and a test checks every committed
-fixture against the same list. The body is stored as base64, so a diff does
-not show what changed; the failing replay test names the path instead.
+fixture against the same list. The body is stored as base64, at most 5 MB
+decoded, so a diff does not show what changed; the failing replay test names the path instead.
 
 ## poe.ninja
 
@@ -181,7 +187,9 @@ The `poeNinja` adapter follows poe.ninja's API rules:
 - responses are cached for 5 minutes and revalidated with `ETag`, when the
   client has a cache store. Without one every call reaches poe.ninja, held
   back only by the rate limit;
-- at most one request every 2 seconds;
+- calls are released at least 2 seconds apart. The limit counts from when a
+  call enters the client, so calls made while the first connection is still
+  opening can reach poe.ninja closer together;
 - calls are made from the server only, never from a browser.
 
 It has one endpoint, `leagues`: the list of `{ id, name }` that every

@@ -17,16 +17,19 @@ afterEach(() => {
 })
 
 describe('record-cli', () => {
-  test('without a contact it exits 1 before any request', () => {
-    const envFile = join(dir, 'empty.env')
-    writeFileSync(envFile, '')
+  test('with an invalid setting in the environment it exits 1 before any request', () => {
+    const envFile = join(dir, 'contact.env')
+    writeFileSync(envFile, 'HTTP_CONTACT=cli-test@example.com\n')
     const result = spawnSync(process.execPath, ['src/record-cli.ts'], {
       cwd: packageDir,
-      env: { ...process.env, ENV_FILE: envFile, HTTP_CONTACT: '' },
+      env: { ...process.env, ENV_FILE: envFile, LOG_LEVEL: 'nonsense' },
       encoding: 'utf8',
+      timeout: 30_000,
     })
+    expect(result.error).toBeUndefined()
     expect(result.stderr).toContain('Invalid configuration')
-    expect(result.stderr).toContain('HTTP_CONTACT')
+    expect(result.stderr).toContain('LOG_LEVEL')
+    expect(result.stderr).not.toContain('HTTP_CONTACT')
     expect(result.status).toBe(1)
-  })
+  }, 40_000)
 })

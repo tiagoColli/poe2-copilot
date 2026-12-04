@@ -65,7 +65,7 @@ function checkEntries(entries: readonly RecordEntry[]): void {
   }
 }
 
-function errorText(error: unknown): string {
+export function errorText(error: unknown): string {
   if (error instanceof ZodError) {
     const issues = error.issues.map(
       issue => `${formatIssuePath(issue.path)}: ${issue.message}`,

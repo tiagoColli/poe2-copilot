@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { SnapshotAgent, type Dispatcher } from 'undici'
 import { z } from 'zod'
+import { isSecureUrl } from './url.ts'
 
 /**
  * SnapshotAgent stores exactly the request headers it matches on, and an
@@ -69,6 +70,12 @@ export type SnapshotRecorder = {
 }
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+const MAX_BODY_BYTES = 5 * 1024 * 1024
+const TOO_LARGE = 'larger than 5 MB'
+
+function isTooLarge(body: string): boolean {
+  return Buffer.byteLength(body, 'base64') > MAX_BODY_BYTES
+}
 
 function isBase64(text: string): boolean {
   return text.length % 4 === 0 && BASE64.test(text)
@@ -77,9 +84,12 @@ function isBase64(text: string): boolean {
 function urlProblems(url: string): string[] {
   const parsed = URL.parse(url)
   if (parsed === null) return ['request URL is not valid']
-  return parsed.username === '' && parsed.password === ''
-    ? []
-    : ['request URL holds credentials']
+  return [
+    ...(isSecureUrl(url) ? [] : ['request URL is not https']),
+    ...(parsed.username === '' && parsed.password === ''
+      ? []
+      : ['request URL holds credentials']),
+  ]
 }
 
 function notIn(allowed: readonly string[], headers: object): string[] {
@@ -113,9 +123,12 @@ export function recordingProblem(
     return `status ${String(response.statusCode)}`
   }
   const encoding = contentEncoding(response)
-  return encoding === undefined
-    ? undefined
-    : `the response is compressed (content-encoding: ${encoding})`
+  if (encoding !== undefined) {
+    return `the response is compressed (content-encoding: ${encoding})`
+  }
+  return isTooLarge(response.body)
+    ? `the response body is ${TOO_LARGE}`
+    : undefined
 }
 
 export function trimForStorage<E extends SnapshotEntry>(entry: E): E {
@@ -145,6 +158,7 @@ function responseProblems(response: SnapshotResponse): string[] {
       name => `trailer not allowed: ${name}`,
     ),
     ...(isBase64(response.body) ? [] : ['body is not base64']),
+    ...(isTooLarge(response.body) ? [`body is ${TOO_LARGE}`] : []),
   ]
 }
 
@@ -166,7 +180,14 @@ function entryProblems({ request, responses }: SnapshotEntry): string[] {
 /** Every rule a parsed snapshot file breaks. Empty when it breaks none. */
 export function snapshotFileProblems(parsed: unknown): string[] {
   const file = fileSchema.safeParse(parsed)
-  if (!file.success) return ['not a snapshot list']
+  if (!file.success) {
+    const [issue] = file.error.issues
+    return [
+      ['not a snapshot list', issue?.path.join('.'), issue?.message]
+        .filter(part => part !== undefined && part !== '')
+        .join(': '),
+    ]
+  }
   if (file.data.length === 0) return ['no entry']
   return [
     ...(file.data.length === 1
@@ -176,28 +197,57 @@ export function snapshotFileProblems(parsed: unknown): string[] {
   ]
 }
 
+function forbiddenForms(forbidden: readonly string[]): string[] {
+  return forbidden
+    .filter(value => value !== '')
+    .flatMap(value => [
+      value.toLowerCase(),
+      value.toLowerCase().replaceAll('/', '\\/'),
+      encodeURIComponent(value).toLowerCase(),
+    ])
+}
+
+function keptHeaderValues(response: SnapshotResponse): string[] {
+  return Object.entries(response.headers)
+    .filter(([name]) => SNAPSHOT_RESPONSE_HEADERS.includes(name.toLowerCase()))
+    .flatMap(([, value]) => value)
+}
+
 function forbiddenProblem(
   entries: readonly SnapshotEntry[],
   forbidden: readonly string[],
 ): string | undefined {
-  const values = forbidden.filter(value => value !== '')
-  const holds = (text: string) => values.some(value => text.includes(value))
+  const forms = forbiddenForms(forbidden)
+  const holds = (text: string) => {
+    const lower = text.toLowerCase()
+    return forms.some(form => lower.includes(form))
+  }
+  const refused = (where: string) =>
+    `the recorded ${where} holds a value that must not be stored`
   for (const { request, responses } of entries) {
-    if (holds(request.url)) {
-      return 'the recorded URL holds a value that must not be stored'
-    }
+    if (holds(request.url)) return refused('URL')
     for (const response of responses) {
+      if (keptHeaderValues(response).some(holds)) {
+        return refused('response header')
+      }
       if (holds(Buffer.from(response.body, 'base64').toString('utf8'))) {
-        return 'the recorded body holds a value that must not be stored'
+        return refused('body')
       }
     }
   }
   return undefined
 }
 
+function storedProblem(entries: readonly SnapshotEntry[]): string | undefined {
+  const problems = entries.map(trimForStorage).flatMap(entryProblems)
+  return problems.length === 0 ? undefined : problems.join('; ')
+}
+
 /**
  * `forbidden` lists values that must never reach a file, such as the contact
- * sent in the User-Agent: a recording whose URL or body holds one is refused.
+ * sent in the User-Agent. A recording is refused when its URL, its body or a
+ * response header it keeps holds one, in any letter case, as it is,
+ * JSON-escaped or percent-encoded.
  */
 export function createSnapshotRecorder({
   forbidden = [],
@@ -210,7 +260,10 @@ export function createSnapshotRecorder({
     dispatcher: agent,
     async save(file) {
       const live = agent.getRecorder().getSnapshots() as SnapshotEntry[]
-      const reason = recordingProblem(live) ?? forbiddenProblem(live, forbidden)
+      const reason =
+        recordingProblem(live) ??
+        forbiddenProblem(live, forbidden) ??
+        storedProblem(live)
       try {
         if (reason !== undefined) return { saved: false, reason }
         for (const entry of live) Object.assign(entry, trimForStorage(entry))
