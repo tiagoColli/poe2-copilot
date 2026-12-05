@@ -26,6 +26,7 @@ import { jobs as shippedJobs } from './index.ts'
 import { createJobList, type JobList } from './list.ts'
 import { noop } from './noop.ts'
 import { startJobRunner, type JobRunner } from './runner.ts'
+import { testJobContext } from './test-context.ts'
 import { sendJob } from './send.ts'
 
 loadEnvFile(process.env)
@@ -88,6 +89,7 @@ async function start(
     jobs: list,
     disabledSchedules,
     logger,
+    runtime: testJobContext(),
     schema: inSchema,
   })
   running.push(runner)
@@ -403,6 +405,7 @@ describe('a start that fails part way', () => {
           jobs: createJobList([job(`r11a-${suffix()}`)]),
           disabledSchedules: [],
           logger: testLogger().logger,
+          runtime: testJobContext(),
           schema: missing,
         }),
       ).rejects.toThrow('run pnpm db:migrate')
@@ -424,6 +427,7 @@ describe('a start that fails part way', () => {
           ]),
           disabledSchedules: [],
           logger: testLogger().logger,
+          runtime: testJobContext(),
           schema,
         }),
       ).rejects.toThrow()

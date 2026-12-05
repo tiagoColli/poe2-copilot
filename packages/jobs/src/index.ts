@@ -5,6 +5,7 @@ export {
   defineJob,
   type Job,
   type JobContext,
+  type JobRuntime,
   type ResolvedRetry,
   type RetryOptions,
 } from './define.ts'

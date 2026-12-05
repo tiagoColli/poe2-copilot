@@ -2,11 +2,32 @@ import { randomBytes } from 'node:crypto'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadDatabaseConfig, loadEnvFile } from '@poe2/core'
+import { loadDatabaseConfig, loadEnvFile, type HttpClient } from '@poe2/core'
 import { capture } from '@poe2/core/testing'
-import { installJobSchema } from '@poe2/db'
+import { installJobSchema, migrateDatabase } from '@poe2/db'
+import { createJobList, defineJob, sendJob } from '@poe2/jobs'
+import type { Sources } from '@poe2/sources'
+import { sql } from 'drizzle-orm'
 import pg from 'pg'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { PgBoss } from 'pg-boss'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'vitest'
+import { z } from 'zod'
+import type { createRuntime } from './runtime.ts'
+import { startSourceServer, type SourceServer } from './test-source-server.ts'
+import {
+  createScratchDatabase,
+  query as scratchQuery,
+  type ScratchDatabase,
+} from './test-scratch-db.ts'
+import { demo, testRuntime } from './test-tools.ts'
 import { startWorker } from './worker.ts'
 
 loadEnvFile(process.env)
@@ -17,11 +38,14 @@ const url: string = testUrl
 const schema = `pgboss_w_${randomBytes(4).toString('hex')}`
 let root: string
 
-async function query(text: string): Promise<void> {
+async function query(
+  text: string,
+  values: unknown[] = [],
+): Promise<Record<string, unknown>[]> {
   const client = new pg.Client({ connectionString: url })
   try {
     await client.connect()
-    await client.query(text)
+    return (await client.query<Record<string, unknown>>(text, values)).rows
   } finally {
     await client.end()
   }
@@ -119,5 +143,162 @@ describe('startWorker against the test database', () => {
     expect(errors.join('\n')).toBe(
       'Job tables are out of date: run pnpm db:migrate',
     )
+  })
+})
+
+describe('a job uses the worker’s runtime', () => {
+  const notes = sql.identifier('e015_notes')
+  let database: ScratchDatabase
+  let source: SourceServer
+  let sender: PgBoss
+
+  const fetching = defineJob({
+    name: `w15-${randomBytes(4).toString('hex')}`,
+    description: 'Fetches a test source and writes what it got.',
+    data: z.object({
+      base: z.string(),
+      endpoint: z.enum(['list', 'slow']),
+    }),
+    retry: { retryLimit: 0 },
+    handler: async ({ base, endpoint }, ctx) => {
+      const sources: Sources<'demo'> = ctx.sources
+      const http = ctx.http as HttpClient<string>
+      const { data } = await sources.fetch(demo, endpoint, { base })
+      const raw = await http.getCached('demo', `${base}/raw`)
+      const note = `${endpoint}:${String(data[0]?.id)}:${String(raw.statusCode)}`
+      await ctx.db.execute(sql`insert into ${notes} (note) values (${note})`)
+    },
+  })
+
+  function counting() {
+    const state = { built: 0, closed: 0, onClose: () => Promise.resolve() }
+    const createCounted: typeof createRuntime = options => {
+      state.built += 1
+      const runtime = testRuntime(options)
+      return {
+        ...runtime,
+        close: async () => {
+          state.closed += 1
+          await state.onClose()
+          await runtime.close()
+        },
+      }
+    }
+    return { state, createCounted }
+  }
+
+  async function savedNotes(): Promise<unknown[]> {
+    const rows = await scratchQuery<{ note: string }>(
+      database.url,
+      'select note from e015_notes order by note',
+    )
+    return rows.map(row => row.note)
+  }
+
+  async function worker(createCounted: typeof createRuntime) {
+    const errors: string[] = []
+    const out = capture()
+    const result = await startWorker({
+      env: { ...workerEnv(), DATABASE_URL: database.url },
+      root,
+      destination: out.stream,
+      stderr: message => errors.push(message),
+      jobs: createJobList([fetching]),
+      createRuntime: createCounted,
+    })
+    if (result.code !== 0) throw new Error(errors.join('\n'))
+    return { result, out }
+  }
+
+  beforeAll(async () => {
+    database = await createScratchDatabase()
+    await migrateDatabase(database.url)
+    await scratchQuery(
+      database.url,
+      'create table e015_notes (note text not null)',
+    )
+    sender = new PgBoss({
+      connectionString: database.url,
+      migrate: false,
+      supervise: false,
+      schedule: false,
+    })
+    sender.on('error', () => undefined)
+    await sender.start()
+  }, 60_000)
+
+  afterAll(async () => {
+    await sender.stop({ graceful: false })
+    await database.drop()
+  })
+
+  beforeEach(async () => {
+    source = await startSourceServer()
+    await scratchQuery(database.url, 'delete from e015_notes')
+  })
+
+  afterEach(async () => {
+    await source.close()
+  })
+
+  test('a job uses ctx.http, ctx.sources and ctx.db in one run', async () => {
+    const { state, createCounted } = counting()
+    const { result, out } = await worker(createCounted)
+    try {
+      expect(out.lines()).toContainEqual(
+        expect.objectContaining({ msg: 'worker started', cache: 'postgres' }),
+      )
+      await sendJob(sender, fetching, { base: source.base, endpoint: 'list' })
+      await expect.poll(savedNotes, { timeout: 15_000 }).toEqual(['list:a:200'])
+      expect(source.seen.map(request => request.url).sort()).toEqual([
+        '/list',
+        '/raw',
+      ])
+      expect(out.lines()).toContainEqual(
+        expect.objectContaining({ msg: 'job run', outcome: 'completed' }),
+      )
+    } finally {
+      await result.close()
+    }
+    expect(state).toMatchObject({ built: 1, closed: 1 })
+  }, 30_000)
+
+  test('close waits for a running job before closing the client', async () => {
+    const { state, createCounted } = counting()
+    const { result } = await worker(createCounted)
+    const notesAtRuntimeClose: unknown[][] = []
+    state.onClose = async () => {
+      notesAtRuntimeClose.push(await savedNotes())
+    }
+    await sendJob(sender, fetching, { base: source.base, endpoint: 'slow' })
+    await expect
+      .poll(() => source.seen.map(request => request.url), { timeout: 15_000 })
+      .toContain('/slow')
+    expect(await savedNotes()).toEqual([])
+    await Promise.all([result.close(), result.close()])
+    expect(await savedNotes()).toEqual(['slow:a:200'])
+    expect(notesAtRuntimeClose).toEqual([['slow:a:200']])
+    expect(state).toMatchObject({ built: 1, closed: 1 })
+  }, 30_000)
+
+  test('a worker that cannot start closes the runtime once', async () => {
+    const missing = `pgboss_m_${randomBytes(4).toString('hex')}`
+    const { state, createCounted } = counting()
+    const errors: string[] = []
+    try {
+      const result = await startWorker({
+        env: workerEnv(),
+        root,
+        destination: capture().stream,
+        stderr: message => errors.push(message),
+        schema: missing,
+        createRuntime: createCounted,
+      })
+      expect(result).toEqual({ code: 1 })
+    } finally {
+      await dropSchema(missing)
+    }
+    expect(errors).toEqual(['Job tables are missing: run pnpm db:migrate'])
+    expect(state).toMatchObject({ built: 1, closed: 1 })
   })
 })

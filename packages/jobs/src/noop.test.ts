@@ -1,15 +1,9 @@
-import { createLogger } from '@poe2/core'
 import { describe, expect, test } from 'vitest'
-import type { JobContext } from './define.ts'
 import { jobs } from './index.ts'
 import { noop } from './noop.ts'
+import { testJobContext } from './test-context.ts'
 
-const ctx: JobContext = {
-  logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
-  jobId: 'job-1',
-  retryCount: 0,
-  signal: new AbortController().signal,
-}
+const ctx = testJobContext({ jobId: 'job-1' })
 
 describe('noop', () => {
   test('noop returns { ok: true } and is in the jobs list', async () => {

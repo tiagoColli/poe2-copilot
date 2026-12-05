@@ -1,7 +1,7 @@
 import { ConfigError, type Logger } from '@poe2/core'
 import { JOB_SCHEMA } from '@poe2/db'
 import { PgBoss } from 'pg-boss'
-import { resolveRetry, type Job } from './define.ts'
+import { resolveRetry, type Job, type JobRuntime } from './define.ts'
 import type { JobList } from './list.ts'
 import { wrap } from './run.ts'
 
@@ -10,6 +10,8 @@ export type JobRunnerOptions = {
   jobs: JobList
   disabledSchedules: readonly string[]
   logger: Logger
+  /** The client, the sources and the database every handler gets. */
+  runtime: JobRuntime
   schema?: string
 }
 
@@ -77,11 +79,12 @@ async function registerJobs(
   boss: PgBoss,
   jobs: JobList,
   logger: Logger,
+  runtime: JobRuntime,
 ): Promise<void> {
   for (const job of jobs.list()) {
     await boss.createQueue(job.name)
     await boss.updateQueue(job.name, resolveRetry(job))
-    await boss.work(job.name, { batchSize: 1 }, wrap(job, logger))
+    await boss.work(job.name, { batchSize: 1 }, wrap(job, logger, runtime))
   }
 }
 
@@ -90,6 +93,7 @@ export async function startJobRunner({
   jobs,
   disabledSchedules,
   logger,
+  runtime,
   schema = JOB_SCHEMA,
 }: JobRunnerOptions): Promise<JobRunner> {
   checkDisabledSchedules(jobs, disabledSchedules)
@@ -105,7 +109,7 @@ export async function startJobRunner({
   })
   await startBoss(boss)
   try {
-    await registerJobs(boss, jobs, logger)
+    await registerJobs(boss, jobs, logger, runtime)
     await syncSchedules(boss, jobs, disabledSchedules, logger)
   } catch (error) {
     await boss.stop({ graceful: false }).catch(() => undefined)
