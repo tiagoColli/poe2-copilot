@@ -1,13 +1,10 @@
-import { createLogger } from '@poe2/core'
 import { describe, expect, test } from 'vitest'
-import { toolJsonSchema, type ToolContext } from './define.ts'
+import { toolJsonSchema } from './define.ts'
 import { registry } from './index.ts'
 import { ping } from './ping.ts'
+import { testToolContext } from './test-context.ts'
 
-const ctx: ToolContext = {
-  logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
-  requestId: 'req-1',
-}
+const ctx = testToolContext({ requestId: 'req-1' })
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 

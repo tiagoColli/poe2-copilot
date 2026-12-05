@@ -1,20 +1,12 @@
-import { createLogger } from '@poe2/core'
 import { describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  defineTool,
-  ToolError,
-  toolJsonSchema,
-  type ToolContext,
-} from './define.ts'
+import { defineTool, ToolError, toolJsonSchema } from './define.ts'
 import { registry } from './index.ts'
 import { ping } from './ping.ts'
+import { testToolContext } from './test-context.ts'
 import { createRegistry } from './registry.ts'
 
-const ctx: ToolContext = {
-  logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
-  requestId: 'req-1',
-}
+const ctx = testToolContext({ requestId: 'req-1' })
 
 function named(name: string) {
   return defineTool({

@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/test-context.ts"
   },
   "dependencies": {
     "@poe2/core": "workspace:*",
+    "@poe2/db": "workspace:*",
     "@poe2/sources": "workspace:*",
     "zod": "^4.6.7"
   }

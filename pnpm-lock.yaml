@@ -245,9 +245,15 @@ importers:
       '@poe2/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@poe2/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@poe2/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@poe2/sources':
+        specifier: workspace:*
+        version: link:../../packages/sources
       '@poe2/tools':
         specifier: workspace:*
         version: link:../../packages/tools
@@ -255,15 +261,18 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
-      '@poe2/db':
-        specifier: workspace:*
-        version: link:../../packages/db
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      drizzle-orm:
+        specifier: ~0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      pg-boss:
+        specifier: ~12.40.1
+        version: 12.40.1(@opentelemetry/api@1.10.0)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -319,6 +328,9 @@ importers:
       '@poe2/db':
         specifier: workspace:*
         version: link:../db
+      '@poe2/sources':
+        specifier: workspace:*
+        version: link:../sources
       pg-boss:
         specifier: ~12.40.1
         version: 12.40.1(@opentelemetry/api@1.10.0)
@@ -351,6 +363,9 @@ importers:
       '@poe2/core':
         specifier: workspace:*
         version: link:../core
+      '@poe2/db':
+        specifier: workspace:*
+        version: link:../db
       '@poe2/sources':
         specifier: workspace:*
         version: link:../sources

@@ -3,6 +3,7 @@ import { createRegistry } from './registry.ts'
 
 export {
   defineTool,
+  requireDb,
   ToolError,
   toolJsonSchema,
   type Tool,

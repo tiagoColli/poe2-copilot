@@ -13,6 +13,7 @@ import { Client, LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { closed, collect, waitForLine } from './test-process.ts'
+import { startSourceServer, type SourceServer } from './test-source-server.ts'
 
 type ServerEntry = { command: string; args: string[] }
 
@@ -219,5 +220,88 @@ describe('stdio server', { timeout: 30_000 }, () => {
     expect(result.stderr).toContain('LOG_LEVEL: ')
     expect(result.stderr).not.toContain('nope-q4')
     expect(result.stdout).toBe('')
+  })
+})
+
+describe('stdio server with the test tools', { timeout: 30_000 }, () => {
+  const testEntry = join(repoRoot, 'apps', 'server', 'src', 'test-stdio.ts')
+  let source: SourceServer
+
+  beforeEach(async () => {
+    source = await startSourceServer()
+  })
+
+  afterEach(async () => {
+    await source.close()
+  })
+
+  function spawnTestServer() {
+    const child = spawn(process.execPath, [testEntry], {
+      cwd: repoRoot,
+      env: childEnv({ LOG_LEVEL: 'info' }),
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    return {
+      child,
+      stdout: collect(child.stdout),
+      stderr: collect(child.stderr),
+      exit: closed(child, 10_000),
+    }
+  }
+
+  const initialize =
+    rpc(1, 'initialize', {
+      protocolVersion: LATEST_PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: { name: 'raw', version: '0' },
+    }) + rpc(undefined, 'notifications/initialized')
+
+  function answer(lines: string[], id: number) {
+    const found = lines
+      .map(line => JSON.parse(line) as { id?: number; result?: unknown })
+      .find(message => message.id === id)
+    return found?.result as { structuredContent?: unknown; isError?: boolean }
+  }
+
+  test('a tool reaches the source over stdio, with the User-Agent', async () => {
+    const { child, stdout, exit } = spawnTestServer()
+    child.stdin.write(
+      initialize +
+        rpc(2, 'tools/call', {
+          name: 'fetch-demo',
+          arguments: { base: source.base },
+        }),
+    )
+    await waitForLine(child, stdout, line => line.includes('"id":2'))
+    child.stdin.end()
+    await exit
+    expect(answer(stdout.lines(), 2).structuredContent).toEqual({
+      data: [{ id: 'a' }],
+      cache: 'miss',
+    })
+    expect(source.seen).toHaveLength(1)
+    expect(source.seen[0]?.userAgent).toMatch(
+      /^poe2-copilot\/\S+ \(contact: dev@example\.com\)$/,
+    )
+  })
+
+  test('closes the runtime once and exits 0 when stdin closes after a source call', async () => {
+    const { child, stdout, stderr, exit } = spawnTestServer()
+    child.stdin.write(
+      initialize +
+        rpc(2, 'tools/call', {
+          name: 'fetch-demo',
+          arguments: { base: source.base },
+        }),
+    )
+    await waitForLine(child, stdout, line => line.includes('"id":2'))
+    expect(stderr.text()).not.toContain('runtime closed')
+    child.stdin.end()
+    expect(await exit).toBe(0)
+    expect(answer(stdout.lines(), 2).isError).toBeFalsy()
+    expect(
+      stderr.lines().filter(line => line === 'runtime closed'),
+    ).toHaveLength(1)
+    expect(stderr.text()).not.toContain('runtime close failed')
   })
 })

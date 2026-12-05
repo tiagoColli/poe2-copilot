@@ -7,7 +7,12 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { MAX_BODY_BYTES } from './http.ts'
 import { start } from './start.ts'
-import { testRegistry } from './test-tools.ts'
+import {
+  SOURCE_FAILURES,
+  SOURCE_TOKENS,
+  testRegistry,
+  type SourceFailure,
+} from './test-tools.ts'
 import type { Registry } from '@poe2/tools'
 
 type Reply = {
@@ -434,6 +439,35 @@ describe('MCP over Streamable HTTP', () => {
     }
     expect((await send('GET', '/tools')).status).toBe(200)
   })
+})
+
+describe('source failures', () => {
+  test.each(Object.keys(SOURCE_FAILURES) as SourceFailure[])(
+    'a %s failure is 422 over HTTP and isError over MCP',
+    async kind => {
+      const { message } = SOURCE_FAILURES[kind]
+      const reply = await postJson(
+        '/tools/throws-source',
+        JSON.stringify({ kind }),
+      )
+      expect(reply.status).toBe(422)
+      expect(reply.json()).toEqual({ error: 'tool_error', message })
+
+      const client = await mcpClient()
+      try {
+        const result = await client.callTool({
+          name: 'throws-source',
+          arguments: { kind },
+        })
+        expect(result.isError).toBe(true)
+        expect(result.content).toEqual([{ type: 'text', text: message }])
+        const seen = `${reply.text} ${JSON.stringify(result)} ${JSON.stringify(newLogLines())}`
+        for (const token of SOURCE_TOKENS) expect(seen).not.toContain(token)
+      } finally {
+        await client.close()
+      }
+    },
+  )
 })
 
 describe('router failure', () => {

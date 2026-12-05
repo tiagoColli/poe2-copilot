@@ -15,6 +15,12 @@ import { registry as defaultRegistry, type Registry } from '@poe2/tools'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { createHttpServer } from './http.ts'
 import { toMcpServer } from './mcp.ts'
+import {
+  closeAll,
+  closeOnFailure,
+  createRuntime as defaultCreateRuntime,
+  type Runtime,
+} from './runtime.ts'
 
 const HOST = '127.0.0.1'
 
@@ -25,6 +31,8 @@ export type StartOptions = {
   destination?: Parameters<typeof createLogger>[1]
   stderr?: (message: string) => void
   registry?: Registry
+  /** Builds the HTTP client, the sources and the database handle. */
+  createRuntime?: typeof defaultCreateRuntime
 }
 
 export type StartResult =
@@ -35,7 +43,8 @@ type Loaded = {
   config: Readonly<Config>
   stderr: (message: string) => void
   registry: Registry
-  destination: StartOptions['destination']
+  logger: Logger
+  runtime: Runtime
 }
 
 function listen(server: Server, port: number): Promise<void> {
@@ -68,11 +77,9 @@ function stackOf(error: unknown): string {
   return error instanceof Error ? (error.stack ?? error.message) : String(error)
 }
 
-function logger(loaded: Loaded, fallback?: 2): Logger {
-  return createLogger(
-    loggerSettings(loaded.config),
-    loaded.destination ?? fallback,
-  )
+function once(close: () => Promise<void>): () => Promise<void> {
+  let closing: Promise<void> | undefined
+  return () => (closing ??= close())
 }
 
 async function logStarted(
@@ -87,39 +94,57 @@ async function logStarted(
   }
 }
 
-async function startStdio(loaded: Loaded): Promise<StartResult> {
-  const log = logger(loaded, 2)
-  const server = toMcpServer(loaded.registry, {
-    logger: log,
+async function startStdio({
+  registry,
+  logger,
+  runtime,
+  envFile,
+}: Loaded): Promise<StartResult> {
+  const server = toMcpServer(registry, {
+    logger,
     transport: 'mcp-stdio',
+    runtime,
   })
+  server.server.onclose = () => {
+    runtime.close().catch((err: unknown) => {
+      logger.error({ err }, 'runtime close failed')
+    })
+  }
   await server.connect(new StdioServerTransport())
-  const close = () => server.close()
-  await logStarted(close, () => {
-    log.info({ envFile: loaded.envFile }, 'started')
+  const stop = () => server.close()
+  await logStarted(stop, () => {
+    logger.info({ envFile, cache: runtime.cacheStore }, 'started')
   })
-  return { code: 0, close }
+  return { code: 0, close: once(() => closeAll([stop, () => runtime.close()])) }
 }
 
-async function startHttp(loaded: Loaded): Promise<StartResult> {
-  const log = logger(loaded)
-  const server = createHttpServer({ registry: loaded.registry, logger: log })
+async function startHttp({
+  registry,
+  logger,
+  runtime,
+  envFile,
+  config,
+  stderr,
+}: Loaded): Promise<StartResult> {
+  const server = createHttpServer({ registry, logger, runtime })
   try {
-    await listen(server, loaded.config.HTTP_PORT)
+    await listen(server, config.HTTP_PORT)
   } catch (error) {
     if (!isAddressInUse(error)) throw error
-    loaded.stderr(
-      `HTTP_PORT ${String(loaded.config.HTTP_PORT)} is already in use`,
-    )
+    stderr(`HTTP_PORT ${String(config.HTTP_PORT)} is already in use`)
     return { code: 1 }
   }
   const { address, port } = server.address() as AddressInfo
   const url = `http://${address}:${String(port)}`
-  const close = () => closeServer(server)
-  await logStarted(close, () => {
-    log.info({ envFile: loaded.envFile, url }, 'started')
+  const stop = () => closeServer(server)
+  await logStarted(stop, () => {
+    logger.info({ envFile, url, cache: runtime.cacheStore }, 'started')
   })
-  return { code: 0, port, close }
+  return {
+    code: 0,
+    port,
+    close: once(() => closeAll([stop, () => runtime.close()])),
+  }
 }
 
 export async function start({
@@ -129,17 +154,20 @@ export async function start({
   destination,
   stderr = console.error,
   registry = defaultRegistry,
+  createRuntime = defaultCreateRuntime,
 }: StartOptions): Promise<StartResult> {
   try {
     const envFile = loadEnvFile(env, root) ?? null
-    const loaded = {
-      envFile,
-      config: loadConfig(env),
-      stderr,
-      registry,
-      destination,
-    }
-    return await (mode === 'stdio' ? startStdio(loaded) : startHttp(loaded))
+    const config = loadConfig(env)
+    const logger = createLogger(
+      loggerSettings(config),
+      destination ?? (mode === 'stdio' ? 2 : undefined),
+    )
+    const runtime = createRuntime({ config, logger })
+    const loaded = { envFile, config, stderr, registry, logger, runtime }
+    return await closeOnFailure(runtime, () =>
+      mode === 'stdio' ? startStdio(loaded) : startHttp(loaded),
+    )
   } catch (error) {
     stderr(
       error instanceof ConfigError
@@ -150,8 +178,11 @@ export async function start({
   }
 }
 
-export async function main(mode: StartOptions['mode']): Promise<void> {
-  const result = await start({ env: process.env, mode })
+export async function main(
+  mode: StartOptions['mode'],
+  overrides: Partial<Omit<StartOptions, 'env' | 'mode'>> = {},
+): Promise<void> {
+  const result = await start({ env: process.env, mode, ...overrides })
   if (result.code !== 0) {
     process.exitCode = result.code
     return
