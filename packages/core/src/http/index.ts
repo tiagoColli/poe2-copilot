@@ -17,6 +17,10 @@ export {
 } from './client.ts'
 export { defaultClock, type Clock } from './context.ts'
 export {
+  createMemoryHttpCacheStore,
+  DEFAULT_MEMORY_CACHE_BYTES,
+} from './memory-cache-store.ts'
+export {
   HttpAuthError,
   HttpClientError,
   HttpRequestError,

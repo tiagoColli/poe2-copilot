@@ -23,7 +23,7 @@ import {
   type SnapshotResponse,
 } from './snapshots.ts'
 import type { SourceSettings } from './sources.ts'
-import { createMemoryHttpCacheStore } from './test-cache-store.ts'
+import { createMemoryHttpCacheStore } from './memory-cache-store.ts'
 
 const BODY = Buffer.from('[{"id":"a"}]').toString('base64')
 

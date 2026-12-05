@@ -22,7 +22,7 @@ import {
   RateLimitWaitError,
 } from './errors.ts'
 import type { SourceSettings } from './sources.ts'
-import { createMemoryHttpCacheStore } from './test-cache-store.ts'
+import { createMemoryHttpCacheStore } from './memory-cache-store.ts'
 
 const ORIGIN = 'https://h.test'
 const TTL = 300_000
