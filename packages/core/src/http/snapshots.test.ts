@@ -867,6 +867,35 @@ describe('what the recorder refuses to save', () => {
     )
   })
 
+  test.each([
+    ['as it is', JSON.stringify({ contact: LEAK })],
+    ['JSON-escaped', `{"contact":"${LEAK.replaceAll('/', '\\/')}"}`],
+    ['percent-encoded', JSON.stringify({ q: encodeURIComponent(LEAK) })],
+    ['in another letter case', JSON.stringify({ contact: LEAK.toUpperCase() })],
+  ])(
+    'a forbidden value %s in a POST request body saves nothing and keeps the old file',
+    async (_name, body) => {
+      await recorder.close()
+      recorder = createSnapshotRecorder({ forbidden: ['', LEAK] })
+      const target = join(dir, 'old.json')
+      await writeFile(target, OLD)
+      const response = await client(recorder.dispatcher, {
+        cached: false,
+      }).request('local', `${base}/search`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      })
+      await response.body.dump()
+      expect(await recorder.save(target)).toEqual({
+        saved: false,
+        reason:
+          'the recorded request body holds a value that must not be stored',
+      })
+      expect(await readFile(target, 'utf8')).toBe(OLD)
+    },
+  )
+
   test('a POST without a body recorded below the client is not saved', async () => {
     const target = join(dir, 'old.json')
     await writeFile(target, OLD)

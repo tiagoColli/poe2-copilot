@@ -232,6 +232,7 @@ function forbiddenProblem(
     `the recorded ${where} holds a value that must not be stored`
   for (const { request, responses } of entries) {
     if (holds(request.url)) return refused('URL')
+    if (holds(request.body ?? '')) return refused('request body')
     for (const response of responses) {
       if (keptHeaderValues(response).some(holds)) {
         return refused('response header')

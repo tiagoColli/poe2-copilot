@@ -181,7 +181,7 @@ The script saves an entry only when it recorded exactly one request (a `GET`,
 or a `POST` with a body) with one
 response, with status 200, no `content-encoding` and a body of at most 5 MB,
 and when the contact is in none of the things the file keeps: the URL, the
-body and the kept response headers. The contact is looked for in any letter
+request body, the response body and the kept response headers. The contact is looked for in any letter
 case, as it is, JSON-escaped (`\/`) and percent-encoded; any other encoding
 of it is not detected. A retried 503, a 404, a compressed body or a response
 that echoes the User-Agent saves nothing and leaves the old file. The exit
