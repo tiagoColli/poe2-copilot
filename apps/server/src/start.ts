@@ -189,7 +189,7 @@ export async function main(
   }
   const stop = () => {
     result.close().catch((error: unknown) => {
-      console.error(error)
+      console.error(scrubEnvSecrets(process.env, stackOf(error)))
       process.exitCode = 1
     })
   }

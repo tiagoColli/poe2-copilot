@@ -18,9 +18,12 @@ import {
   closeAll,
   closeOnFailure,
   createRuntime,
+  DB_CLOSE_TIMEOUT_MS,
+  DB_CONNECT_TIMEOUT_MS,
   FALLBACK_TIMEOUT_MS,
   STORE_GUARD_MS,
   type Runtime,
+  type RuntimeOptions,
 } from './runtime.ts'
 import {
   closedPortUrl,
@@ -56,8 +59,16 @@ afterEach(async () => {
   await source.close()
 })
 
-function runtime(databaseUrl?: string, adapters = testAdapters): Runtime {
+function runtime(
+  databaseUrl?: string,
+  adapters = testAdapters,
+  timeouts: Pick<
+    RuntimeOptions,
+    'dbConnectTimeoutMs' | 'dbCloseTimeoutMs'
+  > = {},
+): Runtime {
   const built = createRuntime({
+    ...timeouts,
     config: {
       HTTP_CONTACT: CONTACT,
       HTTP_MAX_WAIT_MS: 30000,
@@ -224,6 +235,42 @@ describe('createRuntime', () => {
     expect(lines('http cache store error')).toEqual([])
   }, 10_000)
 
+  test('close settles once the connect to a database that never answers has timed out', async () => {
+    const built = runtime(await hangingDatabaseUrl(), testAdapters, {
+      dbConnectTimeoutMs: 200,
+    })
+    expect(await fetchTwice(built)).toEqual(['miss', 'hit'])
+    await built.close()
+    expect(lines('database pool close timed out')).toEqual([])
+  }, 5000)
+
+  test('close stops waiting for the pool after the close timeout, with one warning', async () => {
+    const built = runtime(await hangingDatabaseUrl(), testAdapters, {
+      dbConnectTimeoutMs: 60_000,
+      dbCloseTimeoutMs: 100,
+    })
+    await demoSources(built).fetch(demo, 'list', { base: source.base })
+    await built.close()
+    expect(lines('database pool close timed out')).toEqual([
+      expect.objectContaining({ level: 40, timeoutMs: 100 }),
+    ])
+  }, 5000)
+
+  test('the default database timeouts are 5 s', () => {
+    expect([DB_CONNECT_TIMEOUT_MS, DB_CLOSE_TIMEOUT_MS]).toEqual([5000, 5000])
+  })
+
+  test('close closes the client before the pool', async () => {
+    const built = runtime(await closedDatabaseUrl())
+    const pool = (built.db as unknown as { $client: pg.Pool }).$client
+    const closeHttp = vi.spyOn(built.http, 'close')
+    const endPool = vi.spyOn(pool, 'end')
+    await built.close()
+    const [client] = closeHttp.mock.invocationCallOrder
+    const [database] = endPool.mock.invocationCallOrder
+    expect(client).toBeLessThan(database ?? 0)
+  })
+
   test('two adapters with one name throw before a pool is created', async () => {
     const Pool = vi.spyOn(pg, 'Pool')
     const url = await closedDatabaseUrl()
@@ -313,6 +360,15 @@ describe('closeOnFailure', () => {
     )
     expect(result).toEqual({ code: 1 })
     expect(state.closed).toBe(1)
+  })
+
+  test('a run that throws wins over a close that fails too', async () => {
+    const failed = new Error('run failed')
+    const close = vi.fn(() => Promise.reject(new Error('close failed')))
+    await expect(
+      closeOnFailure({ close }, () => Promise.reject(failed)),
+    ).rejects.toBe(failed)
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
   test('a run that throws closes the runtime once and rethrows', async () => {

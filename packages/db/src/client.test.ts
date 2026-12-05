@@ -16,6 +16,18 @@ describe('createDb', () => {
   })
 })
 
+describe('connect timeout', () => {
+  test('a pool waits for a connection without a limit unless one is given', async () => {
+    const url = 'postgres://u:p@127.0.0.1:1/db'
+    const plain = createDb(url)
+    const limited = createDb(url, { connectTimeoutMs: 1234 })
+    expect(plain.pool.options.connectionTimeoutMillis ?? 0).toBe(0)
+    expect(limited.pool.options.connectionTimeoutMillis).toBe(1234)
+    await plain.close()
+    await limited.close()
+  })
+})
+
 describe('pool errors', () => {
   test('an idle pool error goes to onError instead of crashing', async () => {
     const seen: Error[] = []

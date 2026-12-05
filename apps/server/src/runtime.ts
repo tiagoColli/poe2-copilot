@@ -20,11 +20,17 @@ import { createFallbackCacheStore } from './fallback-store.ts'
 export const STORE_GUARD_MS = 1000
 /** How long Postgres may take before the memory store answers. Half the guard. */
 export const FALLBACK_TIMEOUT_MS = 500
+/** How long a query may wait for a database connection. */
+export const DB_CONNECT_TIMEOUT_MS = 5000
+/** How long `close()` waits for the pool before it goes on without it. */
+export const DB_CLOSE_TIMEOUT_MS = 5000
 
 export type RuntimeOptions = {
   config: Pick<Config, 'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL'>
   logger: Logger
   adapters?: readonly SourceAdapter[]
+  dbConnectTimeoutMs?: number
+  dbCloseTimeoutMs?: number
 }
 
 /** What one process shares between every tool call and every job. */
@@ -63,17 +69,44 @@ function poolErrorLogger(url: string, logger: Logger): (error: Error) => void {
   }
 }
 
+const TIMED_OUT = Symbol('timed out')
+
+async function closePool(
+  close: () => Promise<void>,
+  timeoutMs: number,
+  logger: Logger,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<typeof TIMED_OUT>(resolve => {
+    timer = setTimeout(() => {
+      resolve(TIMED_OUT)
+    }, timeoutMs)
+  })
+  try {
+    if ((await Promise.race([close(), timeout])) === TIMED_OUT) {
+      logger.warn({ timeoutMs }, 'database pool close timed out')
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export function createRuntime({
   config,
   logger,
   adapters = defaultAdapters,
+  dbConnectTimeoutMs = DB_CONNECT_TIMEOUT_MS,
+  dbCloseTimeoutMs = DB_CLOSE_TIMEOUT_MS,
 }: RuntimeOptions): Runtime {
   const settings = sourceSettings(adapters)
   const url = config.DATABASE_URL
   const handle =
     url === undefined
       ? undefined
-      : createDb(url, { onError: poolErrorLogger(url, logger) })
+      : createDb(url, {
+          onError: poolErrorLogger(url, logger),
+          connectTimeoutMs: dbConnectTimeoutMs,
+        })
   const memory = createMemoryHttpCacheStore()
   const store =
     handle === undefined
@@ -99,7 +132,10 @@ export function createRuntime({
     close: () =>
       (closing ??= closeAll([
         () => http.close(),
-        () => handle?.close() ?? Promise.resolve(),
+        () =>
+          handle === undefined
+            ? Promise.resolve()
+            : closePool(handle.close, dbCloseTimeoutMs, logger),
       ])),
   }
 }

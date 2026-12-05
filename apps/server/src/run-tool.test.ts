@@ -243,6 +243,14 @@ describe('runTool: source failures', () => {
     ).toMatchObject({ status: 404, endpoint: 'list' })
   })
 
+  test('a network code and a needed wait are logged when the error has them', async () => {
+    await run('throws-source', { kind: 'network' })
+    await run('throws-source', { kind: 'rate-limit' })
+    expect(
+      out.lines().filter(line => line.msg === 'tool source error'),
+    ).toMatchObject([{ networkCode: 'ENOTFOUND' }, { neededMs: 61_500 }])
+  })
+
   test('a handler’s own ToolError wins', async () => {
     const outcome = await run('catches-source', {})
     expect(outcome).toMatchObject({

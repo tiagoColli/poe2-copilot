@@ -33,7 +33,14 @@ export type RunToolOptions = {
 
 const MAX_LOGGED_NAME = 128
 
-const SOURCE_ERROR_FIELDS = ['code', 'source', 'endpoint', 'status'] as const
+const SOURCE_ERROR_FIELDS = [
+  'code',
+  'source',
+  'endpoint',
+  'status',
+  'networkCode',
+  'neededMs',
+] as const
 
 function sourceErrorFields(error: unknown): Record<string, unknown> {
   if (typeof error !== 'object' || error === null) return {}

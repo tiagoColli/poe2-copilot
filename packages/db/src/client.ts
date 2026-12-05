@@ -16,6 +16,8 @@ export type DbHandle = {
 export type DbOptions = {
   key?: string
   onError?: (error: Error) => void
+  /** How long a query may wait for a connection. Unset: it waits for ever. */
+  connectTimeoutMs?: number
 }
 
 export function requireUrl(url: string | undefined, key: string): string {
@@ -36,17 +38,23 @@ function poolErrorReporter(url: string): (error: Error) => void {
 export function createPool(
   url: string,
   onError: (error: Error) => void = poolErrorReporter(url),
+  connectTimeoutMs?: number,
 ): pg.Pool {
-  const pool = new pg.Pool({ connectionString: url })
+  const pool = new pg.Pool({
+    connectionString: url,
+    ...(connectTimeoutMs === undefined
+      ? {}
+      : { connectionTimeoutMillis: connectTimeoutMs }),
+  })
   pool.on('error', onError)
   return pool
 }
 
 export function createDb(
   url: string | undefined,
-  { key = 'DATABASE_URL', onError }: DbOptions = {},
+  { key = 'DATABASE_URL', onError, connectTimeoutMs }: DbOptions = {},
 ): DbHandle {
-  const pool = createPool(requireUrl(url, key), onError)
+  const pool = createPool(requireUrl(url, key), onError, connectTimeoutMs)
   const db = drizzle({ client: pool, schema, casing })
   let closing: Promise<void> | undefined
   return { db, pool, close: () => (closing ??= pool.end()) }
