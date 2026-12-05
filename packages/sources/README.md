@@ -2,8 +2,9 @@
 
 One adapter per external source. An adapter says how to call the source (rate
 limit, cache TTL, endpoints) and what each response must look like (a zod
-schema). Call an adapter only through `fetchSource`: it validates the
-response, so nothing downstream sees a value that was not validated.
+schema). Call an adapter only through `fetchSource`, or `ctx.sources.fetch` in
+a tool or a job: it validates the response, so nothing downstream sees a value
+that was not validated.
 
 ## Define an adapter
 
@@ -23,6 +24,13 @@ export const demo = defineSource({
       response: z.object({ id: z.string(), name: z.string() }),
       cacheTtlMs: 3_600_000,
     }),
+    search: defineEndpoint({
+      method: 'POST',
+      params: z.object({ q: z.string() }),
+      url: () => 'https://demo.test/search',
+      body: params => ({ query: params.q }),
+      response: z.object({ ids: z.array(z.string()) }),
+    }),
   },
 })
 ```
@@ -32,6 +40,13 @@ export const demo = defineSource({
   `cacheTtlMs`. The rate limit is shared by all endpoints of the source.
 - Wrap every endpoint in `defineEndpoint`. Without it, `url` gets untyped
   params.
+- An endpoint is a `GET` unless it says `method: 'POST'`. A POST endpoint
+  needs `body(params)`: what it returns is sent as JSON. It cannot set
+  `cacheTtlMs`, and a GET endpoint cannot have a `body`; both are compile
+  errors.
+- Add the adapter to the `adapters` list in `src/adapters.ts`. The server
+  builds its client from that list, so a new adapter is one file and one
+  entry there.
 - `sourceSettings` refuses an adapter with no rate-limit rule, a rule with
   `hits` or `periodS` below 1, or a TTL that is negative or not finite.
 
@@ -56,9 +71,24 @@ const { data, fetchedAt, cache } = await fetchSource(http, demo, 'item', {
 source is described in one place. Two adapters with the same name throw. A
 client built without the adapter's settings does not compile.
 
-`fetchSource` parses the params, builds the URL, calls `http.getCached`,
-checks the status, parses the JSON and validates it. `data` is typed from the
-endpoint's schema. An unknown endpoint name or wrong params are compile
+`createSources(http)` binds the client once and returns
+`{ fetch(adapter, endpoint, params) }`, with the same types and errors as
+`fetchSource`:
+
+```ts
+import { createSources } from '@poe2/sources'
+
+const sources = createSources(http)
+const { data } = await sources.fetch(demo, 'search', { q: 'boots' })
+```
+
+The server does this at startup, over the `adapters` list. Tools and jobs get
+the result as `ctx.sources` and never build a client of their own.
+
+`fetchSource` parses the params, builds the URL, calls `http.getCached` (or
+`http.request` for a POST), checks the status, parses the JSON and validates
+it. `data` is typed from the endpoint's schema. A POST result always has
+`cache: 'bypass'`. An unknown endpoint name or wrong params are compile
 errors; if a cast gets past the types, they throw a plain `Error` or zod's
 `ZodError` before any request.
 
@@ -76,15 +106,22 @@ the response body is in either error.
 
 The client's own errors pass through unchanged: `HttpAuthError` (401/403),
 `HttpStatusError` (retries used up), `RateLimitWaitError`, `HttpRequestError`
-(unknown source) and network errors.
+(unknown source) and `HttpNetworkError` (the source could not be reached, or
+the connection broke while the body was read).
 
 ## Rules
 
-- `GET` only. An adapter sends no headers and no body.
-- **No secret and no personal identifier in a URL**, in the path or in the
-  query: no token, no account or character name. The cache key and the
-  recorded fixtures store the full URL, and an error's `url` keeps the path
-  and the query keys.
+- `GET`, or `POST` with a JSON body. An adapter sends no other header than
+  the POST's `content-type: application/json`.
+- A POST is never cached and never retried: every call reaches the source,
+  and a 429, a 503 or a broken connection fails at once. It is rate-limited
+  like a GET, on the source's one limiter. A `body()` whose result is not
+  JSON (`undefined`, a function) throws a plain `Error` before any request.
+- **No secret and no personal identifier in a URL or in a POST body**: no
+  token, no account or character name, in the path, in the query or in what
+  `body()` returns. The cache key and the recorded fixtures store the full
+  URL, a POST fixture stores the request body, and an error's `url` keeps
+  the path and the query keys.
 - `url()` returns an absolute `https` URL on the source's own host and
   encodes every param with `encodeURIComponent`. `fetchSource` refuses any
   other scheme before the request, with a plain `Error` that doesn't quote
@@ -140,7 +177,8 @@ contact goes to the source in the User-Agent and is not written to the
 file). All entries of a source go through one client, so the source's rate
 limit holds.
 
-The script saves an entry only when it recorded exactly one `GET` with one
+The script saves an entry only when it recorded exactly one request (a `GET`,
+or a `POST` with a body) with one
 response, with status 200, no `content-encoding` and a body of at most 5 MB,
 and when the contact is in none of the things the file keeps: the URL, the
 body and the kept response headers. The contact is looked for in any letter
@@ -172,12 +210,19 @@ process. The fixture tests fail if an upgrade renames or drops a field the
 checks read; a field it adds is not checked.
 
 A fixture holds the request method and an `https` URL with no credentials
-(plain `http` only for a server on this machine), an empty request body, no request header other than `accept`, undici's own `hash`,
+(plain `http` only for a server on this machine), the request body (empty for
+a `GET`, the JSON that was sent for a `POST`), no request header other than
+`accept`, undici's own `hash`,
 `callCount` and `timestamp`, and these response headers only:
 `content-type`, `etag`, `last-modified`, `cache-control`, `age`. Cookies, `cf-ray` and every other header are
 dropped before the file is written, and a test checks every committed
 fixture against the same list. The body is stored as base64, at most 5 MB
 decoded, so a diff does not show what changed; the failing replay test names the path instead.
+
+A replay matches a POST on its body byte for byte: other params, or the same
+JSON with other spacing or key order, find no snapshot. Any method other than
+`GET` and `POST`, a `GET` with a body and a `POST` without one are refused,
+when recording and when a fixture is loaded.
 
 ## poe.ninja
 
