@@ -8,6 +8,7 @@ and a schedule list declared in code.
 ## Define a job
 
 ```ts
+import { poeNinja } from '@poe2/sources'
 import { z } from 'zod'
 import { defineJob } from './define.ts'
 
@@ -17,7 +18,8 @@ export const refreshLeagues = defineJob({
   data: z.object({ force: z.boolean().default(false) }),
   retry: { retryLimit: 5 },
   cron: '15 * * * *',
-  handler: async ({ force }, { logger, signal }) => {
+  handler: async ({ force }, { logger, signal, sources, db }) => {
+    const { data } = await sources.fetch(poeNinja, 'leagues', {})
     // …
   },
 })
@@ -30,7 +32,23 @@ export const refreshLeagues = defineJob({
 | `data`        | zod object schema. `sendJob` checks data against it before sending, and each run parses it again.                                     |
 | `retry`       | Optional. Defaults: `retryLimit: 2`, `retryDelay: 1` (seconds), `retryBackoff: true`, `retryDelayMax: null`, `expireInSeconds: 900`.  |
 | `cron`        | Optional. A pg-boss cron expression, evaluated in **UTC**. A job with a `cron` must accept `{}` as data, since a schedule sends `{}`. |
-| `handler`     | Gets the parsed data and `{ logger, jobId, retryCount, signal }`. Throw to fail the run; pg-boss retries it.                          |
+| `handler`     | Gets the parsed data and the job context (below). Throw to fail the run; pg-boss retries it.                                          |
+
+**The job context** is `{ logger, jobId, retryCount, signal, http, sources,
+db }`. The worker builds one HTTP client and one database pool at startup,
+shares them between all jobs and closes them on shutdown, after the running
+jobs have finished. A job never builds a client or a pool.
+
+- `sources.fetch(adapter, endpoint, params)` calls a source with validation;
+  `http` is the client itself, for a call an adapter does not cover (pass
+  `signal` to stop it when the job is cancelled).
+- `db` is always there: the worker does not start without `DATABASE_URL`.
+- A source error (`SourceSchemaError`, `HttpNetworkError`, …) is **not**
+  turned into a `ToolError` as it is for a tool. It fails the run as it is,
+  is logged with `job failed`, and pg-boss retries the job.
+- In a job's test, build the context with `testJobContext({ sources, db })`
+  from `@poe2/jobs/testing`. Its `http`, `sources` and `db` fail with a clear
+  message until you pass your own.
 
 The `retry` options are applied to the job's queue on every worker start. An
 option you remove goes back to its default.

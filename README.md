@@ -86,7 +86,8 @@ pnpm worker
 ```
 
 It needs `DATABASE_URL`, `HTTP_CONTACT` and a migrated database
-(`pnpm db:migrate`).
+(`pnpm db:migrate`). A job handler gets the HTTP client, the sources and the
+database as `ctx.http`, `ctx.sources` and `ctx.db`.
 `JOBS_DISABLED_SCHEDULES` (comma-separated job names) turns off those jobs'
 schedules. See [`packages/jobs/README.md`](packages/jobs/README.md).
 
@@ -111,6 +112,60 @@ Claude Code **at the repo or worktree root**: the server path in `.mcp.json` is
 relative to the folder Claude Code starts in. Approve the `poe2` server once
 when asked. Claude Code runs `node` from its own environment, so that must be
 Node 26 (`fnm default 26`).
+
+**What a handler gets.** The server builds one HTTP client, and one database
+pool when `DATABASE_URL` is set, at startup, and closes them on shutdown.
+Every tool call gets them in its context:
+
+```ts
+import { poeNinja } from '@poe2/sources'
+import { defineTool, requireDb } from '@poe2/tools'
+
+export const leagues = defineTool({
+  name: 'leagues',
+  description: 'Lists the current leagues.',
+  input: z.object({}),
+  handler: async (_input, ctx) => {
+    const { data, fetchedAt } = await ctx.sources.fetch(poeNinja, 'leagues', {})
+    const db = requireDb(ctx)
+    // …
+    return { leagues: data, fetchedAt }
+  },
+})
+```
+
+- `ctx.sources.fetch(adapter, endpoint, params)` calls a source through the
+  shared client: rate limit, retries, response cache and schema validation.
+- `ctx.db` is the database, or `undefined` when the server runs without
+  `DATABASE_URL`. `requireDb(ctx)` returns it, or answers the caller "This
+  tool needs the database, and this server has none (DATABASE_URL is not
+  set)".
+- **A tool never builds a client or a pool.** Lint rejects, in
+  `packages/tools/src/`, `createHttpClient`, `createDb`, `createPool`,
+  `migrateDatabase`, `pg`, `pg-pool`, `drizzle-orm/node-postgres` and the test
+  helpers of `@poe2/sources` and `@poe2/db`, on top of the network modules.
+  Test files are exempt.
+- In a tool's test, build the context with `testToolContext({ sources, db })`
+  from `@poe2/tools/testing`.
+
+**Source failures.** A handler does not need to catch a source error. The
+server turns it into a `422` (an `isError` result over MCP) with one of these
+messages, built from the source name, the endpoint name, the status and the
+wait only, never from a URL or an error message:
+
+| Failure                                                  | Message                                             |
+| -------------------------------------------------------- | --------------------------------------------------- |
+| the rate-limit wait is longer than allowed               | `<source> is rate limited: try again in <n> s`      |
+| 429, 502, 503 or 504 after the retries                   | `<source> answered HTTP <status>`                   |
+| 401 or 403                                               | `<source> refused the request (HTTP <status>)`      |
+| any other status that is not 200                         | `<source> answered HTTP <status> (<endpoint>)`      |
+| a 200 that is not JSON or fails the schema               | `<source> changed its response format (<endpoint>)` |
+| the source could not be reached, or the connection broke | `<source> could not be reached`                     |
+
+Each one is logged once at `warn` as `tool source error`, with the error's
+`code` and `source`. A handler that wants another message catches the error
+and throws its own `ToolError`. Only source errors are mapped: any other
+error, a database error included, is still "Tool failed" with a request id.
 
 - The `ping` tool answers `{ pong: true, at }` and echoes an optional
   `message`. It is not the MCP protocol's own `ping` request.
@@ -168,8 +223,12 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   `OPTIONS` are retried, at most twice.
 - Errors to expect: `RateLimitWaitError` (the wait would exceed the max
   wait), `HttpAuthError` (401/403, never retried), `HttpStatusError`
-  (retries used up) and `HttpRequestError` (invalid URL or unknown source).
-  Other statuses come back as a response.
+  (retries used up), `HttpNetworkError` (the source could not be reached, or
+  the connection broke while the body was read; `networkCode` holds the
+  code, such as `ECONNREFUSED`, and `cause` the original error) and
+  `HttpRequestError` (invalid URL or unknown source). Other statuses come
+  back as a response. `readBody(response, { source, url })` reads a
+  `request` body with the same `HttpNetworkError`.
 - Each attempt is logged with source, URL (query values redacted), status,
   duration and wait time. Request and response headers are never logged.
 - Every response carries `fetchedAt`: when the data was fetched, which is
@@ -187,8 +246,22 @@ const { body, fetchedAt } = await http.getCached('ggg', url)
 ```
 
 - The store is any `HttpCacheStore`. `@poe2/db` has the Postgres one,
-  `createHttpCacheStore(db)`, on the `http_cache` table. Without a `cache`
-  option, every call is `bypass`.
+  `createHttpCacheStore(db)`, on the `http_cache` table, and `@poe2/core`
+  has `createMemoryHttpCacheStore({ maxBytes })`, which keeps at most 64 MiB
+  of bodies and headers in the process and drops the least recently used
+  entries over that. Without a `cache` option, every call is `bypass`.
+- **The server and the worker always have a store.** With `DATABASE_URL` it
+  is Postgres; without it, the memory store, with the same TTLs. When the
+  database cannot be used (down, not migrated, or slower than 500 ms) the
+  same call is answered from the memory store: one `http cache fallback`
+  warning when that starts and one `http cache store recovered` line when
+  Postgres works again. The `started` and `worker started` lines say which
+  store the process uses (`cache: postgres` or `memory`).
+- Each process has its own memory cache and its own rate limiter. Two
+  processes without a shared database fetch the same URL once each, and each
+  keeps the source's rate limit on its own.
+- What stays uncached by design: a `POST`, a source or endpoint with a TTL
+  of `0`, and the cases listed below.
 - Caching is opt-in per source: `cacheTtlMs` in the source settings, and
   `endpointCacheTtlMs` to override it per `endpoint` (`0` turns it off).
   The default sources cache for 5 minutes, except `trade2`. An adapter sets
@@ -218,20 +291,26 @@ while we need our own TTL per source and endpoint, counted from receipt.
 
 A source with an adapter is called through `fetchSource` from
 `@poe2/sources`, not through the client directly. The adapter holds the
-source's rate limit, cache TTL, endpoints and response schemas, and
-`fetchSource` returns validated data or a typed error. `poe-ninja` is the
-first one; the other sources stay in `defaultSources` until they get an
-adapter.
+source's rate limit, cache TTL, endpoints (`GET`, or `POST` with a JSON
+body) and response schemas, and `fetchSource` returns validated data or a
+typed error.
+
+The server and the worker build their client from the `adapters` list in
+`packages/sources/src/adapters.ts` and from nothing else, so they do not use
+`defaultSources`: a source is reachable from a tool or a job once it has an
+adapter in that list. `poe-ninja` is the first one. Adding a source is one
+adapter file and one entry there; nothing in the server changes.
 
 ```ts
-const http = createHttpClient({
-  config,
-  logger,
-  sources: { ...defaultSources, ...sourceSettings([poeNinja]) },
-  cache: { store },
-})
-const { data } = await fetchSource(http, poeNinja, 'leagues', {})
+const runtime = createRuntime({ config, logger })
+const { data } = await runtime.sources.fetch(poeNinja, 'leagues', {})
+await runtime.close()
 ```
+
+`createRuntime` (`apps/server/src/runtime.ts`) is what `start` and the worker
+call: it returns the client (`http`), the bound `sources`, the database
+(`db`, when configured) and one `close()` for all of them. Tools and jobs get
+these through their context and never call it themselves.
 
 Adapter tests replay real responses recorded once. See
 [`packages/sources/README.md`](packages/sources/README.md).
