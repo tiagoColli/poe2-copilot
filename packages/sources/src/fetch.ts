@@ -1,4 +1,10 @@
-import { isSecureUrl, scrubUrl, type CachedResponse } from '@poe2/core'
+import {
+  isSecureUrl,
+  readBody,
+  scrubUrl,
+  type CachedResponse,
+  type HttpResponse,
+} from '@poe2/core'
 import type { z } from 'zod'
 import type { SourceAdapter, SourceEndpoints } from './define.ts'
 import {
@@ -19,6 +25,46 @@ export type SourceHttp<N extends string> = {
     url: string,
     init: { endpoint: string },
   ) => Promise<CachedResponse>
+  request: (
+    source: N,
+    url: string,
+    init: {
+      method: 'POST'
+      endpoint: string
+      headers: Record<string, string>
+      body: string
+    },
+  ) => Promise<HttpResponse>
+}
+
+type Fetched = Pick<
+  CachedResponse,
+  'statusCode' | 'body' | 'fetchedAt' | 'cache'
+>
+
+async function post<N extends string>(
+  http: SourceHttp<N>,
+  source: N,
+  endpoint: string,
+  url: string,
+  payload: unknown,
+): Promise<Fetched> {
+  const body = JSON.stringify(payload) as string | undefined
+  if (body === undefined) {
+    throw new Error(`${source} ${endpoint}: body is not JSON`)
+  }
+  const response = await http.request(source, url, {
+    method: 'POST',
+    endpoint,
+    headers: { 'content-type': 'application/json' },
+    body,
+  })
+  return {
+    statusCode: response.statusCode,
+    body: await readBody(response, { source, url }),
+    fetchedAt: response.fetchedAt,
+    cache: 'bypass',
+  }
 }
 
 const NOT_JSON: SourceIssue[] = [
@@ -50,13 +96,23 @@ export async function fetchSource<
   if (definition === undefined) {
     throw new Error(`${adapter.name}: unknown endpoint ${endpoint}`)
   }
-  const url = definition.url(definition.params.parse(params))
+  const parsedParams: unknown = definition.params.parse(params)
+  const url = definition.url(parsedParams)
   if (!isSecureUrl(url)) {
     throw new Error(
       `${adapter.name} ${endpoint}: url() must return an absolute https URL`,
     )
   }
-  const response = await http.getCached(adapter.name, url, { endpoint })
+  const response: Fetched =
+    definition.method === 'POST'
+      ? await post(
+          http,
+          adapter.name,
+          endpoint,
+          url,
+          definition.body(parsedParams),
+        )
+      : await http.getCached(adapter.name, url, { endpoint })
 
   const fields = { source: adapter.name, endpoint, url: scrubUrl(url) }
   if (response.statusCode !== 200) {

@@ -2,6 +2,8 @@ export {
   defineEndpoint,
   defineSource,
   sourceSettings,
+  type GetEndpoint,
+  type PostEndpoint,
   type SourceAdapter,
   type SourceEndpoint,
   type SourceEndpoints,

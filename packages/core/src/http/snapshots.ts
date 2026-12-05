@@ -162,11 +162,17 @@ function responseProblems(response: SnapshotResponse): string[] {
   ]
 }
 
+function methodProblems({ method, body }: SnapshotEntry['request']): string[] {
+  const hasBody = (body ?? '') !== ''
+  if (method === 'GET') return hasBody ? ['GET request with a body'] : []
+  if (method === 'POST') return hasBody ? [] : ['POST request without a body']
+  return [`method ${method}`]
+}
+
 function entryProblems({ request, responses }: SnapshotEntry): string[] {
   return [
-    ...(request.method === 'GET' ? [] : [`method ${request.method}`]),
+    ...methodProblems(request),
     ...urlProblems(request.url),
-    ...((request.body ?? '') === '' ? [] : ['request body not allowed']),
     ...notIn(SNAPSHOT_REQUEST_HEADERS, request.headers).map(
       name => `request header not allowed: ${name}`,
     ),
