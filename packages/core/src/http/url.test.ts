@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { scrubUrl } from './url.ts'
+import { isSecureUrl, scrubUrl } from './url.ts'
 
 describe('scrubUrl', () => {
   test('redacts every query value and keeps the keys', () => {
@@ -28,5 +28,29 @@ describe('scrubUrl', () => {
     expect(scrubUrl(new URL('https://h.test/a?b=c'))).toBe(
       'https://h.test/a?b=[REDACTED]',
     )
+  })
+})
+
+describe('isSecureUrl', () => {
+  test.each([
+    'https://h.test/p',
+    'http://localhost:3000/p',
+    'http://127.0.0.1:3000/p',
+    'http://[::1]:3000/p',
+  ])('%s is accepted', url => {
+    expect(isSecureUrl(url)).toBe(true)
+  })
+
+  test.each([
+    'http://h.test/p',
+    'http://127.0.0.1.h.test/p',
+    'ftp://127.0.0.1/p',
+    'file:///etc/hosts',
+    'javascript:void 0',
+    '//h.test/p',
+    '/p',
+    '',
+  ])('%s is refused', url => {
+    expect(isSecureUrl(url)).toBe(false)
   })
 })

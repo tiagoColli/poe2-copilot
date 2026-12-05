@@ -5,6 +5,7 @@
     { "path": "packages/db" },
     { "path": "packages/tools" },
     { "path": "packages/jobs" },
+    { "path": "packages/sources" },
     { "path": "apps/server" },
     { "path": "tsconfig.config.json" }
   ]

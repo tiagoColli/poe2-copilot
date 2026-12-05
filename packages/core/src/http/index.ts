@@ -33,3 +33,4 @@ export {
   type DefaultSource,
   type SourceSettings,
 } from './sources.ts'
+export { isSecureUrl, scrubUrl } from './url.ts'

@@ -1,0 +1,85 @@
+import type { CachedResponse } from '@poe2/core'
+
+export type SourceIssue = { path: PropertyKey[]; message: string }
+
+const MAX_ISSUES = 20
+const ISSUES_IN_MESSAGE = 3
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
+
+export function formatIssuePath(path: readonly PropertyKey[]): string {
+  if (path.length === 0) return '(root)'
+  let text = ''
+  for (const key of path) {
+    if (typeof key === 'string' && IDENTIFIER.test(key)) {
+      text += text === '' ? key : `.${key}`
+    } else {
+      text += `[${typeof key === 'string' ? JSON.stringify(key) : String(key)}]`
+    }
+  }
+  return text
+}
+
+type SourceErrorFields = { source: string; endpoint: string; url: string }
+
+export abstract class SourceError extends Error {
+  abstract readonly code: string
+  readonly source: string
+  readonly endpoint: string
+  /** Query values are redacted. */
+  readonly url: string
+
+  constructor({ source, endpoint, url }: SourceErrorFields, message: string) {
+    super(message)
+    this.source = source
+    this.endpoint = endpoint
+    this.url = url
+  }
+}
+
+export class SourceResponseError extends SourceError {
+  override name = 'SourceResponseError'
+  readonly code = 'POE2_SOURCE_RESPONSE'
+  readonly status: number
+
+  constructor(fields: SourceErrorFields & { status: number }) {
+    super(
+      fields,
+      `${fields.source} ${fields.endpoint}: HTTP ${String(fields.status)} for ${fields.url}`,
+    )
+    this.status = fields.status
+  }
+}
+
+export class SourceSchemaError extends SourceError {
+  override name = 'SourceSchemaError'
+  readonly code = 'POE2_SOURCE_SCHEMA'
+  readonly fetchedAt: Date
+  readonly cache: CachedResponse['cache']
+  /** The first 20 issues. Paths and messages only, never response values. */
+  readonly issues: SourceIssue[]
+  readonly issueCount: number
+
+  constructor(
+    fields: SourceErrorFields & {
+      fetchedAt: Date
+      cache: CachedResponse['cache']
+      issues: readonly SourceIssue[]
+    },
+  ) {
+    const named = fields.issues
+      .slice(0, ISSUES_IN_MESSAGE)
+      .map(issue => `${formatIssuePath(issue.path)}: ${issue.message}`)
+    const rest = fields.issues.length - named.length
+    if (rest > 0) named.push(`${String(rest)} more`)
+    super(
+      fields,
+      `${fields.source} ${fields.endpoint}: the response from ${fields.url} does not match its schema (${named.join('; ')})`,
+    )
+    this.fetchedAt = fields.fetchedAt
+    this.cache = fields.cache
+    this.issues = fields.issues
+      .slice(0, MAX_ISSUES)
+      .map(({ path, message }) => ({ path: [...path], message }))
+    this.issueCount = fields.issues.length
+  }
+}
