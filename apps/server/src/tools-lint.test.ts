@@ -15,9 +15,10 @@ const TIMEOUT = 60_000
  * Throws on a fatal message: with the project service a path that is not on
  * disk fails to parse and no rule runs, which would read as "not reported".
  */
-async function restrictedImports(
+async function reported(
   filePath: string,
   text: string,
+  ruleId: string,
 ): Promise<number> {
   const [result] = await eslint.lintText(text, {
     filePath: join(root, filePath),
@@ -27,9 +28,17 @@ async function restrictedImports(
   if (fatal !== undefined) {
     throw new Error(`lint probe ${filePath} did not parse: ${fatal.message}`)
   }
-  return messages.filter(message => message.ruleId === 'no-restricted-imports')
-    .length
+  return messages.filter(message => message.ruleId === ruleId).length
 }
+
+function restrictedImports(filePath: string, text: string): Promise<number> {
+  return reported(filePath, text, 'no-restricted-imports')
+}
+
+const dynamicImports = [
+  "export const pg = await import('pg')",
+  "export const net = () => import('node:net')",
+].join('\n')
 
 const forbidden = [
   ['createHttpClient', "import { createHttpClient } from '@poe2/core'"],
@@ -44,6 +53,9 @@ const forbidden = [
     "import { drizzle } from 'drizzle-orm/node-postgres'",
   ],
   ['pg-pool', "import Pool from 'pg-pool'"],
+  ['installJobSchema', "import { installJobSchema } from '@poe2/db'"],
+  ['pg-boss', "import { PgBoss } from 'pg-boss'"],
+  ['createRequire', "import { createRequire } from 'node:module'"],
   ['replayClient', "import { replayClient } from '@poe2/sources/testing'"],
   ['createTestDb', "import { createTestDb } from '@poe2/db/testing'"],
 ] as const
@@ -101,16 +113,40 @@ describe('tools lint', () => {
   )
 
   test(
+    'a tool file cannot load a module with import()',
+    async () => {
+      expect(
+        await reported(TOOL_FILE, dynamicImports, 'no-restricted-syntax'),
+      ).toBe(2)
+    },
+    TIMEOUT,
+  )
+
+  test.each([
+    'packages/tools/src/ping.test.ts',
+    'packages/tools/src/test-context.ts',
+    'apps/server/src/runtime.ts',
+  ])(
+    'import() is allowed outside tool files: %s',
+    async file => {
+      expect(await reported(file, dynamicImports, 'no-restricted-syntax')).toBe(
+        0,
+      )
+    },
+    TIMEOUT,
+  )
+
+  test(
     'the network rule still applies to tool files',
     async () => {
       const [result] = await eslint.lintText(
-        "import { request } from 'undici'\nimport { connect } from 'node:net'\nexport const x = [request, connect, fetch('https://x')]",
+        "import { request } from 'undici'\nimport { Pool } from 'undici/types/pool'\nimport { connect } from 'node:net'\nexport const x = [request, Pool, connect, fetch('https://x')]",
         { filePath: join(root, TOOL_FILE) },
       )
       const rules = (result?.messages ?? []).map(message => message.ruleId)
       expect(
         rules.filter(rule => rule === 'no-restricted-imports'),
-      ).toHaveLength(2)
+      ).toHaveLength(3)
       expect(rules).toContain('no-restricted-globals')
     },
     TIMEOUT,
