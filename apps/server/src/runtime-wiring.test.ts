@@ -327,6 +327,22 @@ describe('the runtime’s lifetime in start()', () => {
     expect(await refuses(server.port)).toBe(true)
   })
 
+  test('start gives createRuntime the config and the logger, and leaves the adapter list to it', async () => {
+    const seen: RuntimeOptions[] = []
+    await serve(
+      {},
+      {
+        createRuntime: runtimeOptions => {
+          seen.push(runtimeOptions)
+          return testRuntime(runtimeOptions)
+        },
+      },
+    )
+    expect(seen.map(each => Object.keys(each).sort())).toEqual([
+      ['config', 'logger'],
+    ])
+  })
+
   test('a config error builds no runtime', async () => {
     const { state, createCounted } = counting(testRuntime)
     const result = await start(

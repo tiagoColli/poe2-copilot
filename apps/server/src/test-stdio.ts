@@ -10,6 +10,9 @@ await main('stdio', {
       close: async () => {
         process.stderr.write('runtime closed\n')
         await runtime.close()
+        if (process.argv.includes('--close-fails')) {
+          throw new Error('close failed on request')
+        }
       },
     }
   },

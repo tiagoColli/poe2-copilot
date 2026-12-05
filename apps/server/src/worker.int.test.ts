@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -270,15 +271,53 @@ describe('a job uses the worker’s runtime', () => {
     state.onClose = async () => {
       notesAtRuntimeClose.push(await savedNotes())
     }
-    await sendJob(sender, fetching, { base: source.base, endpoint: 'slow' })
-    await expect
-      .poll(() => source.seen.map(request => request.url), { timeout: 15_000 })
-      .toContain('/slow')
-    expect(await savedNotes()).toEqual([])
-    await Promise.all([result.close(), result.close()])
+    try {
+      await sendJob(sender, fetching, { base: source.base, endpoint: 'slow' })
+      await expect
+        .poll(() => source.seen.map(request => request.url), {
+          timeout: 15_000,
+        })
+        .toContain('/slow')
+      expect(await savedNotes()).toEqual([])
+    } finally {
+      await Promise.all([result.close(), result.close()])
+    }
     expect(await savedNotes()).toEqual(['slow:a:200'])
     expect(notesAtRuntimeClose).toEqual([['slow:a:200']])
     expect(state).toMatchObject({ built: 1, closed: 1 })
+  }, 30_000)
+
+  test('a started line that cannot be written stops the runner and closes the runtime once', async () => {
+    const connections = async () => {
+      const [row] = await scratchQuery<{ open: number }>(
+        database.url,
+        `select count(*)::int as open from pg_stat_activity
+         where datname = current_database() and pid <> pg_backend_pid()`,
+      )
+      return row?.open
+    }
+    const before = await connections()
+    const { state, createCounted } = counting()
+    const errors: string[] = []
+    const result = await startWorker({
+      env: { ...workerEnv(), DATABASE_URL: database.url },
+      root,
+      destination: new Writable({
+        write(chunk: Buffer, _encoding, done) {
+          if (chunk.toString().includes('"worker started"')) {
+            throw new Error('log sink down')
+          }
+          done()
+        },
+      }),
+      stderr: message => errors.push(message),
+      jobs: createJobList([fetching]),
+      createRuntime: createCounted,
+    })
+    expect(result).toEqual({ code: 1 })
+    expect(errors.join('\n')).toContain('log sink down')
+    expect(state).toMatchObject({ built: 1, closed: 1 })
+    await expect.poll(connections, { timeout: 5000 }).toBe(before)
   }, 30_000)
 
   test('a worker that cannot start closes the runtime once', async () => {

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,6 +34,7 @@ let source: SourceServer
 let logs: Capture
 let running: Started[]
 let unmigrated: ScratchDatabase[]
+let children: ChildProcess[]
 
 async function cachedUrls(databaseUrl: string): Promise<string[]> {
   const rows = await query<{ url: string }>(
@@ -66,10 +67,16 @@ beforeEach(async () => {
   logs = capture()
   running = []
   unmigrated = []
+  children = []
   await clearCache()
 })
 
 afterEach(async () => {
+  for (const child of children) {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL')
+    }
+  }
   for (const server of running) await server.close()
   await clearCache()
   for (const scratch of unmigrated) await scratch.drop()
@@ -212,6 +219,7 @@ describe('the stdio server with a database', { timeout: 30_000 }, () => {
       },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
+    children.push(child)
     const stdout = collect(child.stdout)
     const stderr = collect(child.stderr)
     const exit = closed(child, 10_000)
