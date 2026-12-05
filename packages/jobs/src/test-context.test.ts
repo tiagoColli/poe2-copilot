@@ -13,15 +13,12 @@ describe('testJobContext', () => {
     const sources: JobContext['sources'] = {
       fetch: () => Promise.reject(new Error('mine')),
     }
-    const ctx = testJobContext({
-      jobId: 'job-9',
-      retryCount: 2,
-      logger,
-      sources,
-    })
-    expect(ctx).toMatchObject({ jobId: 'job-9', retryCount: 2 })
+    const db = { mine: true } as unknown as JobContext['db']
+    const ctx = testJobContext({ jobId: 'job-9', logger, sources, db })
+    expect(ctx.jobId).toBe('job-9')
     expect(ctx.logger).toBe(logger)
     expect(ctx.sources).toBe(sources)
+    expect(ctx.db).toBe(db)
   })
 
   test('without overrides the http client, the sources and the database say they are missing', async () => {
