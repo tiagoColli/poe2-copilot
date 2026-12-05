@@ -29,6 +29,29 @@ function networkPath(name, allowImportNames) {
     : { name, allowImportNames, message: NETWORK_MESSAGE }
 }
 
+const NETWORK_PATHS = Object.entries(NETWORK_MODULES)
+  .flatMap(([name, allowed]) => [
+    networkPath(name, allowed),
+    networkPath(`node:${name}`, allowed),
+  ])
+  .concat(networkPath('undici', []))
+const NETWORK_PATTERNS = [{ group: ['undici/*'], message: NETWORK_MESSAGE }]
+
+const TOOL_MESSAGE =
+  'A tool never builds a client or a pool: use ctx.sources and ctx.db.'
+const TOOL_PATHS = [
+  { name: '@poe2/core', importNames: ['createHttpClient'] },
+  {
+    name: '@poe2/db',
+    importNames: ['createDb', 'createPool', 'migrateDatabase'],
+  },
+  { name: 'pg' },
+  { name: 'pg-pool' },
+  { name: 'drizzle-orm/node-postgres' },
+  { name: '@poe2/sources/testing' },
+  { name: '@poe2/db/testing' },
+].map(path => ({ ...path, message: TOOL_MESSAGE }))
+
 export default defineConfig(
   globalIgnores([
     '**/dist/',
@@ -69,13 +92,24 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          paths: Object.entries(NETWORK_MODULES)
-            .flatMap(([name, allowed]) => [
-              networkPath(name, allowed),
-              networkPath(`node:${name}`, allowed),
-            ])
-            .concat(networkPath('undici', [])),
-          patterns: [{ group: ['undici/*'], message: NETWORK_MESSAGE }],
+          paths: NETWORK_PATHS,
+          patterns: NETWORK_PATTERNS,
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/tools/src/**'],
+    ignores: ['**/*.test.ts', '**/test-*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [...NETWORK_PATHS, ...TOOL_PATHS],
+          patterns: [
+            ...NETWORK_PATTERNS,
+            { group: ['pg/*'], message: TOOL_MESSAGE },
+          ],
         },
       ],
     },
