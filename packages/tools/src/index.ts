@@ -16,5 +16,7 @@ export {
   type Registry,
 } from './registry.ts'
 
+export { sourceToolError } from './source-errors.ts'
+
 // Adding a tool: one file in this folder and one entry in this list.
 export const registry = createRegistry([ping])

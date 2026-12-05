@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@poe2/core": "workspace:*",
+    "@poe2/sources": "workspace:*",
     "zod": "^4.6.7"
   }
 }
