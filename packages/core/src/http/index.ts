@@ -23,10 +23,12 @@ export {
 export {
   HttpAuthError,
   HttpClientError,
+  HttpNetworkError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
 } from './errors.ts'
+export { readBody } from './network-error.ts'
 export {
   parseRateLimitHeaders,
   parseRetryAfter,

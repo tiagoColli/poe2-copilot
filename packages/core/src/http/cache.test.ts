@@ -17,6 +17,7 @@ import {
 import type { Clock } from './context.ts'
 import {
   HttpAuthError,
+  HttpNetworkError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
@@ -448,6 +449,20 @@ describe('what is not stored', () => {
     const auth = await failure(client.getCached('fast', `${ORIGIN}/b`))
     expect(auth).toBeInstanceOf(HttpAuthError)
     expect(puts()).toEqual([])
+  })
+
+  test('a network failure is an HttpNetworkError and leaves nothing cached', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({ path: '/a', method: 'GET' })
+      .replyWithError(Object.assign(new Error('reset'), { code: 'ECONNRESET' }))
+      .times(3)
+    reply('/a', 200)
+    const error = await failure(client.getCached('fast', U), 1500)
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ networkCode: 'ECONNRESET', source: 'fast' })
+    expect(puts()).toEqual([])
+    expect((await ok(client.getCached('fast', U))).cache).toBe('miss')
   })
 
   test('a body larger than maxEntryBytes is served and not stored', async () => {

@@ -5,7 +5,7 @@ export const MAX_RETRIES = 2
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const BACKOFF_STATUSES = new Set([502, 503, 504])
-const BACKOFF_CODES = new Set([
+export const BACKOFF_CODES: ReadonlySet<string> = new Set([
   'UND_ERR_SOCKET',
   'ECONNRESET',
   'ECONNREFUSED',

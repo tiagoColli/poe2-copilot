@@ -6,6 +6,7 @@ import { capture, type Capture } from '../test-capture.ts'
 import { createHttpClient, type HttpClient } from './client.ts'
 import {
   HttpAuthError,
+  HttpNetworkError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
@@ -98,11 +99,16 @@ function reply(
     .times(times)
 }
 
-function replyError(path: string, code: string, times = 1) {
+function replyError(
+  path: string,
+  code: string,
+  times = 1,
+  { method = 'GET', message = `network ${code}` } = {},
+) {
   agent
     .get(ORIGIN)
-    .intercept({ path, method: 'GET' })
-    .replyWithError(Object.assign(new Error(`network ${code}`), { code }))
+    .intercept({ path, method })
+    .replyWithError(Object.assign(new Error(message), { code }))
     .times(times)
 }
 
@@ -285,7 +291,13 @@ describe('responses and logging', () => {
   test('logs a network error', async () => {
     replyError('/a', 'ECONNRESET', 3)
     const error = await failure(client.get('fast', `${ORIGIN}/a`), 1500)
-    expect(error).toMatchObject({ code: 'ECONNRESET' })
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({
+      code: 'POE2_HTTP_NETWORK',
+      networkCode: 'ECONNRESET',
+      source: 'fast',
+      cause: { code: 'ECONNRESET' },
+    })
     expect(seen).toHaveLength(0)
     expect(lines()).toHaveLength(3)
     for (const line of lines()) {
@@ -296,6 +308,54 @@ describe('responses and logging', () => {
       })
     }
     expect(lines().map(l => l.attempt)).toEqual([1, 2, 3])
+  })
+})
+
+describe('network failures', () => {
+  test('a POST that cannot connect is an HttpNetworkError after one attempt', async () => {
+    replyError('/a', 'ECONNREFUSED', 3, { method: 'POST' })
+    const error = await failure(
+      client.request('fast', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+    )
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ networkCode: 'ECONNREFUSED', source: 'fast' })
+    expect(lines()).toHaveLength(1)
+  })
+
+  test('a host that does not resolve is named by its code, not by the message', async () => {
+    replyError('/a?key=tok-q-1', 'ENOTFOUND', 1, {
+      message: 'getaddrinfo ENOTFOUND secret-host-9.example',
+    })
+    const error = await failure(client.get('fast', `${ORIGIN}/a?key=tok-q-1`))
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    const err = error as HttpNetworkError
+    expect(err.message).toBe(
+      `fast: network error (ENOTFOUND) for ${ORIGIN}/a?key=[REDACTED]`,
+    )
+    expect(err.url).toBe(`${ORIGIN}/a?key=[REDACTED]`)
+    expect((err.cause as Error).message).toContain('secret-host-9')
+    expect(lines()).toHaveLength(1)
+  })
+
+  test('an error with no network code is rethrown as it is', async () => {
+    replyError('/a', 'EWHATEVER')
+    const error = await failure(client.get('fast', `${ORIGIN}/a`))
+    expect(error).not.toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ code: 'EWHATEVER' })
+  })
+
+  test('status, auth, request and rate-limit errors keep their class', async () => {
+    reply('/s', 503, {}, { times: 3 })
+    reply('/d', 401)
+    reply('/w', 429, { 'retry-after': '60' })
+    const status = await failure(client.get('fast', `${ORIGIN}/s`), 1500)
+    const auth = await failure(client.get('fast', `${ORIGIN}/d`))
+    const unknown = await failure(client.get('nope' as Source, `${ORIGIN}/a`))
+    const wait = await failure(client.get('fast', `${ORIGIN}/w`))
+    expect(status).toBeInstanceOf(HttpStatusError)
+    expect(auth).toBeInstanceOf(HttpAuthError)
+    expect(unknown).toBeInstanceOf(HttpRequestError)
+    expect(wait).toBeInstanceOf(RateLimitWaitError)
   })
 })
 

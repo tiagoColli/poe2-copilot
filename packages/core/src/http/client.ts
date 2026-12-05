@@ -16,6 +16,7 @@ import { HttpAuthError, HttpRequestError, HttpStatusError } from './errors.ts'
 import { rateLimitInterceptor } from './interceptors/rate-limit.ts'
 import { userAgentInterceptor } from './interceptors/user-agent.ts'
 import { createLimiter } from './limiter.ts'
+import { toNetworkError } from './network-error.ts'
 import { createRetryCallback, MAX_RETRIES } from './retry-policy.ts'
 import {
   defaultSources,
@@ -145,12 +146,11 @@ export function createHttpClient<S extends string = DefaultSource>({
     }),
   )
 
-  async function request(
+  async function send(
     source: S,
-    url: string | URL,
-    init: HttpRequestInit = {},
+    target: URL,
+    init: HttpRequestInit,
   ): Promise<HttpResponse> {
-    const target = resolveTarget(sources, source, url)
     const method = init.method ?? 'GET'
     const scrubbed = scrubUrl(target)
     const log = AsyncResource.bind(
@@ -202,6 +202,19 @@ export function createHttpClient<S extends string = DefaultSource>({
       throw new HttpAuthError(source, response.statusCode, scrubbed)
     }
     return Object.assign(response, { fetchedAt })
+  }
+
+  async function request(
+    source: S,
+    url: string | URL,
+    init: HttpRequestInit = {},
+  ): Promise<HttpResponse> {
+    const target = resolveTarget(sources, source, url)
+    try {
+      return await send(source, target, init)
+    } catch (error) {
+      throw toNetworkError(error, source, target)
+    }
   }
 
   const cacheDeps = {
