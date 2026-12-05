@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./testing": "./src/test-capture.ts",
     "./http-cache-testing": "./src/http/test-cache-store.ts",
-    "./http-cache-contract": "./src/http/test-cache-contract.ts"
+    "./http-cache-contract": "./src/http/test-cache-contract.ts",
+    "./http-snapshots": "./src/http/snapshots.ts"
   },
   "dependencies": {
     "pino": "^10.4.0",

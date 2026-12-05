@@ -1,2 +1,3 @@
 pnpm-lock.yaml
 packages/db/migrations
+packages/sources/fixtures

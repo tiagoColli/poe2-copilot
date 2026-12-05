@@ -16,6 +16,7 @@
     "db:migrate": "pnpm --filter @poe2/db migrate",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "worker": "pnpm --filter @poe2/server worker",
+    "fixtures:record": "pnpm --filter @poe2/sources fixtures:record",
     "format": "prettier --write ."
   },
   "devDependencies": {
