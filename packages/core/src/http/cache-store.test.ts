@@ -44,6 +44,29 @@ describe('memory HTTP cache store', () => {
     expect((await store.get(key('a'), NOW))?.body.toString()).toBe('abc')
   })
 
+  test('headers and dates are copied on the way in and out', async () => {
+    const store = createMemoryHttpCacheStore()
+    const put = entry(1, { headers: { etag: 'v1', link: ['a', 'b'] } })
+    await store.put(key('a'), put)
+    put.headers.etag = 'changed'
+    put.fetchedAt.setTime(7)
+    put.staleAt.setTime(7)
+    put.deleteAt.setTime(7)
+    const got = await store.get(key('a'), NOW)
+    if (got === undefined) throw new Error('expected an entry')
+    got.headers.etag = 'changed'
+    ;(got.headers.link as string[]).push('c')
+    got.fetchedAt.setTime(8)
+    got.staleAt.setTime(8)
+    got.deleteAt.setTime(8)
+    expect(await store.get(key('a'), NOW)).toMatchObject({
+      headers: { etag: 'v1', link: ['a', 'b'] },
+      fetchedAt: new Date(0),
+      staleAt: new Date(1000),
+      deleteAt: new Date(1000),
+    })
+  })
+
   test('entries over the byte limit drop the least recently used', async () => {
     const store = createMemoryHttpCacheStore({ maxBytes: 100 })
     await store.put(key('a'), entry(60))
@@ -86,6 +109,17 @@ describe('memory HTTP cache store', () => {
       'x-pad': 'h'.repeat(30),
       link: ['l'.repeat(11), 'm'.repeat(10)],
     }
+    await store.put(key('a'), entry(10, { headers }))
+    await store.put(key('b'), entry(10, { headers }))
+    expect(await store.get(key('a'), NOW)).toBeUndefined()
+    expect(await store.get(key('b'), NOW)).toBeDefined()
+  })
+
+  test.each([
+    ['a header name', { ['n'.repeat(45)]: 'v' }],
+    ['the second value of a header', { l: ['a', 'b'.repeat(44)] }],
+  ])('%s counts toward the limit', async (_name, headers) => {
+    const store = createMemoryHttpCacheStore({ maxBytes: 100 })
     await store.put(key('a'), entry(10, { headers }))
     await store.put(key('b'), entry(10, { headers }))
     expect(await store.get(key('a'), NOW)).toBeUndefined()

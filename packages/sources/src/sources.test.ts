@@ -3,6 +3,7 @@ import {
   createLogger,
   createMemoryHttpCacheStore,
   type HttpClient,
+  type HttpResponse,
 } from '@poe2/core'
 import { capture } from '@poe2/core/testing'
 import { MockAgent } from 'undici'
@@ -18,7 +19,7 @@ import { z } from 'zod'
 import type { SourceName } from './adapters.ts'
 import { defineEndpoint, defineSource, sourceSettings } from './define.ts'
 import { SourceSchemaError } from './errors.ts'
-import { fetchSource } from './fetch.ts'
+import { fetchSource, type SourceHttp } from './fetch.ts'
 import { createSources, type Sources } from './sources.ts'
 
 const ORIGIN = 'https://s.test'
@@ -104,6 +105,26 @@ describe('createSources', () => {
       cache: direct.cache,
     })
     expect(dispatched).toBe(2)
+  })
+
+  test('fetch passes the endpoint and the params on', async () => {
+    const sent: { url: string; endpoint: string; body: string }[] = []
+    const http: SourceHttp<'demo'> = {
+      getCached: () => Promise.reject(new Error('not a GET')),
+      request: (_source, url, init) => {
+        sent.push({ url, endpoint: init.endpoint, body: init.body })
+        return Promise.resolve({
+          statusCode: 200,
+          fetchedAt: new Date(5),
+          body: { bytes: () => Promise.resolve(Buffer.from('{"ids":["b"]}')) },
+        } as unknown as HttpResponse)
+      },
+    }
+    const result = await createSources(http).fetch(demo, 'search', { q: 'x' })
+    expect(result.data).toEqual({ ids: ['b'] })
+    expect(sent).toEqual([
+      { url: `${ORIGIN}/search`, endpoint: 'search', body: '{"query":"x"}' },
+    ])
   })
 
   test('a response that fails the schema throws the same SourceSchemaError', async () => {

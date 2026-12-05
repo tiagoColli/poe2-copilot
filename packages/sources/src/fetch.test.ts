@@ -8,6 +8,7 @@ import {
   RateLimitWaitError,
   type HttpCacheStore,
   type HttpClient,
+  type HttpResponse,
 } from '@poe2/core'
 import { createMemoryHttpCacheStore } from '@poe2/core/http-cache-testing'
 import { capture } from '@poe2/core/testing'
@@ -24,7 +25,7 @@ import {
 import { z } from 'zod'
 import { defineEndpoint, defineSource, sourceSettings } from './define.ts'
 import { SourceResponseError, SourceSchemaError } from './errors.ts'
-import { fetchSource } from './fetch.ts'
+import { fetchSource, type SourceHttp } from './fetch.ts'
 
 const ORIGIN = 'https://s.test'
 const MINUTE = 60_000
@@ -48,6 +49,13 @@ function endpoints() {
       method: 'POST',
       params: z.object({ q: z.string() }),
       url: () => `${ORIGIN}/search`,
+      body: params => ({ query: params.q }),
+      response: z.object({ ids: z.array(z.string()) }),
+    }),
+    shout: defineEndpoint({
+      method: 'POST',
+      params: z.object({ q: z.string().transform(q => q.toUpperCase()) }),
+      url: params => `${ORIGIN}/shout/${encodeURIComponent(params.q)}`,
       body: params => ({ query: params.q }),
       response: z.object({ ids: z.array(z.string()) }),
     }),
@@ -178,13 +186,13 @@ function header(headers: unknown, name: string): string {
 function replyPost(
   status: number,
   body: unknown = { ids: ['a'] },
-  { times = 1 }: { times?: number } = {},
+  { times = 1, path = '/search' }: { times?: number; path?: string } = {},
 ) {
   agent
     .get(ORIGIN)
-    .intercept({ path: '/search', method: 'POST' })
+    .intercept({ path, method: 'POST' })
     .reply(status, opts => {
-      dispatched.push({ path: '/search', at: Date.now() })
+      dispatched.push({ path, at: Date.now() })
       posted.push({
         contentType: header(opts.headers, 'content-type'),
         body: typeof opts.body === 'string' ? opts.body : '',
@@ -545,17 +553,58 @@ describe('fetchSource: caller mistakes', () => {
 
 describe('fetchSource: POST', () => {
   test('a POST sends the JSON body and returns typed data with cache bypass', async () => {
+    vi.setSystemTime(100_000)
     replyPost(200)
     const result = await fetchSource(http, demo, 'search', { q: 'x' })
     expect(result).toEqual({
       data: { ids: ['a'] },
-      fetchedAt: new Date(0),
+      fetchedAt: new Date(100_000),
       cache: 'bypass',
     })
     expect(posted).toEqual([
       { contentType: 'application/json', body: '{"query":"x"}' },
     ])
     expect(storeCalls).toEqual([])
+  })
+
+  test('url() and body() of a POST get the parsed params', async () => {
+    replyPost(200, { ids: ['a'] }, { path: '/shout/X' })
+    await fetchSource(http, demo, 'shout', { q: 'x' })
+    expect(dispatched.map(each => each.path)).toEqual(['/shout/X'])
+    expect(posted.map(each => each.body)).toEqual(['{"query":"X"}'])
+  })
+
+  test('a POST body cut while it is read is an HttpNetworkError with a scrubbed URL', async () => {
+    const seen: { source: string; url: string; endpoint: string }[] = []
+    const cut: SourceHttp<'demo'> = {
+      getCached: () => Promise.reject(new Error('not a GET')),
+      request: (source, url, init) => {
+        seen.push({ source, url, endpoint: init.endpoint })
+        return Promise.resolve({
+          statusCode: 200,
+          fetchedAt: new Date(100_000),
+          body: {
+            bytes: () =>
+              Promise.reject(
+                Object.assign(new Error('other side closed tok-c-41'), {
+                  code: 'UND_ERR_SOCKET',
+                }),
+              ),
+          },
+        } as unknown as HttpResponse)
+      },
+    }
+    const error = await failure(fetchSource(cut, demo, 'shout', { q: 'x' }))
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({
+      source: 'demo',
+      networkCode: 'UND_ERR_SOCKET',
+      url: `${ORIGIN}/shout/X`,
+    })
+    expect((error as Error).message).not.toContain('tok-c-41')
+    expect(seen).toEqual([
+      { source: 'demo', url: `${ORIGIN}/shout/X`, endpoint: 'shout' },
+    ])
   })
 
   test('the same POST twice is sent twice, on a source with a TTL', async () => {
