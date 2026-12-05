@@ -37,7 +37,7 @@ export const refreshLeagues = defineJob({
 **The job context** is `{ logger, jobId, retryCount, signal, http, sources,
 db }`. The worker builds one HTTP client and one database pool at startup,
 shares them between all jobs and closes them on shutdown, after the running
-jobs have finished. A job never builds a client or a pool.
+jobs have finished or the 30 s stop limit has passed. A job never builds a client or a pool.
 
 - `sources.fetch(adapter, endpoint, params)` calls a source with validation;
   `http` is the client itself, for a call an adapter does not cover (pass

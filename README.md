@@ -120,6 +120,7 @@ Every tool call gets them in its context:
 ```ts
 import { poeNinja } from '@poe2/sources'
 import { defineTool, requireDb } from '@poe2/tools'
+import { z } from 'zod'
 
 export const leagues = defineTool({
   name: 'leagues',
@@ -142,7 +143,8 @@ export const leagues = defineTool({
   set)".
 - **A tool never builds a client or a pool.** Lint rejects, in
   `packages/tools/src/`, `createHttpClient`, `createDb`, `createPool`,
-  `migrateDatabase`, `pg`, `pg-pool`, `drizzle-orm/node-postgres` and the test
+  `installJobSchema`, `migrateDatabase`, `pg`, `pg-pool`, `pg-boss`,
+  `drizzle-orm/node-postgres`, `node:module`, any `import()` and the test
   helpers of `@poe2/sources` and `@poe2/db`, on top of the network modules.
   Test files are exempt.
 - In a tool's test, build the context with `testToolContext({ sources, db })`
@@ -156,14 +158,15 @@ wait only, never from a URL or an error message:
 | Failure                                                  | Message                                             |
 | -------------------------------------------------------- | --------------------------------------------------- |
 | the rate-limit wait is longer than allowed               | `<source> is rate limited: try again in <n> s`      |
-| 429, 502, 503 or 504 after the retries                   | `<source> answered HTTP <status>`                   |
+| 429, 502, 503 or 504 (a GET: after the retries)          | `<source> answered HTTP <status>`                   |
 | 401 or 403                                               | `<source> refused the request (HTTP <status>)`      |
 | any other status that is not 200                         | `<source> answered HTTP <status> (<endpoint>)`      |
 | a 200 that is not JSON or fails the schema               | `<source> changed its response format (<endpoint>)` |
 | the source could not be reached, or the connection broke | `<source> could not be reached`                     |
 
 Each one is logged once at `warn` as `tool source error`, with the error's
-`code` and `source`. A handler that wants another message catches the error
+`code` and `source`, and its `endpoint`, `status`, `networkCode` or `neededMs`
+when it has them. A handler that wants another message catches the error
 and throws its own `ToolError`. Only source errors are mapped: any other
 error, a database error included, is still "Tool failed" with a request id.
 
@@ -257,6 +260,10 @@ const { body, fetchedAt } = await http.getCached('ggg', url)
   warning when that starts and one `http cache store recovered` line when
   Postgres works again. The `started` and `worker started` lines say which
   store the process uses (`cache: postgres` or `memory`).
+- A query waits at most 5 s for a database connection, so a database that
+  accepts connections and never answers fails each query instead of holding
+  it. On shutdown the process waits at most 5 s for the pool to close and
+  logs `database pool close timed out` when it gives up.
 - Each process has its own memory cache and its own rate limiter. Two
   processes without a shared database fetch the same URL once each, and each
   keeps the source's rate limit on its own.
