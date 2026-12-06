@@ -1,9 +1,36 @@
-import type { Dispatcher } from 'undici'
+import { errors, type Dispatcher } from 'undici'
 import { callContext, type CallContext, type Clock } from '../context.ts'
 import type { Limiter, Reserved } from '../limiter.ts'
 import { DelegatingHandler, type Headers } from './delegating-handler.ts'
 
 type Controller = Dispatcher.DispatchController
+
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new errors.RequestAbortedError()
+}
+
+async function sleep(
+  clock: Clock,
+  ms: number,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (signal === undefined) return clock.sleep(ms)
+  if (signal.aborted) throw abortReason(signal)
+  let onAbort = () => {}
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => {
+      reject(abortReason(signal))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  try {
+    await Promise.race([clock.sleep(ms), aborted])
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}
 
 async function acquire(
   limiter: Limiter,
@@ -18,7 +45,12 @@ async function acquire(
       ctx.maxWaitMs,
     )
     if (reserved.delayMs <= 0) return reserved
-    await clock.sleep(reserved.delayMs)
+    try {
+      await sleep(clock, reserved.delayMs, ctx.signal)
+    } catch (error) {
+      limiter.release(reserved)
+      throw error
+    }
     ctx.waitedMs += reserved.delayMs
     if (limiter.stillValid(reserved)) return reserved
     limiter.release(reserved)

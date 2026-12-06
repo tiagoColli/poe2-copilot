@@ -124,7 +124,10 @@ function resolveTarget(
     throw new HttpRequestError(source, `${source}: invalid URL`)
   }
   const origin = sources[source]?.origin
-  if (origin !== undefined && target.origin !== origin) {
+  if (
+    origin !== undefined &&
+    (target.origin !== origin || !origin.startsWith(`${target.protocol}//`))
+  ) {
     throw new HttpOriginError(source, origin)
   }
   return target
@@ -177,6 +180,7 @@ export function createHttpClient<S extends string = DefaultSource>({
       waitedMs: 0,
       attempt: 0,
       log,
+      ...(init.signal === undefined ? {} : { signal: init.signal }),
     }
     const options: Dispatcher.RequestOptions & { poe2: CallContext } = {
       origin: target.origin,

@@ -23,6 +23,7 @@ export type CallContext = {
   maxWaitMs: number
   waitedMs: number
   attempt: number
+  signal?: AbortSignal
   log: (level: LogLevel, fields: Record<string, unknown>) => void
 }
 

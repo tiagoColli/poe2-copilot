@@ -371,4 +371,28 @@ describe('send-time spacing', () => {
     await second
     expect(arrivals).toEqual([3000])
   })
+
+  test('a call aborted while it waits for its slot rejects at once and frees the slot', async () => {
+    const http = paced()
+    const first = drained(http.get('paced', `${base}/x`))
+    const controller = new AbortController()
+    const second: Promise<unknown> = http
+      .get('paced', `${base}/x`, { signal: controller.signal })
+      .catch((caught: unknown) => caught)
+    await expect
+      .poll(state)
+      .toEqual({ connects: 1, arrivals: [], sleepers: [2000] })
+
+    clock.advanceTo(1000)
+    controller.abort()
+    expect(await second).toMatchObject({ name: 'AbortError' })
+
+    const third = drained(http.get('paced', `${base}/x`))
+    await expect.poll(() => clock.sleepers()).toEqual([2000, 3000])
+    releaseConnects()
+    await first
+    clock.advanceTo(3000)
+    await third
+    expect(arrivals).toEqual([1000, 3000])
+  })
 })

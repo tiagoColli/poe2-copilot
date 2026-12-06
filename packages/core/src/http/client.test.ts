@@ -804,6 +804,7 @@ describe('origin pin', () => {
     ],
     ['an encoded dot in the host', 'https://s.test%2eevil.test/x'],
     ['the pinned name as userinfo', 'https://s.test@evil.test/list'],
+    ['a blob URL on the pinned origin', 'blob:https://s.test/list'],
     ['a trailing dot', 'https://s.test./list'],
   ])(
     '%s is refused with HttpOriginError and nothing is dispatched',
