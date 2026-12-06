@@ -15,6 +15,13 @@ export {
   type RawStoreConfig,
 } from './config.ts'
 export { findRepoRoot, loadEnvFile } from './env-file.ts'
+export {
+  compareGameVersions,
+  GameVersionLabelError,
+  parseGameVersion,
+  type GameVersionKind,
+  type ParsedGameVersion,
+} from './game-version.ts'
 export { logContext, withLogContext, type LogContext } from './log-context.ts'
 export {
   createLogger,
