@@ -1,0 +1,417 @@
+import { randomUUID } from 'node:crypto'
+import { eq } from 'drizzle-orm'
+import { afterAll, describe, expect, test } from 'vitest'
+import type { Db } from './client.ts'
+import {
+  EVENT_RETENTION_DAYS,
+  getRun,
+  purgeRunEvents,
+  runHealth,
+  runsBetween,
+} from './ingest-runs.ts'
+import { ingestEvents, ingestRuns } from './schema/index.ts'
+import { testConfig } from './test-databases.ts'
+import { createTestDb, withRollback } from './testing.ts'
+
+const handle = createTestDb(testConfig())
+const { db } = handle
+
+afterAll(async () => {
+  await handle.close()
+})
+
+const T0 = Date.UTC(2026, 0, 1)
+const MINUTE = 60_000
+const at = (minutes: number) => new Date(T0 + minutes * MINUTE)
+const NOW = at(24 * 60)
+
+type Kind = 'ok' | 'failed' | 'expired' | 'running' | 'stale'
+type RunInsert = typeof ingestRuns.$inferInsert
+
+function runValues(kind: Kind, startedAt: Date): Partial<RunInsert> {
+  switch (kind) {
+    case 'ok':
+      return { status: 'succeeded', finishedAt: startedAt }
+    case 'failed':
+      return { status: 'failed', finishedAt: startedAt }
+    case 'expired':
+      return { status: 'expired', finishedAt: startedAt }
+    case 'running':
+      return { status: 'running', expiresAt: new Date(NOW.getTime() + 1) }
+    case 'stale':
+      return { status: 'running', expiresAt: NOW }
+  }
+}
+
+async function insertRun(
+  tx: Db,
+  kind: Kind,
+  overrides: Partial<RunInsert> = {},
+): Promise<string> {
+  const startedAt = overrides.startedAt ?? at(0)
+  const values: RunInsert = {
+    jobId: randomUUID(),
+    job: 'noop',
+    trigger: 'cron',
+    status: 'succeeded',
+    attempt: 1,
+    startedAt,
+    expiresAt: new Date(startedAt.getTime() + 15 * MINUTE),
+    ...runValues(kind, startedAt),
+    ...overrides,
+  }
+  const [row] = await tx
+    .insert(ingestRuns)
+    .values(values)
+    .returning({ id: ingestRuns.id })
+  if (row === undefined) throw new Error('run not inserted')
+  return row.id
+}
+
+async function sequence(
+  tx: Db,
+  kinds: readonly Kind[],
+  {
+    sameTime = false,
+    ...overrides
+  }: Partial<RunInsert> & { sameTime?: boolean } = {},
+): Promise<string[]> {
+  const ids: string[] = []
+  for (const [i, kind] of kinds.entries()) {
+    const startedAt = at(sameTime ? 60 : 60 + i * 60)
+    ids.push(await insertRun(tx, kind, { startedAt, ...overrides }))
+  }
+  return ids
+}
+
+async function insertEvent(
+  tx: Db,
+  runId: string,
+  time: Date,
+  message = 'm',
+): Promise<string> {
+  const [row] = await tx
+    .insert(ingestEvents)
+    .values({ runId, time, level: 'info', step: 's', message })
+    .returning({ id: ingestEvents.id })
+  if (row === undefined) throw new Error('event not inserted')
+  return row.id
+}
+
+describe('tables', () => {
+  test('the migrated test database has ingest_runs and ingest_events with their checks', async () => {
+    await withRollback(db, async tx => {
+      const id = await insertRun(tx, 'ok')
+      await insertEvent(tx, id, at(1))
+
+      const refused = [
+        () => insertRun(tx, 'ok', { trigger: 'nope' as never }),
+        () => insertRun(tx, 'ok', { status: 'abandoned' as never }),
+        () => insertRun(tx, 'ok', { jobId: null }),
+        () => insertRun(tx, 'ok', { parentRunId: id, jobId: null }),
+        () =>
+          tx.insert(ingestEvents).values({
+            runId: id,
+            time: at(1),
+            level: 'fatal' as never,
+            step: 's',
+            message: 'm',
+          }),
+      ]
+      for (const attempt of refused) {
+        await expect(
+          tx.transaction(async () => {
+            await attempt()
+          }),
+        ).rejects.toMatchObject({ cause: { code: '23514' } })
+      }
+
+      await tx.delete(ingestRuns).where(eq(ingestRuns.id, id))
+      expect(await tx.select().from(ingestEvents)).toEqual([])
+    })
+  })
+})
+
+describe('runHealth', () => {
+  const streaks: [string, Kind[], number, number | null][] = [
+    ['ok, failed, failed', ['ok', 'failed', 'failed'], 2, 0],
+    ['failed, failed with no success', ['failed', 'failed'], 2, null],
+    ['failed, ok', ['failed', 'ok'], 0, 1],
+    ['ok, failed, running', ['ok', 'failed', 'running'], 1, 0],
+    ['ok, running past expires_at', ['ok', 'stale'], 1, 0],
+    ['ok, expired, failed', ['ok', 'expired', 'failed'], 2, 0],
+  ]
+
+  test.each(streaks)(
+    '%s gives %i failures in a row',
+    async (_name, kinds, failures, success) => {
+      await withRollback(db, async tx => {
+        const ids = await sequence(tx, kinds)
+
+        const [row, ...rest] = await runHealth(tx, { now: NOW })
+
+        expect(rest).toEqual([])
+        expect(row?.failuresInRow).toBe(failures)
+        expect(row?.lastRun.id).toBe(ids.at(-1))
+        expect(row?.lastSuccess?.id ?? null).toBe(
+          success === null ? null : ids[success],
+        )
+      })
+    },
+  )
+
+  test('runHealth gives last run, last success and failures in a row per job, source and dataset', async () => {
+    await withRollback(db, async tx => {
+      const ninja = await sequence(tx, ['ok', 'failed'], { source: 'ninja' })
+      const plain = await sequence(tx, ['failed'])
+      const mods = await sequence(tx, ['ok', 'stale'], { dataset: 'mods' })
+      await sequence(tx, ['ok'], { job: 'other' })
+
+      const rows = await runHealth(tx, { now: NOW, job: 'noop' })
+
+      expect(
+        rows.map(r => ({
+          key: [r.job, r.source, r.dataset],
+          last: r.lastRun.id,
+          lastStatus: r.lastRun.status,
+          success: r.lastSuccess?.id ?? null,
+          failures: r.failuresInRow,
+        })),
+      ).toEqual([
+        {
+          key: ['noop', null, null],
+          last: plain[0],
+          lastStatus: 'failed',
+          success: null,
+          failures: 1,
+        },
+        {
+          key: ['noop', null, 'mods'],
+          last: mods[1],
+          lastStatus: 'abandoned',
+          success: mods[0],
+          failures: 1,
+        },
+        {
+          key: ['noop', 'ninja', null],
+          last: ninja[1],
+          lastStatus: 'failed',
+          success: ninja[0],
+          failures: 1,
+        },
+      ])
+      expect(await runHealth(tx, { now: NOW, source: 'ninja' })).toHaveLength(1)
+    })
+  })
+
+  test('runs with the same started_at are ordered by id', async () => {
+    await withRollback(db, async tx => {
+      await sequence(tx, ['ok', 'failed', 'failed'], { sameTime: true })
+      expect((await runHealth(tx, { now: NOW }))[0]?.failuresInRow).toBe(2)
+    })
+    await withRollback(db, async tx => {
+      await sequence(tx, ['failed', 'failed', 'ok'], { sameTime: true })
+      expect((await runHealth(tx, { now: NOW }))[0]?.failuresInRow).toBe(0)
+    })
+  })
+
+  test('child runs count under their own dataset, not under the parent', async () => {
+    await withRollback(db, async tx => {
+      const [parent] = await sequence(tx, ['ok'])
+      await insertRun(tx, 'failed', {
+        parentRunId: parent,
+        jobId: null,
+        dataset: 'mods',
+        startedAt: at(61),
+      })
+
+      const rows = await runHealth(tx, { now: NOW })
+
+      expect(rows.map(r => [r.dataset, r.failuresInRow])).toEqual([
+        [null, 0],
+        ['mods', 1],
+      ])
+    })
+  })
+
+  test('an empty log gives no rows', async () => {
+    await withRollback(db, async tx => {
+      expect(await runHealth(tx, { now: NOW })).toEqual([])
+    })
+  })
+})
+
+describe('runsBetween', () => {
+  test('runsBetween returns runs in [from, to) newest first with filters', async () => {
+    await withRollback(db, async tx => {
+      const atFrom = await insertRun(tx, 'ok', { startedAt: at(60) })
+      const middle = await insertRun(tx, 'failed', {
+        startedAt: at(90),
+        trigger: 'cli',
+        startedBy: 'tiago',
+      })
+      await insertRun(tx, 'ok', { startedAt: at(120) })
+      await insertRun(tx, 'ok', { startedAt: at(59) })
+
+      const between = await runsBetween(tx, {
+        from: at(60),
+        to: at(120),
+        now: NOW,
+      })
+
+      expect(between.map(r => r.id)).toEqual([middle, atFrom])
+      expect(
+        (
+          await runsBetween(tx, {
+            from: at(0),
+            to: at(200),
+            now: NOW,
+            trigger: 'cli',
+          })
+        ).map(r => r.id),
+      ).toEqual([middle])
+      expect(
+        (
+          await runsBetween(tx, {
+            from: at(0),
+            to: at(200),
+            now: NOW,
+            status: 'failed',
+          })
+        ).map(r => r.id),
+      ).toEqual([middle])
+    })
+  })
+
+  test('children are left out unless asked for', async () => {
+    await withRollback(db, async tx => {
+      const parent = await insertRun(tx, 'ok', { startedAt: at(60) })
+      const child = await insertRun(tx, 'ok', {
+        parentRunId: parent,
+        jobId: null,
+        dataset: 'mods',
+        startedAt: at(61),
+      })
+      const window = { from: at(0), to: at(200), now: NOW }
+
+      expect((await runsBetween(tx, window)).map(r => r.id)).toEqual([parent])
+      expect(
+        (await runsBetween(tx, { ...window, includeChildren: true })).map(
+          r => r.id,
+        ),
+      ).toEqual([child, parent])
+    })
+  })
+
+  test('status abandoned filters on the shown status', async () => {
+    await withRollback(db, async tx => {
+      const stale = await insertRun(tx, 'stale', { startedAt: at(60) })
+      const live = await insertRun(tx, 'running', { startedAt: at(61) })
+      const window = { from: at(0), to: at(200), now: NOW }
+
+      const abandoned = await runsBetween(tx, {
+        ...window,
+        status: 'abandoned',
+      })
+      const running = await runsBetween(tx, { ...window, status: 'running' })
+
+      expect(abandoned.map(r => [r.id, r.status])).toEqual([
+        [stale, 'abandoned'],
+      ])
+      expect(running.map(r => [r.id, r.status])).toEqual([[live, 'running']])
+    })
+  })
+
+  test('a null source or dataset filter matches null', async () => {
+    await withRollback(db, async tx => {
+      const none = await insertRun(tx, 'ok', { startedAt: at(60) })
+      const ninja = await insertRun(tx, 'ok', {
+        startedAt: at(61),
+        source: 'ninja',
+        dataset: 'items',
+      })
+      const window = { from: at(0), to: at(200), now: NOW }
+
+      expect(
+        (await runsBetween(tx, { ...window, source: null })).map(r => r.id),
+      ).toEqual([none])
+      expect(
+        (await runsBetween(tx, { ...window, dataset: 'items' })).map(r => r.id),
+      ).toEqual([ninja])
+    })
+  })
+
+  test('limit keeps the newest runs', async () => {
+    await withRollback(db, async tx => {
+      const ids = await sequence(tx, ['ok', 'ok', 'ok'])
+      const newest = await runsBetween(tx, {
+        from: at(0),
+        to: at(1000),
+        now: NOW,
+        limit: 2,
+      })
+      expect(newest.map(r => r.id)).toEqual([ids[2], ids[1]])
+    })
+  })
+})
+
+describe('getRun', () => {
+  test('getRun returns the run with its events in order and its child runs', async () => {
+    await withRollback(db, async tx => {
+      const parent = await insertRun(tx, 'stale', { startedAt: at(60) })
+      const second = await insertRun(tx, 'ok', {
+        parentRunId: parent,
+        jobId: null,
+        dataset: 'b',
+        startedAt: at(62),
+      })
+      const first = await insertRun(tx, 'ok', {
+        parentRunId: parent,
+        jobId: null,
+        dataset: 'a',
+        startedAt: at(61),
+      })
+      const e1 = await insertEvent(tx, parent, at(70), 'one')
+      const e2 = await insertEvent(tx, parent, at(70), 'two')
+      const e0 = await insertEvent(tx, parent, at(65), 'zero')
+      await insertEvent(tx, first, at(66), 'child')
+
+      const found = await getRun(tx, parent, NOW)
+
+      expect(found?.run).toMatchObject({ id: parent, status: 'abandoned' })
+      expect(found?.events.map(e => e.id)).toEqual([e0, e1, e2])
+      expect(found?.children.map(c => c.id)).toEqual([first, second])
+    })
+  })
+
+  test('getRun of an unknown id returns undefined', async () => {
+    await withRollback(db, async tx => {
+      expect(await getRun(tx, randomUUID(), NOW)).toBeUndefined()
+    })
+  })
+})
+
+describe('purgeRunEvents', () => {
+  test('purgeRunEvents deletes events older than the cutoff and keeps every run', async () => {
+    await withRollback(db, async tx => {
+      const before = at(100)
+      const run = await insertRun(tx, 'ok')
+      const other = await insertRun(tx, 'ok')
+      await insertEvent(tx, run, new Date(before.getTime() - 1), 'old')
+      await insertEvent(tx, run, before, 'edge')
+      await insertEvent(tx, run, new Date(before.getTime() + 1), 'new')
+      await insertEvent(tx, other, at(1), 'only')
+
+      expect(await purgeRunEvents(tx, before)).toBe(2)
+      expect(
+        (await tx.select().from(ingestEvents)).map(e => e.message).sort(),
+      ).toEqual(['edge', 'new'])
+      expect(await tx.select().from(ingestRuns)).toHaveLength(2)
+      expect(await purgeRunEvents(tx, before)).toBe(0)
+    })
+  })
+
+  test('events are kept 30 days', () => {
+    expect(EVENT_RETENTION_DAYS).toBe(30)
+  })
+})
