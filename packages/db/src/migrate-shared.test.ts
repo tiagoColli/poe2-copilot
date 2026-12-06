@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import type { MigrateOptions } from './migrate.ts'
+import { SHARED_ENV_FILE, type MigrateOptions } from './migrate.ts'
 import {
   preflightProblems,
   runMigrateShared,
-  SHARED_ENV_FILE,
   type GitState,
 } from './migrate-shared.ts'
 

@@ -5,8 +5,6 @@ import { runMigrate, SHARED_ENV_FILE, type MigrateOptions } from './migrate.ts'
 
 const run = promisify(execFile)
 
-export { SHARED_ENV_FILE }
-
 export type GitState = {
   branch: string
   dirty: boolean
