@@ -1,4 +1,4 @@
-import { MockAgent } from 'undici'
+import { Dispatcher, MockAgent } from 'undici'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { withLogContext } from '../log-context.ts'
 import { createLogger } from '../logger.ts'
@@ -11,6 +11,7 @@ import {
   HttpStatusError,
   RateLimitWaitError,
 } from './errors.ts'
+import { DelegatingHandler } from './interceptors/delegating-handler.ts'
 import type { SourceSettings } from './sources.ts'
 
 const ORIGIN = 'https://h.test'
@@ -132,6 +133,43 @@ async function failure(promise: Promise<unknown>, ms = 0): Promise<unknown> {
   const result = await settle(promise, ms)
   if (result.ok) throw new Error('expected the request to fail')
   return result.error
+}
+
+type Dispatch = Dispatcher['dispatch']
+
+class Wrapped extends Dispatcher {
+  readonly #dispatch: Dispatch
+
+  constructor(dispatch: Dispatch) {
+    super()
+    this.#dispatch = dispatch
+  }
+
+  override dispatch(
+    options: Dispatcher.DispatchOptions,
+    handler: Dispatcher.DispatchHandler,
+  ): boolean {
+    return this.#dispatch(options, handler)
+  }
+}
+
+class WithoutRequestStart extends DelegatingHandler {
+  override onRequestStart(): void {
+    return undefined
+  }
+}
+
+function clientOn(dispatch: Dispatch): HttpClient<Source> {
+  return createHttpClient<Source>({
+    config: { HTTP_CONTACT: CONTACT, HTTP_MAX_WAIT_MS: 30000 },
+    logger: createLogger(
+      { level: 'trace', nodeEnv: 'test', secrets: {} },
+      out.stream,
+    ),
+    sources,
+    dispatcher: new Wrapped(dispatch),
+    version: '9.9.9',
+  })
 }
 
 function lines() {
@@ -614,5 +652,107 @@ describe('secrets', () => {
       )
     }
     expectClean(auth, status)
+  })
+})
+
+describe('send time', () => {
+  const withoutRequestStart: Dispatch = (options, handler) =>
+    agent.dispatch(options, new WithoutRequestStart(handler))
+
+  const rateHeaders = {
+    'x-rate-limit-policy': 'P',
+    'x-rate-limit-rules': 'Ip',
+    'x-rate-limit-ip': '5:10:60',
+    'x-rate-limit-ip-state': '1:10:0',
+  }
+
+  test('two answered requests are dispatched one period apart', async () => {
+    reply('/a', 200, {}, { times: 2 })
+    const first = client.get('ninja', `${ORIGIN}/a`)
+    const second = client.get('ninja', `${ORIGIN}/a`)
+    await ok(first)
+    await ok(second, 2000)
+    expect(seen.map(s => s.at)).toEqual([0, 2000])
+  })
+
+  test('a request that fails with no response still counts from its failure', async () => {
+    replyError('/a', 'ECONNREFUSED', 1, { method: 'POST' })
+    reply('/a', 200)
+    const error = await failure(
+      client.request('ninja', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+      700,
+    )
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    await ok(client.get('ninja', `${ORIGIN}/a`), 1300)
+    expect(seen.map(s => s.at)).toEqual([2000])
+  })
+
+  test('a dispatch that throws still counts from its failure', async () => {
+    let calls = 0
+    const http = clientOn((options, handler) => {
+      calls += 1
+      if (calls === 1) throw new Error('dispatch failed')
+      return agent.dispatch(options, handler)
+    })
+    reply('/a', 200)
+    const error = await failure(
+      http.request('ninja', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+    )
+    expect(error).toMatchObject({ message: 'dispatch failed' })
+    await ok(http.get('ninja', `${ORIGIN}/a`), 2000)
+    expect(seen.map(s => s.at)).toEqual([2000])
+  })
+
+  test('without a request start the hit is stamped when the response starts', async () => {
+    const http = clientOn(withoutRequestStart)
+    reply('/a', 200, {}, { times: 2 })
+    await ok(http.get('ninja', `${ORIGIN}/a`))
+    await ok(http.get('ninja', `${ORIGIN}/a`), 2000)
+    expect(seen.map(s => s.at)).toEqual([0, 2000])
+  })
+
+  test('a call refused for its budget leaves no hit behind a request on its way', async () => {
+    const heldBack: (() => void)[] = []
+    const http = clientOn((options, handler) => {
+      heldBack.push(() => agent.dispatch(options, handler))
+      return true
+    })
+    reply('/a', 200, {}, { times: 2 })
+    const first = http.get('ninja', `${ORIGIN}/a`)
+    await vi.advanceTimersByTimeAsync(500)
+    const refused = await failure(
+      http.get('ninja', `${ORIGIN}/a`, { maxWaitMs: 1000 }),
+    )
+    expect(refused).toBeInstanceOf(RateLimitWaitError)
+    expect(refused).toMatchObject({ neededMs: 2000 })
+
+    await vi.advanceTimersByTimeAsync(500)
+    for (const dispatch of heldBack.splice(0)) dispatch()
+    await ok(first)
+    const next = http.get('ninja', `${ORIGIN}/a`)
+    await vi.advanceTimersByTimeAsync(2000)
+    for (const dispatch of heldBack.splice(0)) dispatch()
+    await ok(next)
+    expect(seen.map(s => s.at)).toEqual([1000, 3000])
+  })
+
+  test('each attempt of a retried request is its own hit', async () => {
+    reply('/a', 503)
+    reply('/a', 200, {}, { times: 2 })
+    await ok(client.get('ninja', `${ORIGIN}/a`), 2000)
+    await ok(client.get('ninja', `${ORIGIN}/a`), 2000)
+    expect(seen.map(s => s.at)).toEqual([0, 2000, 4000])
+  })
+
+  test("State padding counts the request's own hit as sent", async () => {
+    const http = clientOn(withoutRequestStart)
+    reply('/a', 200, rateHeaders)
+    reply('/a', 200, {}, { times: 4 })
+    await ok(http.get('fast', `${ORIGIN}/a`))
+    const more = [1, 2, 3, 4].map(() => http.get('fast', `${ORIGIN}/a`))
+    await Promise.all(more.slice(0, 3).map(pending => ok(pending)))
+    expect(seen.map(s => s.at)).toEqual([0, 0, 0, 0])
+    await ok(more[3] ?? Promise.reject(new Error('no fourth call')), 11000)
+    expect(seen.map(s => s.at)).toEqual([0, 0, 0, 0, 11000])
   })
 })

@@ -7,6 +7,7 @@ const sources: Record<string, SourceSettings> = {
   ninja: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   ggg: { rules: [{ hits: 1, periodS: 5, restrictS: 0 }] },
   trade2: { rules: [{ hits: 1, periodS: 5, restrictS: 0 }] },
+  burst: { rules: [{ hits: 3, periodS: 10, restrictS: 0 }] },
 }
 
 beforeEach(() => {
@@ -147,7 +148,7 @@ describe('header rules', () => {
       })
     }
     observe('5:10:60')
-    for (let i = 0; i < 3; i++) l.reserve('ggg', 'default', 30000)
+    for (let i = 0; i < 3; i++) l.sent(l.reserve('ggg', 'default', 30000), 0)
     vi.setSystemTime(1000)
     observe('3:10:60')
     expect(l.reserve('ggg', 'default', 30000).delayMs).toBe(10000)
@@ -160,8 +161,8 @@ describe('header rules', () => {
       headers: policyHeaders('P', '10:10:60'),
       nowMs: 0,
     })
-    l.reserve('ggg', 'default', 30000)
-    l.reserve('ggg', 'default', 30000)
+    l.sent(l.reserve('ggg', 'default', 30000), 0)
+    l.sent(l.reserve('ggg', 'default', 30000), 0)
     vi.setSystemTime(500)
     l.observe('ggg', 'default', {
       status: 200,
@@ -178,8 +179,8 @@ describe('header rules', () => {
       headers: policyHeaders('P', '3:10:60'),
       nowMs: 0,
     })
-    l.reserve('ggg', 'default', 30000)
-    l.reserve('ggg', 'default', 30000)
+    l.sent(l.reserve('ggg', 'default', 30000), 0)
+    l.sent(l.reserve('ggg', 'default', 30000), 0)
     expect(l.reserve('ggg', 'default', 30000).delayMs).toBe(11000)
     vi.setSystemTime(500)
     l.observe('ggg', 'default', {
@@ -197,7 +198,7 @@ describe('header rules', () => {
       headers: policyHeaders('P', '10:10:60'),
       nowMs: 0,
     })
-    for (let i = 0; i < 3; i++) l.reserve('ggg', 'default', 30000)
+    for (let i = 0; i < 3; i++) l.sent(l.reserve('ggg', 'default', 30000), 0)
     l.observe('ggg', 'default', {
       status: 200,
       headers: policyHeaders('P', '10:10:60', '1:10:0'),
@@ -213,7 +214,7 @@ describe('header rules', () => {
       headers: policyHeaders('P', '2:10:60'),
       nowMs: 0,
     })
-    l.reserve('ggg', 'default', 30000)
+    l.sent(l.reserve('ggg', 'default', 30000), 0)
     const third = l.reserve('ggg', 'default', 30000)
     expect(third.delayMs).toBe(11000)
     vi.setSystemTime(5000)
@@ -274,7 +275,8 @@ describe('header rules', () => {
     })
     for (let i = 0; i < 700; i++) {
       vi.setSystemTime(i * 36000)
-      l.reserve('trade2', 'search', Number.MAX_SAFE_INTEGER)
+      const reserved = l.reserve('trade2', 'search', Number.MAX_SAFE_INTEGER)
+      l.sent(reserved, i * 36000 + reserved.delayMs)
     }
     const now = 700 * 36000
     vi.setSystemTime(now)
@@ -386,10 +388,170 @@ describe('429 and blocks', () => {
 
   test('a woken caller keeps its slot and does not count its own hit', () => {
     const l = limiter()
-    l.reserve('ninja', 'default', 30000)
+    l.sent(l.reserve('ninja', 'default', 30000), 0)
     const second = l.reserve('ninja', 'default', 30000)
     vi.setSystemTime(2000)
     expect(l.stillValid(second)).toBe(true)
     expect(l.snapshot('ninja')?.hits).toEqual([0, 2000])
+  })
+})
+
+describe('hits on their way', () => {
+  test('a hit on its way counts from now, not from its planned time', () => {
+    const l = limiter()
+    l.reserve('ninja', 'default', 30000)
+    vi.setSystemTime(3900)
+    expect(l.reserve('ninja', 'default', 30000).delayMs).toBe(2000)
+  })
+
+  test('a sent hit counts from the time it was sent', () => {
+    const l = limiter()
+    const a = l.reserve('ninja', 'default', 30000)
+    vi.setSystemTime(3900)
+    l.sent(a, 3900)
+    expect(l.reserve('ninja', 'default', 30000).delayMs).toBe(2000)
+    expect(l.snapshot('ninja')?.hits).toEqual([3900, 5900])
+  })
+
+  test('a hit sent at its planned time frees the slot one period later', () => {
+    const l = limiter()
+    l.sent(l.reserve('ninja', 'default', 30000), 0)
+    vi.setSystemTime(2000)
+    expect(l.reserve('ninja', 'default', 30000).delayMs).toBe(0)
+  })
+
+  test('a caller that wakes behind a hit on its way is not valid', () => {
+    const l = limiter()
+    const a = l.reserve('ninja', 'default', 30000)
+    const b = l.reserve('ninja', 'default', 30000)
+    expect(b.delayMs).toBe(2000)
+    vi.setSystemTime(2000)
+    expect(l.stillValid(b)).toBe(false)
+    vi.setSystemTime(3900)
+    l.sent(a, 3900)
+    vi.setSystemTime(5899)
+    expect(l.stillValid(b)).toBe(false)
+    vi.setSystemTime(5900)
+    expect(l.stillValid(b)).toBe(true)
+  })
+
+  test('a hit is stamped once', () => {
+    const l = limiter()
+    const a = l.reserve('ninja', 'default', 30000)
+    l.sent(a, 3900)
+    l.sent(a, 5000)
+    expect(l.snapshot('ninja')?.hits).toEqual([3900])
+  })
+
+  test('sent ignores a released reservation and an unknown id', () => {
+    const l = limiter()
+    const a = l.reserve('ninja', 'default', 30000)
+    const b = l.reserve('ninja', 'default', 30000)
+    l.release(b)
+    const before = l.snapshot('ninja')
+    l.sent(b, 1000)
+    l.sent({ ...a, id: 999 }, 1000)
+    expect(l.snapshot('ninja')).toEqual(before)
+  })
+
+  test('a three-hit window lets three go at once and holds the fourth', () => {
+    const l = limiter()
+    const reserved = [1, 2, 3, 4].map(() =>
+      l.reserve('burst', 'default', 30000),
+    )
+    expect(reserved.map(r => r.delayMs)).toEqual([0, 0, 0, 10000])
+    vi.setSystemTime(4000)
+    for (const r of reserved.slice(0, 3)) l.sent(r, 4000)
+    vi.setSystemTime(10000)
+    const fourth = reserved[3]
+    if (fourth === undefined) throw new Error('no fourth reservation')
+    expect(l.stillValid(fourth)).toBe(false)
+    l.release(fourth)
+    expect(l.reserve('burst', 'default', 30000).delayMs).toBe(4000)
+  })
+
+  test('a hit on its way is not pruned', () => {
+    const l = limiter()
+    l.reserve('ninja', 'default', 30000)
+    vi.setSystemTime(10000)
+    expect(l.reserve('ninja', 'default', 30000).delayMs).toBe(2000)
+  })
+
+  test('sent stamps the hit in the policy key it was copied into', () => {
+    const l = limiter()
+    const a = l.reserve('ggg', 'default', 30000)
+    l.observe('ggg', 'default', {
+      status: 200,
+      headers: policyHeaders('P', '5:10:60'),
+      nowMs: 0,
+    })
+    l.sent(a, 3900)
+    expect(l.snapshot('ggg:P')?.hits).toEqual([3900])
+    expect(l.snapshot('ggg')?.hits).toEqual([3900])
+  })
+
+  test('State padding does not count a hit on its way', () => {
+    const l = limiter()
+    const a = l.reserve('burst', 'default', 30000)
+    const b = l.reserve('burst', 'default', 30000)
+    l.sent(a, 0)
+    vi.setSystemTime(100)
+    l.observe('burst', 'default', {
+      status: 200,
+      headers: policyHeaders('P', '5:10:60', '2:10:0'),
+      nowMs: 100,
+    })
+    vi.setSystemTime(150)
+    l.sent(b, 150)
+    expect(l.snapshot('burst:P')?.hits).toEqual([0, 100, 150])
+  })
+
+  test('a wait behind a hit on its way counts against the budget', () => {
+    const l = limiter()
+    l.reserve('ninja', 'default', 30000)
+    vi.setSystemTime(3900)
+    const error = waitError(() => l.reserve('ninja', 'default', 1000))
+    expect(error.neededMs).toBe(2000)
+    expect(l.snapshot('ninja')?.hits).toEqual([0])
+  })
+
+  test('three callers behind one request on its way are sent one period apart', () => {
+    const l = limiter()
+    const a = l.reserve('ninja', 'default', 30000)
+    const waiting = new Map(
+      ['b', 'c', 'd'].map(name => [name, l.reserve('ninja', 'default', 30000)]),
+    )
+    const dueAt = new Map([...waiting].map(([name, r]) => [name, r.delayMs]))
+    expect([...dueAt.values()]).toEqual([2000, 4000, 6000])
+    const sentAt: [string, number][] = []
+
+    for (const now of [2000, 3900, 4000, 6000, 8000, 10000]) {
+      vi.setSystemTime(now)
+      if (now === 3900) {
+        l.sent(a, now)
+        sentAt.push(['a', now])
+      }
+      for (const [name, due] of dueAt) {
+        const reserved = waiting.get(name)
+        if (due !== now || reserved === undefined) continue
+        if (l.stillValid(reserved)) {
+          l.sent(reserved, now)
+          sentAt.push([name, now])
+          dueAt.delete(name)
+          continue
+        }
+        l.release(reserved)
+        const again = l.reserve('ninja', 'default', 30000)
+        waiting.set(name, again)
+        dueAt.set(name, now + again.delayMs)
+      }
+    }
+
+    expect(sentAt).toEqual([
+      ['a', 3900],
+      ['d', 6000],
+      ['b', 8000],
+      ['c', 10000],
+    ])
   })
 })

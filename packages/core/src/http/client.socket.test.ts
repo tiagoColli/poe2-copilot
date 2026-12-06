@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { Agent } from 'undici'
+import { Agent, buildConnector } from 'undici'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { withLogContext } from '../log-context.ts'
 import { createLogger } from '../logger.ts'
@@ -11,6 +11,7 @@ import { HttpAuthError, HttpNetworkError } from './errors.ts'
 import { createMemoryHttpCacheStore } from './memory-cache-store.ts'
 import { readBody } from './network-error.ts'
 import type { SourceSettings } from './sources.ts'
+import { manualClock, type ManualClock } from './test-manual-clock.ts'
 
 const sources = {
   local: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
@@ -18,6 +19,7 @@ const sources = {
     rules: [{ hits: 100, periodS: 1, restrictS: 0 }],
     cacheTtlMs: 60_000,
   },
+  paced: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
 } satisfies Record<string, SourceSettings>
 
 type Seen = { url: string | undefined; range: string | undefined }
@@ -27,20 +29,29 @@ let base: string
 let out: Capture
 let seen: Seen[]
 let rangeStatus: number
+let onRequest: () => void
+let answerHeld: (() => void)[]
 
 const HALF = 'x'.repeat(1024)
 
 beforeEach(async () => {
   seen = []
   rangeStatus = 200
+  onRequest = () => undefined
+  answerHeld = []
   server = createServer((req, res) => {
     seen.push({ url: req.url, range: req.headers.range })
+    onRequest()
     if (req.url === '/cut' || req.url === '/stall') {
       res.statusCode = req.headers.range === undefined ? 200 : rangeStatus
       res.setHeader('content-length', String(HALF.length * 2))
       res.write(HALF, () => {
         if (req.url === '/cut') res.destroy()
       })
+      return
+    }
+    if (req.url === '/held') {
+      answerHeld.push(() => res.end('late'))
       return
     }
     res.statusCode = req.url === '/denied' ? 401 : 200
@@ -178,5 +189,186 @@ describe('real sockets', () => {
     expect(error).toMatchObject({ name: 'AbortError' })
     expect(error).not.toBeInstanceOf(HttpNetworkError)
     await http.close()
+  })
+})
+
+describe('send-time spacing', () => {
+  type Callback = Parameters<ReturnType<typeof buildConnector>>[1]
+
+  let clock: ManualClock
+  let agent: Agent
+  let arrivals: number[]
+  let connects: number
+  let holding: boolean
+  let held: { connect: () => void; callback: Callback }[]
+
+  beforeEach(() => {
+    clock = manualClock()
+    arrivals = []
+    connects = 0
+    holding = true
+    held = []
+    onRequest = () => {
+      arrivals.push(clock.now())
+    }
+    const connect = buildConnector({})
+    agent = new Agent({
+      connect: (options, callback) => {
+        connects += 1
+        const run = () => {
+          connect(options, callback)
+        }
+        if (holding) held.push({ connect: run, callback })
+        else run()
+      },
+    })
+  })
+
+  afterEach(async () => {
+    await agent.destroy()
+  })
+
+  function paced() {
+    return createHttpClient({
+      clock,
+      config: { HTTP_CONTACT: 'dev@example.com', HTTP_MAX_WAIT_MS: 30000 },
+      logger: createLogger(
+        { level: 'info', nodeEnv: 'test', secrets: {} },
+        out.stream,
+      ),
+      sources,
+      version: '0.0.0',
+      dispatcher: agent,
+    })
+  }
+
+  function releaseConnects() {
+    holding = false
+    for (const { connect } of held.splice(0)) connect()
+  }
+
+  function refuseConnects() {
+    holding = false
+    for (const { callback } of held.splice(0)) {
+      const error = new Error('connect ECONNREFUSED 127.0.0.1')
+      callback(Object.assign(error, { code: 'ECONNREFUSED' }), null)
+    }
+  }
+
+  function state() {
+    return { connects, arrivals: [...arrivals], sleepers: clock.sleepers() }
+  }
+
+  async function drained(pending: ReturnType<ReturnType<typeof paced>['get']>) {
+    await (await pending).body.dump()
+  }
+
+  test('three calls on a cold connection reach the server one period apart', async () => {
+    const http = paced()
+    const calls = [1, 2, 3].map(() => drained(http.get('paced', `${base}/x`)))
+    await expect
+      .poll(state)
+      .toEqual({ connects: 1, arrivals: [], sleepers: [2000, 4000] })
+
+    clock.advanceTo(2000)
+    await expect
+      .poll(state)
+      .toEqual({ connects: 1, arrivals: [], sleepers: [4000, 6000] })
+    clock.advanceTo(4000)
+    await expect
+      .poll(state)
+      .toEqual({ connects: 1, arrivals: [], sleepers: [6000, 8000] })
+
+    releaseConnects()
+    await expect.poll(() => arrivals).toEqual([4000])
+    clock.advanceTo(6000)
+    await expect.poll(() => arrivals).toEqual([4000, 6000])
+    clock.advanceTo(8000)
+    await expect.poll(() => arrivals).toEqual([4000, 6000, 8000])
+    await Promise.all(calls)
+  })
+
+  test('a call made right after a slow first connection waits one period from the send', async () => {
+    const http = paced()
+    const first = drained(http.get('paced', `${base}/x`))
+    await expect.poll(() => connects).toBe(1)
+    clock.advanceTo(3900)
+    releaseConnects()
+    await first
+    expect(arrivals).toEqual([3900])
+
+    const second = drained(http.get('paced', `${base}/x`))
+    await expect
+      .poll(() => ({ arrivals: [...arrivals], sleepers: clock.sleepers() }))
+      .toEqual({ arrivals: [3900], sleepers: [5900] })
+    clock.advanceTo(5900)
+    await second
+    expect(arrivals).toEqual([3900, 5900])
+  })
+
+  test('a request counts from when it was written, not from when it was answered', async () => {
+    holding = false
+    const http = paced()
+    const first = drained(http.get('paced', `${base}/held`))
+    await expect.poll(() => arrivals).toEqual([0])
+
+    clock.advanceTo(1500)
+    const second = drained(http.get('paced', `${base}/x`))
+    await expect.poll(() => clock.sleepers()).toEqual([2000])
+    for (const answer of answerHeld.splice(0)) answer()
+    await first
+    clock.advanceTo(2000)
+    await second
+    expect(arrivals).toEqual([0, 2000])
+  })
+
+  test('a connection that fails does not block the callers behind it', async () => {
+    const http = paced()
+    const post: Promise<unknown> = http
+      .request('paced', `${base}/x`, { method: 'POST', body: '{}' })
+      .catch((caught: unknown) => caught)
+    const get = drained(http.get('paced', `${base}/x`))
+    await expect
+      .poll(state)
+      .toEqual({ connects: 1, arrivals: [], sleepers: [2000] })
+
+    clock.advanceTo(1000)
+    refuseConnects()
+    const error = await post
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ networkCode: 'ECONNREFUSED' })
+
+    clock.advanceTo(2000)
+    await expect
+      .poll(state)
+      .toEqual({ connects: 1, arrivals: [], sleepers: [3000] })
+    clock.advanceTo(3000)
+    await get
+    expect(arrivals).toEqual([3000])
+  })
+
+  test('an aborted call does not block the callers behind it', async () => {
+    const http = paced()
+    const controller = new AbortController()
+    const first: Promise<unknown> = http
+      .get('paced', `${base}/x`, { signal: controller.signal })
+      .catch((caught: unknown) => caught)
+    const second = drained(http.get('paced', `${base}/x`))
+    await expect
+      .poll(state)
+      .toEqual({ connects: 1, arrivals: [], sleepers: [2000] })
+
+    clock.advanceTo(1000)
+    controller.abort()
+    expect(await first).toMatchObject({ name: 'AbortError' })
+    releaseConnects()
+
+    clock.advanceTo(2000)
+    await expect
+      .poll(() => ({ arrivals: [...arrivals], sleepers: clock.sleepers() }))
+      .toEqual({ arrivals: [], sleepers: [3000] })
+    clock.advanceTo(3000)
+    await second
+    expect(arrivals).toEqual([3000])
   })
 })

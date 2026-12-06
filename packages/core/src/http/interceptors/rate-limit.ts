@@ -34,17 +34,25 @@ type Attempt = {
   ctx: CallContext
   limiter: Limiter
   clock: Clock
-  policy: string | undefined
+  reserved: Reserved
   startedAt: number
 }
 
 class ObservingHandler extends DelegatingHandler {
   #done = false
+  #sent = false
   readonly #attempt: Attempt
 
   constructor(inner: Dispatcher.DispatchHandler, attempt: Attempt) {
     super(inner)
     this.#attempt = attempt
+  }
+
+  #markSent() {
+    if (this.#sent) return
+    this.#sent = true
+    const { limiter, clock, reserved } = this.#attempt
+    limiter.sent(reserved, clock.now())
   }
 
   #log(status: number | null, policy: string | undefined, extra = {}) {
@@ -64,12 +72,18 @@ class ObservingHandler extends DelegatingHandler {
     })
   }
 
+  override onRequestStart(controller: Controller, context: unknown): void {
+    this.#markSent()
+    super.onRequestStart(controller, context)
+  }
+
   override onResponseStart(
     controller: Controller,
     statusCode: number,
     headers: Headers,
     statusMessage?: string,
   ): void {
+    this.#markSent()
     if (statusCode >= 200 && !this.#done) {
       const { ctx, limiter, clock } = this.#attempt
       const policy = limiter.observe(ctx.source, ctx.endpoint, {
@@ -77,14 +91,15 @@ class ObservingHandler extends DelegatingHandler {
         headers,
         nowMs: clock.now(),
       })
-      this.#log(statusCode, policy ?? this.#attempt.policy)
+      this.#log(statusCode, policy ?? this.#attempt.reserved.policy)
     }
     super.onResponseStart(controller, statusCode, headers, statusMessage)
   }
 
   override onResponseError(controller: Controller, error: Error): void {
+    this.#markSent()
     if (!this.#done) {
-      this.#log(null, this.#attempt.policy, {
+      this.#log(null, this.#attempt.reserved.policy, {
         errorCode: errorCode(error),
       })
     }
@@ -111,7 +126,7 @@ export function rateLimitInterceptor({
             ctx,
             limiter,
             clock,
-            policy: reserved.policy,
+            reserved,
             startedAt: clock.now(),
           })
           try {
