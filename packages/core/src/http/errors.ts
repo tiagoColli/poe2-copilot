@@ -83,6 +83,18 @@ export class HttpNetworkError extends HttpClientError {
   }
 }
 
+export class HttpOriginError extends HttpClientError {
+  override name = 'HttpOriginError'
+  readonly code = 'POE2_HTTP_ORIGIN'
+  /** The origin the source is pinned to. The refused URL is not kept. */
+  readonly origin: string
+
+  constructor(source: string, origin: string) {
+    super(source, `${source}: request refused, the URL is not on ${origin}`)
+    this.origin = origin
+  }
+}
+
 export class HttpRequestError extends HttpClientError {
   override name = 'HttpRequestError'
   readonly code = 'POE2_HTTP_REQUEST'

@@ -18,6 +18,7 @@ import type { Clock } from './context.ts'
 import {
   HttpAuthError,
   HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
@@ -40,6 +41,7 @@ const sources = {
     endpointCacheTtlMs: { leagues: HOUR },
   },
   nottl: { rules: RULES },
+  pinned: { rules: RULES, cacheTtlMs: TTL, origin: 'https://s.test' },
 } satisfies Record<string, SourceSettings>
 
 type Source = keyof typeof sources
@@ -799,6 +801,18 @@ describe('keys, context and secrets', () => {
     expect(error).toBeInstanceOf(HttpRequestError)
     expect((error as Error).message).toBe('nope: unknown HTTP source')
     expect(store.calls).toEqual([])
+  })
+
+  test('getCached refuses another origin with no store call', async () => {
+    reply('/list', 200)
+    const error: unknown = await client
+      .getCached('pinned', `${ORIGIN}/list`)
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(store.calls).toEqual([])
+    expect(seen).toEqual([])
+    await client.getCached('fast', `${ORIGIN}/list`)
+    expect(seen).toHaveLength(1)
   })
 
   test('an invalid URL throws HttpRequestError without the token', async () => {

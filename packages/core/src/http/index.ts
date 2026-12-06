@@ -24,6 +24,7 @@ export {
   HttpAuthError,
   HttpClientError,
   HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,

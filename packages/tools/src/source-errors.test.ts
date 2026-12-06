@@ -3,6 +3,7 @@ import {
   HttpAuthError,
   HttpClientError,
   HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
@@ -77,6 +78,7 @@ const mapped: Record<string, { error: Error; text: string }> = {
 
 const notMapped: Record<string, Error> = {
   HttpRequestError: new HttpRequestError('nope', 'nope: unknown HTTP source'),
+  HttpOriginError: new HttpOriginError('poe-ninja', 'https://poe.ninja'),
 }
 
 function exportedSubclasses(

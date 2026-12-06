@@ -7,6 +7,7 @@ import { createHttpClient, type HttpClient } from './client.ts'
 import {
   HttpAuthError,
   HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
@@ -23,6 +24,10 @@ const sources = {
   ninja: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   tight: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }], maxWaitMs: 2000 },
   pair: { rules: [{ hits: 2, periodS: 8, restrictS: 0 }] },
+  pinned: {
+    rules: [{ hits: 1, periodS: 2, restrictS: 0 }],
+    origin: 'https://s.test',
+  },
 } satisfies Record<string, SourceSettings>
 
 type Source = keyof typeof sources
@@ -754,5 +759,138 @@ describe('send time', () => {
     expect(seen.map(s => s.at)).toEqual([0, 0, 0, 0])
     await ok(more[3] ?? Promise.reject(new Error('no fourth call')), 11000)
     expect(seen.map(s => s.at)).toEqual([0, 0, 0, 0, 11000])
+  })
+})
+
+describe('origin pin', () => {
+  const PINNED = 'https://s.test'
+  let dispatched: { origin: string; path: string; at: number }[]
+  let http: HttpClient<Source>
+
+  beforeEach(() => {
+    dispatched = []
+    http = clientOn((options, handler) => {
+      dispatched.push({
+        origin: String(options.origin),
+        path: options.path,
+        at: Date.now(),
+      })
+      return agent.dispatch(options, handler)
+    })
+  })
+
+  function answer(origin: string, path: string, method = 'GET') {
+    agent.get(origin).intercept({ path, method }).reply(200, 'ok')
+  }
+
+  test.each([
+    ['https://s.test/list?x=1', '/list?x=1'],
+    ['https://S.TEST:443/list', '/list'],
+    ['https://s.test\\@evil.test/list', '/@evil.test/list'],
+    ['https://s.test#@evil.test/', '/'],
+  ])('%s is sent to the pinned origin', async (url, path) => {
+    answer(PINNED, path)
+    await ok(http.get('pinned', url))
+    expect(dispatched).toEqual([{ origin: PINNED, path, at: 0 }])
+  })
+
+  test.each([
+    ['another scheme', 'http://s.test/list'],
+    ['another port', 'https://s.test:8443/list'],
+    ['a subdomain', 'https://api.s.test/list'],
+    [
+      'a host that starts with the pinned name',
+      'https://s.test.evil.test/list',
+    ],
+    ['an encoded dot in the host', 'https://s.test%2eevil.test/x'],
+    ['the pinned name as userinfo', 'https://s.test@evil.test/list'],
+    ['a trailing dot', 'https://s.test./list'],
+  ])(
+    '%s is refused with HttpOriginError and nothing is dispatched',
+    async (_name, url) => {
+      const error = await failure(http.get('pinned', url))
+      expect(error).toBeInstanceOf(HttpOriginError)
+      expect(dispatched).toEqual([])
+    },
+  )
+
+  test('a URL object on another origin is refused', async () => {
+    const error = await failure(
+      http.get('pinned', new URL('https://evil.test/list')),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(dispatched).toEqual([])
+  })
+
+  test('a POST to another origin is refused', async () => {
+    const error = await failure(
+      http.request('pinned', 'https://evil.test/list', {
+        method: 'POST',
+        body: '{}',
+      }),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(dispatched).toEqual([])
+  })
+
+  test('the error names the source and the pinned origin', async () => {
+    const error = await failure(http.get('pinned', 'http://s.test/list'))
+    expect(error).toMatchObject({
+      name: 'HttpOriginError',
+      code: 'POE2_HTTP_ORIGIN',
+      source: 'pinned',
+      origin: PINNED,
+    })
+  })
+
+  test('no part of the refused URL is in the error', async () => {
+    const error = await failure(
+      http.get(
+        'pinned',
+        'https://tok-u:tok-p@evil.test/tok-path?k=tok-q#tok-f',
+      ),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    const err = error as Error
+    const dump = [
+      err.message,
+      err.stack,
+      JSON.stringify(err),
+      JSON.stringify(Object.entries(err)),
+      String(err.cause),
+    ].join(' ')
+    expect(dump).not.toContain('tok-')
+    expect(dump).not.toContain('evil.test')
+    expect(err).not.toHaveProperty('url')
+  })
+
+  test('a source without an origin is not pinned', async () => {
+    answer('https://one.test', '/a')
+    answer('https://two.test', '/a')
+    await ok(http.get('fast', 'https://one.test/a'))
+    await ok(http.get('fast', 'https://two.test/a'))
+    expect(dispatched.map(d => d.origin)).toEqual([
+      'https://one.test',
+      'https://two.test',
+    ])
+  })
+
+  test('a refusal reserves no rate-limit slot', async () => {
+    answer(PINNED, '/list')
+    const refused = await failure(http.get('pinned', 'https://evil.test/list'))
+    expect(refused).toBeInstanceOf(HttpOriginError)
+    await ok(http.get('pinned', `${PINNED}/list`))
+    expect(dispatched).toEqual([{ origin: PINNED, path: '/list', at: 0 }])
+  })
+
+  test('an unknown source and a URL that does not parse are still request errors', async () => {
+    const unknown = await failure(
+      http.get('nope' as Source, 'https://evil.test/list'),
+    )
+    expect(unknown).toBeInstanceOf(HttpRequestError)
+    expect((unknown as Error).message).toBe('nope: unknown HTTP source')
+    const invalid = await failure(http.get('pinned', 'not a url'))
+    expect(invalid).toBeInstanceOf(HttpRequestError)
+    expect((invalid as Error).message).toBe('pinned: invalid URL')
   })
 })

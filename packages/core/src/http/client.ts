@@ -12,7 +12,12 @@ import {
 import { cachedGet } from './cache.ts'
 import { fetchedAtFrom } from './cache-policy.ts'
 import type { HttpCacheStore } from './cache-store.ts'
-import { HttpAuthError, HttpRequestError, HttpStatusError } from './errors.ts'
+import {
+  HttpAuthError,
+  HttpOriginError,
+  HttpRequestError,
+  HttpStatusError,
+} from './errors.ts'
 import { rateLimitInterceptor } from './interceptors/rate-limit.ts'
 import { userAgentInterceptor } from './interceptors/user-agent.ts'
 import { createLimiter } from './limiter.ts'
@@ -114,11 +119,15 @@ function resolveTarget(
   if (!Object.hasOwn(sources, source)) {
     throw new HttpRequestError(source, `${source}: unknown HTTP source`)
   }
-  try {
-    return new URL(url)
-  } catch {
+  const target = URL.parse(url)
+  if (target === null) {
     throw new HttpRequestError(source, `${source}: invalid URL`)
   }
+  const origin = sources[source]?.origin
+  if (origin !== undefined && target.origin !== origin) {
+    throw new HttpOriginError(source, origin)
+  }
+  return target
 }
 
 export function userAgent(version: string, contact: string): string {
