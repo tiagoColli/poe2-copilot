@@ -92,6 +92,7 @@ afterEach(async () => {
 function source(name: string, endpointNames: string[]) {
   return defineSource({
     name,
+    origin: base,
     rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
     cacheTtlMs: 300_000,
     endpoints: Object.fromEntries(
@@ -354,6 +355,7 @@ describe('runRecord', () => {
     await new Promise(resolve => closed.close(resolve))
     const adapter = defineSource({
       name: 's',
+      origin: `http://127.0.0.1:${String(port)}`,
       rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
       cacheTtlMs: 0,
       endpoints: {
@@ -455,6 +457,7 @@ describe('runRecord: a POST endpoint', () => {
   function searchAdapter() {
     return defineSource({
       name: 'finder',
+      origin: base,
       rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
       cacheTtlMs: 300_000,
       endpoints: {

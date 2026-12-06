@@ -25,6 +25,7 @@ function endpoint(cacheTtlMs?: number) {
 function adapter<const N extends string>(name: N) {
   return defineSource({
     name,
+    origin: ORIGIN,
     rateLimit: { rules: RULES },
     cacheTtlMs: 300_000,
     endpoints: { x: endpoint() },
@@ -34,13 +35,20 @@ function adapter<const N extends string>(name: N) {
 describe('sourceSettings', () => {
   test('sourceSettings turns an adapter into the client’s source settings', () => {
     const settings = sourceSettings([adapter('a')])
-    expect(settings).toEqual({ a: { rules: RULES, cacheTtlMs: 300_000 } })
-    expect(Object.keys(settings.a).sort()).toEqual(['cacheTtlMs', 'rules'])
+    expect(settings).toEqual({
+      a: { origin: ORIGIN, rules: RULES, cacheTtlMs: 300_000 },
+    })
+    expect(Object.keys(settings.a).sort()).toEqual([
+      'cacheTtlMs',
+      'origin',
+      'rules',
+    ])
   })
 
   test('an endpoint TTL becomes an endpointCacheTtlMs entry, 0 included', () => {
     const source = defineSource({
       name: 'a',
+      origin: ORIGIN,
       rateLimit: { rules: RULES },
       cacheTtlMs: 300_000,
       endpoints: { x: endpoint(3_600_000), y: endpoint(0), z: endpoint() },
@@ -55,6 +63,7 @@ describe('sourceSettings', () => {
   test('a rate-limit maxWaitMs is passed on', () => {
     const source = defineSource({
       name: 'a',
+      origin: ORIGIN,
       rateLimit: { rules: RULES, maxWaitMs: 2000 },
       cacheTtlMs: 300_000,
       endpoints: { x: endpoint() },
@@ -65,6 +74,7 @@ describe('sourceSettings', () => {
   test('a source TTL of 0 means not cached', () => {
     const source = defineSource({
       name: 'a',
+      origin: ORIGIN,
       rateLimit: { rules: RULES },
       cacheTtlMs: 0,
       endpoints: { x: endpoint() },
@@ -145,6 +155,7 @@ describe('sourceSettings', () => {
   ])('%s is refused', (_name, rateLimit, message) => {
     const source = defineSource({
       name: 'a',
+      origin: ORIGIN,
       rateLimit,
       cacheTtlMs: 300_000,
       endpoints: { x: endpoint() },
@@ -157,6 +168,7 @@ describe('sourceSettings', () => {
     ttl => {
       const onSource = defineSource({
         name: 'a',
+        origin: ORIGIN,
         rateLimit: { rules: RULES },
         cacheTtlMs: ttl,
         endpoints: { x: endpoint() },
@@ -166,6 +178,7 @@ describe('sourceSettings', () => {
       )
       const onEndpoint = defineSource({
         name: 'a',
+        origin: ORIGIN,
         rateLimit: { rules: RULES },
         cacheTtlMs: 300_000,
         endpoints: { x: endpoint(ttl) },
@@ -179,6 +192,7 @@ describe('sourceSettings', () => {
   test('a POST endpoint adds no endpoint TTL', () => {
     const source = defineSource({
       name: 'a',
+      origin: ORIGIN,
       rateLimit: { rules: RULES },
       cacheTtlMs: 300_000,
       endpoints: {
@@ -195,6 +209,62 @@ describe('sourceSettings', () => {
     expect(sourceSettings([source]).a.endpointCacheTtlMs).toEqual({
       x: 3_600_000,
     })
+  })
+
+  function withOrigin(origin: unknown) {
+    return { ...adapter('a'), origin: origin as string }
+  }
+
+  test.each([
+    'https://poe.ninja',
+    'http://127.0.0.1:8080',
+    'http://localhost:3000',
+  ])("an adapter's origin %s is copied into its settings", origin => {
+    expect(sourceSettings([withOrigin(origin)]).a.origin).toBe(origin)
+  })
+
+  test.each([
+    ['a trailing slash', 'https://poe.ninja/'],
+    ['a path', 'https://poe.ninja/poe2'],
+    ['a query', 'https://poe.ninja?x'],
+    ['a fragment', 'https://poe.ninja#x'],
+    ['plain http', 'http://poe.ninja'],
+    ['upper case', 'https://POE.ninja'],
+    ['the default port written out', 'https://poe.ninja:443'],
+    ['userinfo', 'https://user:tok-pw@poe.ninja'],
+    ['a bare host', 'poe.ninja'],
+    ['an empty string', ''],
+    ['no scheme', '//poe.ninja'],
+    ['no host', 'https://'],
+    ['a file URL', 'file:///etc'],
+    ['no origin at all', undefined],
+    ['a URL object', new URL('https://poe.ninja')],
+  ])('an origin with %s is refused', (_name, origin) => {
+    const error = (() => {
+      try {
+        sourceSettings([withOrigin(origin)])
+      } catch (caught) {
+        return caught
+      }
+      return undefined
+    })()
+    expect(error).toEqual(
+      new Error('a: origin must be an origin such as https://example.com'),
+    )
+    expect(JSON.stringify([(error as Error).stack, error])).not.toContain(
+      'tok-pw',
+    )
+  })
+
+  test('an adapter without an origin does not compile', () => {
+    // @ts-expect-error an adapter needs an origin
+    const source = defineSource({
+      name: 'a',
+      rateLimit: { rules: RULES },
+      cacheTtlMs: 300_000,
+      endpoints: { x: endpoint() },
+    })
+    expect(() => sourceSettings([source])).toThrow(/origin must be an origin/)
   })
 
   test('no adapters give no settings', () => {

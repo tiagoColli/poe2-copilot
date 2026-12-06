@@ -3,6 +3,7 @@ import {
   createLogger,
   HttpAuthError,
   HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
@@ -26,6 +27,7 @@ import { z } from 'zod'
 import { defineEndpoint, defineSource, sourceSettings } from './define.ts'
 import { SourceResponseError, SourceSchemaError } from './errors.ts'
 import { fetchSource, type SourceHttp } from './fetch.ts'
+import { createSources } from './sources.ts'
 
 const ORIGIN = 'https://s.test'
 const MINUTE = 60_000
@@ -71,18 +73,21 @@ function endpoints() {
 
 const demo = defineSource({
   name: 'demo',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
   cacheTtlMs: 5 * MINUTE,
   endpoints: endpoints(),
 })
 const slow = defineSource({
   name: 'slow',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   cacheTtlMs: 5 * MINUTE,
   endpoints: endpoints(),
 })
 const tight = defineSource({
   name: 'tight',
+  origin: ORIGIN,
   rateLimit: {
     rules: [{ hits: 1, periodS: 10, restrictS: 0 }],
     maxWaitMs: 2000,
@@ -92,12 +97,28 @@ const tight = defineSource({
 })
 const other = defineSource({
   name: 'other',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
   cacheTtlMs: 5 * MINUTE,
   endpoints: endpoints(),
 })
 
-const sources = sourceSettings([demo, slow, tight])
+const LOCAL = 'http://127.0.0.1:8080'
+const local = defineSource({
+  name: 'local',
+  origin: LOCAL,
+  rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
+  cacheTtlMs: 0,
+  endpoints: {
+    list: defineEndpoint({
+      params: z.object({}),
+      url: () => `${LOCAL}/list`,
+      response: z.array(row),
+    }),
+  },
+})
+
+const sources = sourceSettings([demo, slow, tight, local])
 type Source = keyof typeof sources
 
 let agent: MockAgent
@@ -532,22 +553,90 @@ describe('fetchSource: caller mistakes', () => {
   })
 
   test('plain http is accepted for a server on this machine', async () => {
-    const local = defineSource({
-      ...demo,
-      endpoints: {
-        list: defineEndpoint({
-          params: z.object({}),
-          url: () => 'http://127.0.0.1:8080/list',
-          response: z.array(row),
-        }),
-      },
-    })
     agent
-      .get('http://127.0.0.1:8080')
+      .get(LOCAL)
       .intercept({ path: '/list', method: 'GET' })
       .reply(200, JSON.stringify(GOOD))
     const result = await settle(fetchSource(http, local, 'list', {}))
     expect(result).toMatchObject({ ok: true, value: { data: GOOD } })
+  })
+})
+
+describe('fetchSource: the origin pin', () => {
+  function elsewhere(origin: string) {
+    const pool = agent.get(origin)
+    pool.intercept({ path: () => true, method: () => true }).reply(200, '[]')
+    return pool
+  }
+
+  function aimedAt(url: string) {
+    return defineSource({
+      ...demo,
+      endpoints: {
+        list: defineEndpoint({
+          params: z.object({}),
+          url: () => url,
+          response: z.array(row),
+        }),
+      },
+    })
+  }
+
+  test('a param that moves the host is refused before any request', async () => {
+    const tailed = defineSource({
+      ...demo,
+      endpoints: {
+        tail: defineEndpoint({
+          params: z.object({ tail: z.string() }),
+          url: params => `${ORIGIN}${params.tail}`,
+          response: z.array(row),
+        }),
+      },
+    })
+    reply('/x', 200)
+    elsewhere('https://s.test.evil.test')
+    const sent = await settle(fetchSource(http, tailed, 'tail', { tail: '/x' }))
+    expect(sent).toMatchObject({ ok: true, value: { data: GOOD } })
+    const error = await failure(
+      fetchSource(http, tailed, 'tail', { tail: '.evil.test/x' }),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(dispatched).toHaveLength(1)
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test("an adapter object aimed at another origin is refused by the client's own pin", async () => {
+    elsewhere('https://evil.test')
+    const moved = defineSource({
+      ...aimedAt('https://evil.test/list'),
+      origin: 'https://evil.test',
+    })
+    const direct = await failure(fetchSource(http, moved, 'list', {}))
+    const bound = await failure(createSources(http).fetch(moved, 'list', {}))
+    for (const error of [direct, bound]) {
+      expect(error).toBeInstanceOf(HttpOriginError)
+      expect(error).toMatchObject({ source: 'demo', origin: ORIGIN })
+    }
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test('a redirect to another origin is not followed', async () => {
+    elsewhere('https://evil.test')
+    reply('/list', 302, '', { headers: { location: 'https://evil.test/' } })
+    const error = await failure(fetchSource(http, demo, 'list', {}))
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 302 })
+    expect(dispatched).toHaveLength(1)
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test('a pinned https adapter cannot reach plain http on this machine', async () => {
+    elsewhere(LOCAL)
+    const error = await failure(
+      fetchSource(http, aimedAt(`${LOCAL}/list`), 'list', {}),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(agent.pendingInterceptors()).toHaveLength(1)
   })
 })
 

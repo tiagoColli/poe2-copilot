@@ -26,6 +26,7 @@ const ORIGIN = 'https://s.test'
 
 const demo = defineSource({
   name: 'demo',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
   cacheTtlMs: 300_000,
   endpoints: {
