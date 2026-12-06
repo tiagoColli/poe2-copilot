@@ -116,6 +116,28 @@ const dbNow = defineTool({
   },
 })
 
+const dbSleep = defineTool({
+  name: 'db-sleep',
+  description: 'Runs one statement that sleeps in the database.',
+  input: z.object({ seconds: z.number() }),
+  handler: async ({ seconds }, ctx) => {
+    await requireDb(ctx).execute(sql`select pg_sleep(${seconds})`)
+    return { slept: seconds }
+  },
+})
+
+const dbSetting = defineTool({
+  name: 'db-setting',
+  description: 'Reads the statement timeout of its database connection.',
+  input: z.object({}),
+  handler: async (_input, ctx) => {
+    const result = await requireDb(ctx).execute<{ statement_timeout: string }>(
+      sql`show statement_timeout`,
+    )
+    return { statementTimeout: result.rows[0]?.statement_timeout }
+  },
+})
+
 export const SECRET_DETAIL = 'postgres://u:secret-detail-7@h/db'
 
 const fails = defineTool({
@@ -265,6 +287,8 @@ export const testRegistry = createRegistry([
   fetchDemo,
   postDemo,
   dbNow,
+  dbSleep,
+  dbSetting,
   throwsSource,
   catchesSource,
 ])

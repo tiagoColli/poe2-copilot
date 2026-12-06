@@ -175,6 +175,30 @@ describe('a job uses the worker’s runtime', () => {
     },
   })
 
+  const sleeping = defineJob({
+    name: `w15-sleep-${randomBytes(4).toString('hex')}`,
+    description: 'Runs one statement that sleeps in the database.',
+    data: z.object({ seconds: z.number() }),
+    retry: { retryLimit: 0 },
+    handler: async ({ seconds }, ctx) => {
+      await ctx.db.execute(sql`select pg_sleep(${seconds})`)
+    },
+  })
+
+  const setting = defineJob({
+    name: `w15-setting-${randomBytes(4).toString('hex')}`,
+    description: 'Writes the statement timeout of its database connection.',
+    data: z.object({}),
+    retry: { retryLimit: 0 },
+    handler: async (_data, ctx) => {
+      const shown = await ctx.db.execute<{ statement_timeout: string }>(
+        sql`show statement_timeout`,
+      )
+      const note = `statement_timeout:${String(shown.rows[0]?.statement_timeout)}`
+      await ctx.db.execute(sql`insert into ${notes} (note) values (${note})`)
+    },
+  })
+
   function counting() {
     const state = { built: 0, closed: 0, onClose: () => Promise.resolve() }
     const createCounted: typeof createRuntime = options => {
@@ -208,7 +232,7 @@ describe('a job uses the worker’s runtime', () => {
       root,
       destination: out.stream,
       stderr: message => errors.push(message),
-      jobs: createJobList([fetching]),
+      jobs: createJobList([fetching, sleeping, setting]),
       createRuntime: createCounted,
     })
     if (result.code !== 0) throw new Error(errors.join('\n'))
@@ -289,6 +313,52 @@ describe('a job uses the worker’s runtime', () => {
     expect(await savedNotes()).toEqual(['slow:a:200'])
     expect(notesAtRuntimeClose).toEqual([['slow:a:200']])
     expect(state).toMatchObject({ built: 1, closed: 1 })
+  }, 30_000)
+
+  test('a job whose query hangs fails inside the bound and the next job runs', async () => {
+    const { result, out } = await worker(options =>
+      testRuntime(
+        { ...options, dbStatementTimeoutMs: 300 },
+        { demo: source.base },
+      ),
+    )
+    const runs = () => out.lines().filter(line => line.msg === 'job run')
+    try {
+      await sendJob(sender, sleeping, { seconds: 2 })
+      await expect.poll(runs, { timeout: 15_000 }).toHaveLength(1)
+      const [failed] = runs()
+      expect(failed).toMatchObject({ outcome: 'failed' })
+      expect(failed?.durationMs).toBeGreaterThanOrEqual(295)
+      expect(failed?.durationMs).toBeLessThan(2000)
+      expect(out.lines()).toContainEqual(
+        expect.objectContaining({
+          msg: 'job failed',
+          err: expect.objectContaining({
+            message: expect.stringContaining(
+              'canceling statement due to statement timeout',
+            ) as string,
+          }) as unknown,
+        }),
+      )
+      await sendJob(sender, setting, {})
+      await expect
+        .poll(savedNotes, { timeout: 15_000 })
+        .toEqual(['statement_timeout:300ms'])
+    } finally {
+      await result.close()
+    }
+  }, 30_000)
+
+  test('the worker’s connections carry the 60 s statement timeout', async () => {
+    const { result } = await worker(counting().createCounted)
+    try {
+      await sendJob(sender, setting, {})
+      await expect
+        .poll(savedNotes, { timeout: 15_000 })
+        .toEqual(['statement_timeout:1min'])
+    } finally {
+      await result.close()
+    }
   }, 30_000)
 
   test('a started line that cannot be written stops the runner and closes the runtime once', async () => {

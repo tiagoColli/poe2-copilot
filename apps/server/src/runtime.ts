@@ -24,6 +24,8 @@ export const FALLBACK_TIMEOUT_MS = 500
 export const DB_CONNECT_TIMEOUT_MS = 5000
 /** How long `close()` waits for the pool before it goes on without it. */
 export const DB_CLOSE_TIMEOUT_MS = 5000
+/** How long one statement may run before Postgres cancels it. */
+export const DB_STATEMENT_TIMEOUT_MS = 15_000
 
 export type RuntimeOptions = {
   config: Pick<Config, 'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL'>
@@ -31,6 +33,7 @@ export type RuntimeOptions = {
   adapters?: readonly SourceAdapter[]
   dbConnectTimeoutMs?: number
   dbCloseTimeoutMs?: number
+  dbStatementTimeoutMs?: number
 }
 
 /** What one process shares between every tool call and every job. */
@@ -97,6 +100,7 @@ export function createRuntime({
   adapters = defaultAdapters,
   dbConnectTimeoutMs = DB_CONNECT_TIMEOUT_MS,
   dbCloseTimeoutMs = DB_CLOSE_TIMEOUT_MS,
+  dbStatementTimeoutMs = DB_STATEMENT_TIMEOUT_MS,
 }: RuntimeOptions): Runtime {
   const settings = sourceSettings(adapters)
   const url = config.DATABASE_URL
@@ -106,6 +110,7 @@ export function createRuntime({
       : createDb(url, {
           onError: poolErrorLogger(url, logger),
           connectTimeoutMs: dbConnectTimeoutMs,
+          statementTimeoutMs: dbStatementTimeoutMs,
         })
   const memory = createMemoryHttpCacheStore()
   const store =

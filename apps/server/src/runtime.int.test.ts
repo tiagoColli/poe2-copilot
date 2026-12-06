@@ -15,6 +15,7 @@ import {
   expect,
   test,
 } from 'vitest'
+import type { RuntimeOptions } from './runtime.ts'
 import { start, type StartResult } from './start.ts'
 import { closed, collect, waitForLine } from './test-process.ts'
 import {
@@ -84,7 +85,10 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true })
 })
 
-async function serve(database: string): Promise<Started> {
+async function serve(
+  database: string,
+  runtimeOverrides: Partial<RuntimeOptions> = {},
+): Promise<Started> {
   const errors: string[] = []
   const result = await start({
     env: {
@@ -100,7 +104,10 @@ async function serve(database: string): Promise<Started> {
     stderr: message => errors.push(message),
     registry: testRegistry,
     createRuntime: runtimeOptions =>
-      testRuntime(runtimeOptions, { demo: source.base }),
+      testRuntime(
+        { ...runtimeOptions, ...runtimeOverrides },
+        { demo: source.base },
+      ),
   })
   if (result.code !== 0 || result.port === undefined) {
     throw new Error(`server did not start: ${errors.join('\n')}`)
@@ -152,6 +159,37 @@ describe('the runtime with a database', () => {
     })
     expect(source.seen).toHaveLength(1)
     expect(lines('http cache fallback')).toEqual([])
+  })
+
+  test('a tool whose query hangs answers Tool failed inside the bound and the next database tool works', async () => {
+    const server = await serve(url, { dbStatementTimeoutMs: 300 })
+    const startedAt = performance.now()
+    const hung = await call(server, 'db-sleep', { seconds: 2 })
+    const ms = performance.now() - startedAt
+    expect(hung.status).toBe(500)
+    expect(hung.body).toEqual({
+      error: 'tool_failed',
+      requestId: expect.any(String) as string,
+    })
+    expect(ms).toBeGreaterThanOrEqual(295)
+    expect(ms).toBeLessThan(2000)
+    expect(lines('tool failed')).toEqual([
+      expect.objectContaining({
+        err: expect.objectContaining({
+          message: expect.stringContaining(
+            'canceling statement due to statement timeout',
+          ) as string,
+        }) as unknown,
+      }),
+    ])
+    const next = await call(server, 'db-now', {})
+    expect(next.status).toBe(200)
+  })
+
+  test('the server’s connections carry the 15 s statement timeout', async () => {
+    const server = await serve(url)
+    const reply = await call(server, 'db-setting', {})
+    expect(reply.body.result).toEqual({ statementTimeout: '15s' })
   })
 
   test('a tool runs a query through ctx.db', async () => {

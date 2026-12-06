@@ -14,6 +14,9 @@ import {
   createRuntime as defaultCreateRuntime,
 } from './runtime.ts'
 
+/** How long one statement of a job may run before Postgres cancels it. */
+export const JOB_DB_STATEMENT_TIMEOUT_MS = 60_000
+
 export type WorkerOptions = {
   env: Record<string, string | undefined>
   root?: string | undefined
@@ -48,7 +51,11 @@ export async function startWorker({
       throw new ConfigError('DATABASE_URL is required to run the job worker')
     }
     const logger = createLogger(loggerSettings(config), destination)
-    const runtime = createRuntime({ config, logger })
+    const runtime = createRuntime({
+      config,
+      logger,
+      dbStatementTimeoutMs: JOB_DB_STATEMENT_TIMEOUT_MS,
+    })
     return await closeOnFailure(runtime, async () => {
       const { http, sources, db } = runtime
       if (db === undefined) {
