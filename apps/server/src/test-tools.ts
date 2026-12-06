@@ -24,26 +24,28 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { createRuntime, type Runtime, type RuntimeOptions } from './runtime.ts'
 
-function testAdapter<const N extends string>(name: N) {
+/** A test source pinned to `origin`, the base URL of a local source server. */
+export function testAdapter<const N extends string>(name: N, origin: string) {
   return defineSource({
     name,
+    origin,
     rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
     cacheTtlMs: 300_000,
     endpoints: {
       list: defineEndpoint({
-        params: z.object({ base: z.string() }),
-        url: params => `${params.base}/list`,
+        params: z.object({}),
+        url: () => `${origin}/list`,
         response: z.array(z.object({ id: z.string() })),
       }),
       slow: defineEndpoint({
-        params: z.object({ base: z.string() }),
-        url: params => `${params.base}/slow`,
+        params: z.object({}),
+        url: () => `${origin}/slow`,
         response: z.array(z.object({ id: z.string() })),
       }),
       search: defineEndpoint({
         method: 'POST',
-        params: z.object({ base: z.string(), q: z.string() }),
-        url: params => `${params.base}/search`,
+        params: z.object({ q: z.string() }),
+        url: () => `${origin}/search`,
         body: params => ({ query: params.q }),
         response: z.object({ ids: z.array(z.string()) }),
       }),
@@ -51,13 +53,19 @@ function testAdapter<const N extends string>(name: N) {
   })
 }
 
-export const demo = testAdapter('demo')
-export const demo2 = testAdapter('demo2')
-export const testAdapters = [demo, demo2] as const
+export type TestOrigins = { demo: string; demo2?: string }
+
+/** `demo` and `demo2`, each pinned to its origin. `demo2` defaults to `demo`'s. */
+export function testAdapters({ demo, demo2 = demo }: TestOrigins) {
+  return [testAdapter('demo', demo), testAdapter('demo2', demo2)] as const
+}
 
 /** The real runtime, over the test adapters instead of the real sources. */
-export function testRuntime(options: RuntimeOptions): Runtime {
-  return createRuntime({ ...options, adapters: testAdapters })
+export function testRuntime(
+  options: RuntimeOptions,
+  origins: TestOrigins,
+): Runtime {
+  return createRuntime({ ...options, adapters: testAdapters(origins) })
 }
 
 function testSources(ctx: ToolContext): Sources<'demo' | 'demo2'> {
@@ -73,21 +81,23 @@ const fetchDemo = defineTool({
     endpoint: z.enum(['list', 'slow']).default('list'),
   }),
   handler: async ({ base, source, endpoint }, ctx) => {
-    const adapter = source === 'demo' ? demo : demo2
-    const { data, cache } = await testSources(ctx).fetch(adapter, endpoint, {
-      base,
-    })
+    const adapter = testAdapter(source, base)
+    const { data, cache } = await testSources(ctx).fetch(adapter, endpoint, {})
     return { data, cache }
   },
 })
 
 const postDemo = defineTool({
   name: 'post-demo',
-  description: 'Calls the POST endpoint of the demo test source.',
-  input: z.object({ base: z.string(), q: z.string().default('x') }),
-  handler: async ({ base, q }, ctx) => {
-    const { data, cache } = await testSources(ctx).fetch(demo, 'search', {
-      base,
+  description: 'Calls the POST endpoint of a test source.',
+  input: z.object({
+    base: z.string(),
+    source: z.enum(['demo', 'demo2']).default('demo'),
+    q: z.string().default('x'),
+  }),
+  handler: async ({ base, source, q }, ctx) => {
+    const adapter = testAdapter(source, base)
+    const { data, cache } = await testSources(ctx).fetch(adapter, 'search', {
       q,
     })
     return { data, cache }

@@ -28,7 +28,7 @@ import {
   query as scratchQuery,
   type ScratchDatabase,
 } from './test-scratch-db.ts'
-import { demo, testRuntime } from './test-tools.ts'
+import { testAdapter, testRuntime } from './test-tools.ts'
 import { startWorker } from './worker.ts'
 
 loadEnvFile(process.env)
@@ -164,7 +164,11 @@ describe('a job uses the worker’s runtime', () => {
     handler: async ({ base, endpoint }, ctx) => {
       const sources: Sources<'demo'> = ctx.sources
       const http = ctx.http as HttpClient<string>
-      const { data } = await sources.fetch(demo, endpoint, { base })
+      const { data } = await sources.fetch(
+        testAdapter('demo', base),
+        endpoint,
+        {},
+      )
       const raw = await http.getCached('demo', `${base}/raw`)
       const note = `${endpoint}:${String(data[0]?.id)}:${String(raw.statusCode)}`
       await ctx.db.execute(sql`insert into ${notes} (note) values (${note})`)
@@ -175,7 +179,7 @@ describe('a job uses the worker’s runtime', () => {
     const state = { built: 0, closed: 0, onClose: () => Promise.resolve() }
     const createCounted: typeof createRuntime = options => {
       state.built += 1
-      const runtime = testRuntime(options)
+      const runtime = testRuntime(options, { demo: source.base })
       return {
         ...runtime,
         close: async () => {

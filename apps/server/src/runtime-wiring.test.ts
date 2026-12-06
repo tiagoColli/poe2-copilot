@@ -18,7 +18,7 @@ import {
   startSourceServer,
   type SourceServer,
 } from './test-source-server.ts'
-import { demo, testRegistry, testRuntime } from './test-tools.ts'
+import { testAdapter, testRegistry, testRuntime } from './test-tools.ts'
 
 const CLOSED_PORT_TIMEOUT = 15_000
 const CONTACT = 'dev@example.com'
@@ -45,6 +45,10 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true })
 })
 
+function pinnedRuntime(runtimeOptions: RuntimeOptions) {
+  return testRuntime(runtimeOptions, { demo: source.base })
+}
+
 function options(
   env: Record<string, string> = {},
   overrides: Partial<StartOptions> = {},
@@ -62,7 +66,7 @@ function options(
     destination: logs.stream,
     stderr: message => errors.push(message),
     registry: testRegistry,
-    createRuntime: testRuntime,
+    createRuntime: pinnedRuntime,
     ...overrides,
   }
 }
@@ -202,6 +206,7 @@ describe('a tool reaches a source through the runtime', () => {
   })
 
   test('two adapters with one name stop the start with exit code 1', async () => {
+    const demo = testAdapter('demo', source.base)
     const { state, createCounted } = counting(runtimeOptions =>
       createRuntime({ ...runtimeOptions, adapters: [demo, demo] }),
     )
@@ -252,22 +257,67 @@ describe('a tool reaches a source through the runtime', () => {
   test(
     'a source on a closed port answers could not be reached, and the next call works',
     async () => {
-      const server = await serve()
+      const closed = await closedPortUrl()
+      const server = await serve(
+        {},
+        {
+          createRuntime: runtimeOptions =>
+            testRuntime(runtimeOptions, { demo: source.base, demo2: closed }),
+        },
+      )
       const down = await call(server, 'post-demo', {
-        base: await closedPortUrl(),
+        base: closed,
+        source: 'demo2',
       })
       expect(down).toEqual({
         status: 422,
-        body: { error: 'tool_error', message: 'demo could not be reached' },
+        body: { error: 'tool_error', message: 'demo2 could not be reached' },
       })
       expect(lines('tool source error')).toEqual([
-        expect.objectContaining({ code: 'POE2_HTTP_NETWORK', source: 'demo' }),
+        expect.objectContaining({ code: 'POE2_HTTP_NETWORK', source: 'demo2' }),
       ])
       const up = await call(server, 'fetch-demo', { base: source.base })
       expect(up.status).toBe(200)
     },
     CLOSED_PORT_TIMEOUT,
   )
+
+  test('a tool aimed at another server answers Tool failed and that server sees no request, and the next call to the pinned server works', async () => {
+    const other = await startSourceServer()
+    try {
+      const server = await serve()
+      const refused = await call(server, 'fetch-demo', { base: other.base })
+      expect(refused.status).toBe(500)
+      expect(refused.body).toEqual({
+        error: 'tool_failed',
+        requestId: expect.any(String) as string,
+      })
+      expect(other.seen).toEqual([])
+      expect(source.seen).toEqual([])
+      const failed = lines('tool failed')
+      expect(failed).toEqual([
+        expect.objectContaining({
+          level: 50,
+          err: expect.objectContaining({
+            code: 'POE2_HTTP_ORIGIN',
+            source: 'demo',
+            origin: source.base,
+          }) as unknown,
+        }),
+      ])
+      expect(lines('tool source error')).toEqual([])
+      expect(logs.text()).not.toContain(other.base)
+
+      const next = await call(server, 'fetch-demo', { base: source.base })
+      expect(next).toEqual({
+        status: 200,
+        body: { result: { data: [{ id: 'a' }], cache: 'miss' } },
+      })
+      expect(other.seen).toEqual([])
+    } finally {
+      await other.close()
+    }
+  })
 })
 
 describe('the runtime’s lifetime in start()', () => {
@@ -275,7 +325,7 @@ describe('the runtime’s lifetime in start()', () => {
     const taken = createServer()
     await new Promise<void>(resolve => taken.listen(0, '127.0.0.1', resolve))
     const { port } = taken.address() as AddressInfo
-    const { state, createCounted } = counting(testRuntime)
+    const { state, createCounted } = counting(pinnedRuntime)
     try {
       const result = await start(
         options({ HTTP_PORT: String(port) }, { createRuntime: createCounted }),
@@ -293,7 +343,7 @@ describe('the runtime’s lifetime in start()', () => {
     await new Promise<void>(resolve => probe.listen(0, '127.0.0.1', resolve))
     const { port } = probe.address() as AddressInfo
     await new Promise(resolve => probe.close(resolve))
-    const { state, createCounted } = counting(testRuntime)
+    const { state, createCounted } = counting(pinnedRuntime)
     const result = await start(
       options(
         { HTTP_PORT: String(port) },
@@ -313,7 +363,7 @@ describe('the runtime’s lifetime in start()', () => {
   })
 
   test('close stops the server, then closes the runtime once', async () => {
-    const { state, createCounted } = counting(testRuntime)
+    const { state, createCounted } = counting(pinnedRuntime)
     const server = await serve({}, { createRuntime: createCounted })
     await call(server, 'fetch-demo', { base: source.base })
     const stoppedFirst: boolean[] = []
@@ -334,7 +384,7 @@ describe('the runtime’s lifetime in start()', () => {
       {
         createRuntime: runtimeOptions => {
           seen.push(runtimeOptions)
-          return testRuntime(runtimeOptions)
+          return pinnedRuntime(runtimeOptions)
         },
       },
     )
@@ -344,7 +394,7 @@ describe('the runtime’s lifetime in start()', () => {
   })
 
   test('a config error builds no runtime', async () => {
-    const { state, createCounted } = counting(testRuntime)
+    const { state, createCounted } = counting(pinnedRuntime)
     const result = await start(
       options({ LOG_LEVEL: 'nope' }, { createRuntime: createCounted }),
     )

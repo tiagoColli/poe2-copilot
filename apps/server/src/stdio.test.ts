@@ -253,9 +253,11 @@ describe('stdio server with the test tools', { timeout: 30_000 }, () => {
     await source.close()
   })
 
+  const originArgs = () => [`--demo=${source.base}`, `--demo2=${source.base}`]
+
   function spawnTestServer(args: string[] = []) {
     const child = tracked(
-      spawn(process.execPath, [testEntry, ...args], {
+      spawn(process.execPath, [testEntry, ...originArgs(), ...args], {
         cwd: repoRoot,
         env: childEnv({ LOG_LEVEL: 'info' }),
         stdio: ['pipe', 'pipe', 'pipe'],

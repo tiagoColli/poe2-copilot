@@ -6,7 +6,7 @@ import {
 import {
   appVersion,
   createLogger,
-  HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   type Logger,
 } from '@poe2/core'
@@ -30,7 +30,7 @@ import {
   startSourceServer,
   type SourceServer,
 } from './test-source-server.ts'
-import { demo, testAdapters } from './test-tools.ts'
+import { testAdapter, testAdapters } from './test-tools.ts'
 
 const CLOSED_PORT_TIMEOUT = 15_000
 const CONTACT = 'dev@example.com'
@@ -59,9 +59,11 @@ afterEach(async () => {
   await source.close()
 })
 
+const demo = () => testAdapter('demo', source.base)
+
 function runtime(
   databaseUrl?: string,
-  adapters = testAdapters,
+  adapters = testAdapters({ demo: source.base }),
   timeouts: Pick<
     RuntimeOptions,
     'dbConnectTimeoutMs' | 'dbCloseTimeoutMs'
@@ -86,12 +88,8 @@ function demoSources(built: Runtime): Sources<'demo'> {
 }
 
 async function fetchTwice(built: Runtime) {
-  const first = await demoSources(built).fetch(demo, 'list', {
-    base: source.base,
-  })
-  const second = await demoSources(built).fetch(demo, 'list', {
-    base: source.base,
-  })
+  const first = await demoSources(built).fetch(demo(), 'list', {})
+  const second = await demoSources(built).fetch(demo(), 'list', {})
   return [first.cache, second.cache]
 }
 
@@ -177,39 +175,39 @@ describe('createRuntime', () => {
     async () => {
       for (const url of [undefined, await closedDatabaseUrl()]) {
         const built = runtime(url)
-        const { cache } = await demoSources(built).fetch(demo, 'list', {
-          base: source.base,
-        })
+        const { cache } = await demoSources(built).fetch(demo(), 'list', {})
         expect(cache).not.toBe('bypass')
       }
     },
     CLOSED_PORT_TIMEOUT,
   )
 
-  test(
-    'the default runtime knows the adapters’ sources and no other',
-    async () => {
-      const built = createRuntime({
-        config: {
-          HTTP_CONTACT: CONTACT,
-          HTTP_MAX_WAIT_MS: 30000,
-          DATABASE_URL: undefined,
-        },
-        logger,
-      })
-      opened.push(built)
-      const target = `${await closedPortUrl()}/x`
-      await expect(
-        built.http.getCached('poe-ninja', target, { maxWaitMs: 0 }),
-      ).rejects.toBeInstanceOf(HttpNetworkError)
-      const unknown: unknown = await built.http
-        .getCached('ggg', target)
-        .catch((error: unknown) => error)
-      expect(unknown).toBeInstanceOf(HttpRequestError)
-      expect((unknown as Error).message).toBe('ggg: unknown HTTP source')
-    },
-    CLOSED_PORT_TIMEOUT,
-  )
+  test('the default runtime pins poe-ninja to its origin and knows no other source', async () => {
+    const built = createRuntime({
+      config: {
+        HTTP_CONTACT: CONTACT,
+        HTTP_MAX_WAIT_MS: 30000,
+        DATABASE_URL: undefined,
+      },
+      logger,
+    })
+    opened.push(built)
+    const elsewhere = `${source.base}/x`
+    const pinned: unknown = await built.http
+      .getCached('poe-ninja', elsewhere)
+      .catch((error: unknown) => error)
+    expect(pinned).toBeInstanceOf(HttpOriginError)
+    expect(pinned).toMatchObject({
+      source: 'poe-ninja',
+      origin: 'https://poe.ninja',
+    })
+    expect(source.seen).toEqual([])
+    const unknown: unknown = await built.http
+      .getCached('ggg', elsewhere)
+      .catch((error: unknown) => error)
+    expect(unknown).toBeInstanceOf(HttpRequestError)
+    expect((unknown as Error).message).toBe('ggg: unknown HTTP source')
+  })
 
   test('a pool error goes to the logger without the database URL', async () => {
     const url = await closedDatabaseUrl()
@@ -236,20 +234,28 @@ describe('createRuntime', () => {
   }, 10_000)
 
   test('close settles once the connect to a database that never answers has timed out', async () => {
-    const built = runtime(await hangingDatabaseUrl(), testAdapters, {
-      dbConnectTimeoutMs: 200,
-    })
+    const built = runtime(
+      await hangingDatabaseUrl(),
+      testAdapters({ demo: source.base }),
+      {
+        dbConnectTimeoutMs: 200,
+      },
+    )
     expect(await fetchTwice(built)).toEqual(['miss', 'hit'])
     await built.close()
     expect(lines('database pool close timed out')).toEqual([])
   }, 5000)
 
   test('close stops waiting for the pool after the close timeout, with one warning', async () => {
-    const built = runtime(await hangingDatabaseUrl(), testAdapters, {
-      dbConnectTimeoutMs: 60_000,
-      dbCloseTimeoutMs: 100,
-    })
-    await demoSources(built).fetch(demo, 'list', { base: source.base })
+    const built = runtime(
+      await hangingDatabaseUrl(),
+      testAdapters({ demo: source.base }),
+      {
+        dbConnectTimeoutMs: 60_000,
+        dbCloseTimeoutMs: 100,
+      },
+    )
+    await demoSources(built).fetch(demo(), 'list', {})
     await built.close()
     expect(lines('database pool close timed out')).toEqual([
       expect.objectContaining({ level: 40, timeoutMs: 100 }),
@@ -282,7 +288,9 @@ describe('createRuntime', () => {
           DATABASE_URL: url,
         },
         logger,
-        adapters: [testAdapters[0], testAdapters[1], testAdapters[0]],
+        adapters: (([first, second]) => [first, second, first])(
+          testAdapters({ demo: source.base }),
+        ),
       }),
     ).toThrow('two source adapters are named demo')
     expect(Pool).not.toHaveBeenCalled()
@@ -293,8 +301,8 @@ describe('createRuntime', () => {
   test('sources is the bound fetch of the runtime’s own client', async () => {
     const built = runtime()
     const direct: Sources<'demo'> = createSources(built.http)
-    await demoSources(built).fetch(demo, 'list', { base: source.base })
-    const again = await direct.fetch(demo, 'list', { base: source.base })
+    await demoSources(built).fetch(demo(), 'list', {})
+    const again = await direct.fetch(demo(), 'list', {})
     expect(again.cache).toBe('hit')
   })
 })

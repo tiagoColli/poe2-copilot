@@ -99,7 +99,8 @@ async function serve(database: string): Promise<Started> {
     destination: logs.stream,
     stderr: message => errors.push(message),
     registry: testRegistry,
-    createRuntime: testRuntime,
+    createRuntime: runtimeOptions =>
+      testRuntime(runtimeOptions, { demo: source.base }),
   })
   if (result.code !== 0 || result.port === undefined) {
     throw new Error(`server did not start: ${errors.join('\n')}`)
@@ -207,7 +208,8 @@ describe('the stdio server with a database', { timeout: 30_000 }, () => {
     for (const [key, value] of Object.entries(process.env)) {
       if (value !== undefined) env[key] = value
     }
-    const child = spawn(process.execPath, [testEntry], {
+    const origins = [`--demo=${source.base}`, `--demo2=${source.base}`]
+    const child = spawn(process.execPath, [testEntry, ...origins], {
       cwd: repoRoot,
       env: {
         ...env,
