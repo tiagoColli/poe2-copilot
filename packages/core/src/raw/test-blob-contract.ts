@@ -85,6 +85,16 @@ export function blobBackendContract(run: BlobBackendRunner): void {
       }),
   )
 
+  test('put refuses bytes that do not hash to the given hash and stores nothing', () =>
+    run(async backend => {
+      const { hash } = blob(Buffer.from('named'))
+      await expect(backend.put(hash, Buffer.from('other'))).rejects.toThrow(
+        'do not hash to',
+      )
+      expect(await backend.has(hash)).toBe(false)
+      expect(await backend.get(hash)).toBeUndefined()
+    }))
+
   test('location starts with the kind, holds the hash and uses forward slashes', () =>
     run(backend => {
       const { hash } = blob(Buffer.from('where'))

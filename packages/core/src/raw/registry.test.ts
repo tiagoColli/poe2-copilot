@@ -62,6 +62,23 @@ describe('createRawRegistry().check', () => {
     )
   })
 
+  test.each([
+    ['ggg', 'leagues'],
+    ['poe-ninja', 'exchange-file'],
+  ])(
+    'a source and a kind registered only in other pairs are refused: %s / %s',
+    (source, dataset) => {
+      expect(refusal(source, dataset)).toBeInstanceOf(RawDatasetRefusedError)
+    },
+  )
+
+  test('a pair does not match another split of the same characters', () => {
+    const joined = createRawRegistry([{ source: 'ab', kind: 'c' }])
+    expect(() => {
+      joined.check('a', 'bc')
+    }).toThrow(RawDatasetRefusedError)
+  })
+
   test('a registered source with an unregistered kind is refused', () => {
     expect(refusal('ggg', 'forum-thread:3456')).toMatchObject({
       constructor: RawDatasetRefusedError,

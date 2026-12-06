@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BlobBackend } from './blob-backend.ts'
-import { assertSha256Hex, sha256Hex } from './hash.ts'
+import { RawObjectIoError } from './errors.ts'
+import { assertBytesHashTo, assertSha256Hex, sha256Hex } from './hash.ts'
 
 export type FileBlobBackendOptions = {
   rename?: (from: string, to: string) => Promise<void>
@@ -23,17 +24,27 @@ function key(hash: string): string {
   return `sha256/${hash.slice(0, 2)}/${hash}`
 }
 
-async function readOrUndefined(path: string): Promise<Buffer | undefined> {
+function ioError(hash: string, operation: string, error: unknown): unknown {
+  if (error instanceof RawObjectIoError) return error
+  const code = errorCode(error)
+  if (typeof code !== 'string') return error
+  return new RawObjectIoError(hash, `file:${key(hash)}`, operation, code)
+}
+
+async function readOrUndefined(
+  path: string,
+  hash: string,
+): Promise<Buffer | undefined> {
   try {
     return await readFile(path)
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return undefined
-    throw error
+    throw ioError(hash, 'read', error)
   }
 }
 
 async function holds(path: string, hash: string): Promise<boolean> {
-  const bytes = await readOrUndefined(path)
+  const bytes = await readOrUndefined(path, hash)
   return bytes !== undefined && sha256Hex(bytes) === hash
 }
 
@@ -44,39 +55,45 @@ export function createFileBlobBackend(
   const renameFile = options.rename ?? rename
   const pathOf = (hash: string) => join(root, ...key(hash).split('/'))
 
+  async function write(target: string, hash: string, bytes: Uint8Array) {
+    if (await holds(target, hash)) return
+    await mkdir(join(target, '..'), { recursive: true })
+    const temp = `${target}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`
+    try {
+      await writeFile(temp, bytes, { flag: 'wx' })
+      try {
+        await renameFile(temp, target)
+      } catch (error) {
+        if (ALREADY_THERE.has(errorCode(error)) && (await holds(target, hash)))
+          return
+        throw error
+      }
+    } finally {
+      await rm(temp, { force: true })
+    }
+  }
+
   return {
     kind: 'file',
 
     async put(hash, bytes) {
       const target = pathOf(hash)
-      if (await holds(target, hash)) return
-      await mkdir(join(target, '..'), { recursive: true })
-      const temp = `${target}.${String(process.pid)}.${randomBytes(4).toString('hex')}.tmp`
+      assertBytesHashTo(hash, bytes)
       try {
-        await writeFile(temp, bytes, { flag: 'wx' })
-        try {
-          await renameFile(temp, target)
-        } catch (error) {
-          if (
-            ALREADY_THERE.has(errorCode(error)) &&
-            (await holds(target, hash))
-          )
-            return
-          throw error
-        }
-      } finally {
-        await rm(temp, { force: true })
+        await write(target, hash, bytes)
+      } catch (error) {
+        throw ioError(hash, 'write', error)
       }
     },
 
-    get: async hash => readOrUndefined(pathOf(hash)),
+    get: async hash => readOrUndefined(pathOf(hash), hash),
 
     async has(hash) {
       try {
         return (await stat(pathOf(hash))).isFile()
       } catch (error) {
         if (errorCode(error) === 'ENOENT') return false
-        throw error
+        throw ioError(hash, 'stat', error)
       }
     },
 

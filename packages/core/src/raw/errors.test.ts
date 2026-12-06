@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   RawDatasetRefusedError,
   RawObjectCorruptError,
+  RawObjectIoError,
   RawObjectMissingError,
   RawStoreError,
 } from './errors.ts'
@@ -47,5 +48,19 @@ describe('raw store errors', () => {
     })
     expect(error.message).toContain(HASH)
     expect(error.message).toContain(LOCATION)
+  })
+
+  test('RawObjectIoError names the hash, the location and the fs code', () => {
+    const error = new RawObjectIoError(HASH, LOCATION, 'read', 'EACCES')
+    expect(error).toBeInstanceOf(RawStoreError)
+    expect(error).toMatchObject({
+      name: 'RawObjectIoError',
+      code: 'POE2_RAW_IO',
+      hash: HASH,
+      location: LOCATION,
+      fsCode: 'EACCES',
+    })
+    expect(error.message).toBe(`raw store: cannot read ${LOCATION}: EACCES`)
+    expect(error.cause).toBeUndefined()
   })
 })

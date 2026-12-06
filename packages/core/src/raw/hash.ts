@@ -17,3 +17,9 @@ export function assertSha256Hex(value: unknown): asserts value is string {
     )
   }
 }
+
+export function assertBytesHashTo(hash: string, bytes: Uint8Array): void {
+  if (sha256Hex(bytes) !== hash) {
+    throw new Error(`raw store: bytes do not hash to ${hash}`)
+  }
+}

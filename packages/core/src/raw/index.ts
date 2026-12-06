@@ -2,6 +2,7 @@ export { readVerified, type BlobBackend } from './blob-backend.ts'
 export {
   RawDatasetRefusedError,
   RawObjectCorruptError,
+  RawObjectIoError,
   RawObjectMissingError,
   RawStoreError,
 } from './errors.ts'
@@ -9,7 +10,12 @@ export {
   createFileBlobBackend,
   type FileBlobBackendOptions,
 } from './file-backend.ts'
-export { assertSha256Hex, isSha256Hex, sha256Hex } from './hash.ts'
+export {
+  assertBytesHashTo,
+  assertSha256Hex,
+  isSha256Hex,
+  sha256Hex,
+} from './hash.ts'
 export {
   createRawRegistry,
   datasetKind,

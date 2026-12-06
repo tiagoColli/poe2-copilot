@@ -42,3 +42,23 @@ export class RawObjectCorruptError extends RawStoreError {
     this.location = location
   }
 }
+
+export class RawObjectIoError extends RawStoreError {
+  override name = 'RawObjectIoError'
+  readonly code = 'POE2_RAW_IO'
+  readonly hash: string
+  readonly location: string
+  readonly fsCode: string
+
+  constructor(
+    hash: string,
+    location: string,
+    operation: string,
+    fsCode: string,
+  ) {
+    super(`raw store: cannot ${operation} ${location}: ${fsCode}`)
+    this.hash = hash
+    this.location = location
+    this.fsCode = fsCode
+  }
+}
