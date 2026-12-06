@@ -1,0 +1,1 @@
+ALTER TABLE "game_versions" ADD COLUMN "released_at_estimated" boolean DEFAULT true NOT NULL;

@@ -92,17 +92,76 @@ const mods = await latestForVersion(db, refMods, '0.5.0')
   `ReferenceDataError` for an unknown version. A snapshot emptied with
   `allowEmpty` has no rows, so the version falls back to the older snapshot.
 
-`game_versions` and `leagues` are filled by `upsertGameVersion(db, { version,
-releasedAt })` and `upsertLeague(db, { name, realm, active, startsAt?, endsAt?,
-gameVersion? })`, from the importers, never from a list in code or a
-migration. Sending a known version with another `releasedAt` updates it.
-`upsertLeague` keeps a stored field you leave out; `null` clears it.
+`game_versions` is filled by `ensureGameVersion` and `setGameVersion` (see
+[Game versions](#game-versions)), and `leagues` by `upsertLeague(db, { name,
+realm, active, startsAt?, endsAt?, gameVersion? })`, from the importers, never
+from a list in code or a migration. `upsertLeague` keeps a stored field you
+leave out; `null` clears it.
 
 Postgres binds at most 65,535 parameters per statement. For bulk writes over
 imported data, chunk the rows, and pass a list of keys as one array parameter
 with `sql.param(keys)` (a plain array inside `` sql`…` `` becomes one parameter
 per element). Match a key list with `not in (select * from unnest(…))`, not
 `<> all(…)`, which is slow on large lists under a generic plan.
+
+## Game versions
+
+Every source names versions its own way. `parseGameVersion(label)` in
+`@poe2/core` is the one rule that turns a label into the stored
+`major.minor.patch`. It finds exactly one version number in the label, so
+words around it are fine, and reads each part as a number (`0.05.5` is
+`0.5.5`, `1.0` is `1.0.0`). The kind says what the label was:
+
+| Label                                             | Version                   | Kind      |
+| ------------------------------------------------- | ------------------------- | --------- |
+| `0.5.5`, `0.5.5 Patch Notes`, `1.0`               | `0.5.5`, `0.5.5`, `1.0.0` | `release` |
+| `0.5.5h Patch Notes`, `0.5.5f Restart`            | `0.5.5`                   | `letter`  |
+| `0.5.5.10`, `PoE2 version 0.5.5.10`               | `0.5.5`                   | `build`   |
+| `0.5.5 Hotfix 10`, `0.4.0 Hotfix`, `0.5.5-hotfix` | `0.5.5`, `0.4.0`, `0.5.5` | `hotfix`  |
+
+A label with no version number, two of them, or a fourth number and a letter
+together throws `GameVersionLabelError`. `compareGameVersions(a, b)` orders
+versions part by part as numbers (`0.10.0` is after `0.9.0`); compare versions
+with it, never as text.
+
+Each row's `released_at` is **estimated** (`released_at_estimated = true`: a
+fetch time, a tag date) or **confirmed** (a patch note's date, or set by
+hand). Every "latest" query orders by `released_at`, so the dates always keep
+the version order: a higher version has a later date.
+
+- **`ensureGameVersion(db, label, { releasedAt, estimated, log })`** is for
+  importers. A missing version is created (`created`). An estimate for a
+  stored version changes nothing (`unchanged`). A confirmed date from a
+  `release` label replaces an estimated one (`confirmed`); any other kind may
+  not confirm a date and throws `ReferenceDataError` before any query. A
+  confirmed date is never changed by an importer: the call returns `unchanged`
+  and logs a `warn` when its date differs.
+- **`setGameVersion(db, label, releasedAt, log)`** is for a person. The label
+  must be a `release`. It creates the version or sets its date, confirmed,
+  and may change a date that is already confirmed (`updated`).
+
+Both take a transaction-level advisory lock on `game_versions`, so two
+importers naming the same version at once write one row. The order guard:
+
+- An estimated date that lands on or past a neighbour is moved to 1 ms inside
+  the gap, and a `warn` line logs `requestedAt`, `storedAt` and the neighbour.
+  An estimate never moves another row.
+- A confirmed date wins over estimates: estimated neighbours on the wrong side
+  move to 1 ms below (or above) it, in version order, each logged with
+  `confirmedBy`. A confirmed neighbour on the wrong side, or no free
+  millisecond, refuses the date with a `ReferenceDataError` that names both
+  versions.
+
+To fix a wrong date, set the right one by hand:
+
+```
+pnpm game-version:set <label> <date>
+pnpm game-version:set 1.0 2026-12-11T19:00:00Z
+```
+
+The date is `YYYY-MM-DD` (00:00 UTC) or an ISO timestamp with `Z` or an
+offset. The command uses `DATABASE_URL`, logs the version, date and outcome,
+and exits 1 with the reason on stderr.
 
 ## HTTP cache
 

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "generate": "drizzle-kit generate",
+    "game-version": "node src/game-version-cli.ts",
     "migrate": "node src/migrate-cli.ts",
     "migrate:shared": "node src/migrate-shared-cli.ts"
   },
