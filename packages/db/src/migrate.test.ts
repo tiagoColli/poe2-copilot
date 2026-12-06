@@ -23,6 +23,21 @@ describe('runMigrate', () => {
   })
 })
 
+describe('runMigrate with the shared env file', () => {
+  test('refuses ENV_FILE=.env.shared and points to db:migrate:shared', async () => {
+    const errors: string[] = []
+    const code = await runMigrate({
+      env: { ENV_FILE: '.env.shared' },
+      root: '/does-not-exist',
+      stderr: message => errors.push(message),
+    })
+    expect(code).toBe(1)
+    expect(errors).toEqual([
+      'ENV_FILE=.env.shared points at the shared database: use pnpm db:migrate:shared',
+    ])
+  })
+})
+
 describe('describeError', () => {
   const url = 'postgres://poe2:pw-mig-19@db.example:5432/poe2_dev'
 

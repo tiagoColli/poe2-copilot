@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { findRepoRoot } from '@poe2/core'
-import { runMigrate, type MigrateOptions } from './migrate.ts'
+import { runMigrate, SHARED_ENV_FILE, type MigrateOptions } from './migrate.ts'
 
 const run = promisify(execFile)
 
-export const SHARED_ENV_FILE = '.env.shared'
+export { SHARED_ENV_FILE }
 
 export type GitState = {
   branch: string
@@ -90,5 +90,6 @@ export async function runMigrateShared({
     env: { ...env, ENV_FILE: SHARED_ENV_FILE, DATABASE_URL: undefined },
     root,
     stderr,
+    shared: true,
   })
 }

@@ -64,6 +64,7 @@ describe('runMigrateShared', () => {
     expect(calls[0]?.env.ENV_FILE).toBe(SHARED_ENV_FILE)
     expect(calls[0]?.env.DATABASE_URL).toBeUndefined()
     expect(calls[0]?.root).toBe('/repo')
+    expect(calls[0]?.shared).toBe(true)
   })
 
   test('reports a git failure and exits 1', async () => {

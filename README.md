@@ -301,8 +301,8 @@ The team's shared database is Fly Managed Postgres (Postgres 18 with
    password manager.
 3. Start the proxy in its own terminal: `fly mpg proxy`.
 
-**Migrations.** `pnpm db:migrate:shared` is the only way to migrate the shared
-database. It refuses to run unless the checkout is on `main`, clean, and equal
+**Migrations.** Migrate the shared database with `pnpm db:migrate:shared`;
+`pnpm db:migrate` refuses `ENV_FILE=.env.shared`. The command refuses to run unless the checkout is on `main`, clean, and equal
 to `origin/main`, so a branch's migration never reaches the shared schema
 before it merges. It reads `.env.shared` and ignores a `DATABASE_URL` set in
 the shell.

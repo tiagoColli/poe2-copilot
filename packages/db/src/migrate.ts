@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import {
   ConfigError,
   createLogger,
@@ -16,6 +16,8 @@ import { createPool, requireUrl } from './client.ts'
 import { installJobSchema } from './jobs-schema.ts'
 
 export const migrationsFolder = join(import.meta.dirname, '../migrations')
+
+export const SHARED_ENV_FILE = '.env.shared'
 
 async function countApplied(pool: pg.Pool): Promise<number> {
   const table = await pool.query<{ exists: boolean }>(
@@ -52,6 +54,7 @@ export type MigrateOptions = {
   root?: string | undefined
   destination?: Parameters<typeof createLogger>[1]
   stderr?: (message: string) => void
+  shared?: boolean
 }
 
 function messageOf(error: Error): string {
@@ -77,7 +80,14 @@ export async function runMigrate({
   root = findRepoRoot(),
   destination,
   stderr = console.error,
+  shared = false,
 }: MigrateOptions): Promise<number> {
+  if (!shared && basename(env.ENV_FILE ?? '') === SHARED_ENV_FILE) {
+    stderr(
+      `ENV_FILE=${SHARED_ENV_FILE} points at the shared database: use pnpm db:migrate:shared`,
+    )
+    return 1
+  }
   try {
     loadEnvFile(env, root)
     const config = loadDatabaseConfig(env)
