@@ -1,0 +1,96 @@
+import {
+  createRawRegistry,
+  RawDatasetRefusedError,
+  type RawDatasetEntry,
+} from '@poe2/core'
+import { z } from 'zod'
+import { describe, expect, test } from 'vitest'
+import { defineEndpoint, defineSource } from './define.ts'
+import { adapterDatasets, rawRegistry } from './raw-datasets.ts'
+
+const FORBIDDEN_SOURCES = new Set([
+  'vendor',
+  'youtube',
+  'maxroll',
+  'mobalytics',
+])
+const FORBIDDEN_KIND = /transcript|guide|forum|paste/
+
+function forbidden({ source, kind }: RawDatasetEntry): boolean {
+  return FORBIDDEN_SOURCES.has(source) || FORBIDDEN_KIND.test(kind)
+}
+
+function refusal(source: string, dataset: string): unknown {
+  try {
+    rawRegistry.check(source, dataset)
+  } catch (error) {
+    return error
+  }
+  return undefined
+}
+
+describe('rawRegistry', () => {
+  test('accepts the poe.ninja leagues endpoint', () => {
+    expect(() => {
+      rawRegistry.check('poe-ninja', 'leagues')
+    }).not.toThrow()
+  })
+
+  test('refuses a video transcript', () => {
+    expect(refusal('vendor', 'transcript:yt-abc')).toBeInstanceOf(
+      RawDatasetRefusedError,
+    )
+  })
+
+  test('refuses guide-site text', () => {
+    expect(refusal('maxroll', 'guide:build')).toBeInstanceOf(
+      RawDatasetRefusedError,
+    )
+  })
+
+  test('refuses a GGG forum page', () => {
+    expect(refusal('ggg', 'forum-thread:3456')).toBeInstanceOf(
+      RawDatasetRefusedError,
+    )
+  })
+
+  test('registers at least one pair', () => {
+    expect(rawRegistry.entries.length).toBeGreaterThan(0)
+  })
+
+  test.each(
+    rawRegistry.entries.map(entry => [`${entry.source}/${entry.kind}`, entry]),
+  )('no registered pair is a forbidden source or kind: %s', (_name, entry) => {
+    expect(forbidden(entry)).toBe(false)
+  })
+
+  test('the forbidden-pair check catches a forum page added to a registry', () => {
+    const probe = createRawRegistry([
+      ...rawRegistry.entries,
+      { source: 'ggg', kind: 'forum-thread' },
+    ])
+    expect(probe.entries.filter(forbidden)).toEqual([
+      { source: 'ggg', kind: 'forum-thread' },
+    ])
+  })
+})
+
+describe('adapterDatasets', () => {
+  test('gives one pair per adapter endpoint', () => {
+    const endpoint = defineEndpoint({
+      params: z.object({}),
+      url: () => 'https://h.test/',
+      response: z.unknown(),
+    })
+    const adapter = defineSource({
+      name: 'two-endpoints',
+      rateLimit: { rules: [{ hits: 1, periodS: 1, restrictS: 0 }] },
+      cacheTtlMs: 0,
+      endpoints: { first: endpoint, second: endpoint },
+    })
+    expect(adapterDatasets([adapter])).toEqual([
+      { source: 'two-endpoints', kind: 'first' },
+      { source: 'two-endpoints', kind: 'second' },
+    ])
+  })
+})

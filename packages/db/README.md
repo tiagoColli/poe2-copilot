@@ -126,6 +126,57 @@ await purgeExpiredHttpCache(db) // returns the number of rows deleted
 A read already deletes its own expired row. `purgeExpiredHttpCache` removes
 the rest and is meant for a scheduled job.
 
+## Raw store
+
+The raw store keeps every file an importer downloads, exactly as received,
+forever. Each file is stored once under its SHA-256 hash. `raw_objects` holds
+the metadata only: hash, source, dataset, label, size, content type, when it
+was first and last stored, and where the bytes are.
+
+```ts
+import { createFileBlobBackend, resolveRawStoreRoot } from '@poe2/core'
+import { createRawStore, rawStoreUsage } from '@poe2/db'
+import { rawRegistry } from '@poe2/sources'
+
+const store = createRawStore({
+  db,
+  backend: createFileBlobBackend(resolveRawStoreRoot(config.RAW_STORE_PATH)),
+  registry: rawRegistry,
+})
+const hash = await store.put('poe-ninja', 'leagues', null, bytes, {
+  contentType: 'application/json',
+})
+const same = await store.sameAsLast('poe-ninja', 'leagues', hash)
+const again = await store.get(hash)
+```
+
+- **Layout.** The file backend writes `<RAW_STORE_PATH>/sha256/<aa>/<hash>`,
+  where `<aa>` is the first two characters of the hash. `RAW_STORE_PATH`
+  defaults to `data/raw`, and a relative path starts at the repo root.
+  `location` in the row is relative (`file:sha256/<aa>/<hash>`), so it holds
+  no machine path. Other backends implement `BlobBackend` and must pass
+  `@poe2/core/raw-blob-contract`.
+- **One copy.** Putting the same bytes again writes no new file. The row for
+  (hash, source, dataset, label) is updated in place, and a `null` label
+  counts as one label. The same bytes from another source, dataset or label
+  get their own row.
+- **`get`** reads the file and checks that its bytes hash to the name. A
+  missing file throws `RawObjectMissingError`, a changed one
+  `RawObjectCorruptError`. The next `put` of the same bytes repairs either.
+- **`sameAsLast`** compares with the last **put** for (source, dataset), not
+  the last successful import. Whether a run found "no change" is the ingest
+  wrapper's call, from the hash of the last successful run.
+- **Registering a dataset.** `put` refuses a (source, kind) pair that is not
+  registered. The kind is the text before the first `:` of the dataset
+  (`exchange-details:Dawn:currency:divine` → `exchange-details`). Register
+  pairs in `packages/sources/src/raw-datasets.ts`: every adapter endpoint is
+  registered through `adapterDatasets`; add any other kind there in the change
+  that starts storing it. Video transcripts, guide-site text and forum pages
+  are never registered, and a test fails if one is.
+- **Size.** `rawStoreUsage(db)` returns the distinct files, their bytes and
+  `over` once the bytes reach `RAW_STORE_ALARM_BYTES` (5 GiB, half of the
+  free object-storage tier).
+
 ## Migrations
 
 Migrations run only when you ask. The server never runs them on start.

@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { migrationsFolder } from '../migrate.ts'
 import { ReferenceDataError } from '../reference-error.ts'
 import { createTableSql, seedStatements } from '../test-fixture.ts'
-import { gameVersions, leagues, refMods } from './index.ts'
+import { gameVersions, leagues, rawObjects, refMods } from './index.ts'
 import { versionedRefTable } from './versioned-ref-table.ts'
 
 async function ddl(table: Parameters<typeof createTableSql>[0]) {
@@ -34,6 +34,30 @@ describe('game_versions and leagues', () => {
       /FOREIGN KEY \("game_version_id"\) REFERENCES "public"\."game_versions"\("id"\)/,
     )
     expect(sql).not.toMatch(/"(name|realm|active)"[^,\n]* DEFAULT/)
+  })
+})
+
+describe('raw_objects', () => {
+  test('raw_objects holds metadata only, with a nulls-not-distinct key on hash, source, dataset and label', async () => {
+    const sql = await ddl(rawObjects)
+    expect(sql).toMatch(/^CREATE TABLE "raw_objects" \(/)
+    for (const column of [
+      'hash',
+      'source',
+      'dataset',
+      'content_type',
+      'location',
+    ]) {
+      expect(sql).toContain(`"${column}" text NOT NULL`)
+    }
+    expect(sql).toContain('"label" text,')
+    expect(sql).toContain('"size" integer NOT NULL')
+    expect(sql).toContain('"stored_at" timestamp with time zone NOT NULL')
+    expect(sql).toContain('"last_put_at" timestamp with time zone NOT NULL')
+    expect(sql).not.toContain('bytea')
+    expect(sql).toMatch(
+      /UNIQUE NULLS NOT DISTINCT\("hash","source","dataset","label"\)/,
+    )
   })
 })
 
