@@ -14,10 +14,13 @@ const FORBIDDEN_SOURCES = new Set([
   'maxroll',
   'mobalytics',
 ])
-const FORBIDDEN_KIND = /transcript|guide|forum|paste/
+const FORBIDDEN_KIND =
+  /transcript|caption|subtitle|guide|forum|thread|comment|paste/i
 
 function forbidden({ source, kind }: RawDatasetEntry): boolean {
-  return FORBIDDEN_SOURCES.has(source) || FORBIDDEN_KIND.test(kind)
+  return (
+    FORBIDDEN_SOURCES.has(source.toLowerCase()) || FORBIDDEN_KIND.test(kind)
+  )
 }
 
 function refusal(source: string, dataset: string): unknown {
@@ -72,6 +75,17 @@ describe('rawRegistry', () => {
     expect(probe.entries.filter(forbidden)).toEqual([
       { source: 'ggg', kind: 'forum-thread' },
     ])
+  })
+
+  test.each([
+    { source: 'ggg', kind: 'Forum' },
+    { source: 'youtube-x', kind: 'captions' },
+    { source: 'ggg', kind: 'threads' },
+    { source: 'YouTube', kind: 'video' },
+    { source: 'reddit', kind: 'comments' },
+    { source: 'vendor', kind: 'subtitles' },
+  ])('the forbidden-pair check catches $source/$kind', entry => {
+    expect(forbidden(entry)).toBe(true)
   })
 })
 

@@ -14,6 +14,22 @@ import { rawObjects } from './schema/index.ts'
 
 export const RAW_STORE_ALARM_BYTES = 5 * 1024 ** 3
 
+const MAX_LABEL_LENGTH = 512
+const MAX_CONTENT_TYPE_LENGTH = 255
+const CONTROL = /\p{Cc}/u
+
+function checkText(name: string, value: string, max: number): void {
+  if (value === '') throw new Error(`raw store: ${name} must not be empty`)
+  if (value.length > max) {
+    throw new Error(
+      `raw store: ${name} is longer than ${String(max)} characters`,
+    )
+  }
+  if (CONTROL.test(value)) {
+    throw new Error(`raw store: ${name} has a control character`)
+  }
+}
+
 export type RawStoreOptions = {
   db: Db
   backend: BlobBackend
@@ -37,12 +53,8 @@ export function createRawStore({
   return {
     async put(source, dataset, label, bytes, { contentType }) {
       registry.check(source, dataset)
-      if (label === '') {
-        throw new Error('raw store: label must be null or non-empty')
-      }
-      if (contentType === '') {
-        throw new Error('raw store: contentType must not be empty')
-      }
+      if (label !== null) checkText('label', label, MAX_LABEL_LENGTH)
+      checkText('contentType', contentType, MAX_CONTENT_TYPE_LENGTH)
       const hash = sha256Hex(bytes)
       await backend.put(hash, bytes)
       const now = new Date(clock.now())

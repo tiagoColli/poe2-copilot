@@ -158,7 +158,21 @@ describe('RawStore put and get', () => {
 
   test.each([
     ['an empty label', '', JSON_TYPE, 'label'],
+    ['a label with a NUL byte', 'v\u00001', JSON_TYPE, 'label'],
+    ['a label over 512 characters', 'x'.repeat(513), JSON_TYPE, 'label'],
     ['an empty content type', null, { contentType: '' }, 'contentType'],
+    [
+      'a content type with a control character',
+      null,
+      { contentType: 'application/json\n' },
+      'contentType',
+    ],
+    [
+      'a content type over 255 characters',
+      null,
+      { contentType: `text/${'x'.repeat(251)}` },
+      'contentType',
+    ],
   ])(
     '%s is refused before anything is written',
     (_name, label, options, message) =>
@@ -213,6 +227,19 @@ describe('RawStore put and get', () => {
       await storeFor(tx).put('test-src', 'files', null, A, JSON_TYPE)
       expect(await rowsOf(tx, 'test-src')).toMatchObject([{ hash }])
     }))
+
+  test('get with a valid hash reads the backend only, never the database', async () => {
+    const memory = createMemoryBlobBackend()
+    const hash = sha256Hex(A)
+    await memory.put(hash, A)
+    const noDb = new Proxy(db, {
+      get() {
+        throw new Error('the database was used')
+      },
+    })
+    const store = createRawStore({ db: noDb, backend: memory, registry })
+    expect(await store.get(hash)).toEqual(A)
+  })
 
   test('get with a malformed hash touches neither the database nor the files', async () => {
     let reads = 0
@@ -341,29 +368,42 @@ describe('sameAsLast', () => {
       expect(await store.sameAsLast('test-src2', 'files', hashA)).toBe(false)
     }))
 
-  test('three rows tied on last_put_at: the one inserted last is the last', () =>
-    withRollback(db, async tx => {
-      const store = createRawStore({
-        db: tx,
-        backend,
-        registry,
-        clock: { now: () => T0 },
-      })
-      const hashes = []
-      for (const bytes of [A, B, C]) {
-        hashes.push(
-          await store.put('test-src', 'files', null, bytes, JSON_TYPE),
-        )
-      }
-      const [h1, h2, h3] = hashes as [string, string, string]
-      const rows = await rowsOf(tx, 'test-src')
-      expect(new Set(rows.map(row => row.lastPutAt.getTime()))).toEqual(
-        new Set([T0]),
-      )
-      expect(await store.sameAsLast('test-src', 'files', h3)).toBe(true)
-      expect(await store.sameAsLast('test-src', 'files', h1)).toBe(false)
-      expect(await store.sameAsLast('test-src', 'files', h2)).toBe(false)
-    }))
+  test.each([0, 1, 2])(
+    'three rows tied on last_put_at: the highest id is the last, inserted at position %i',
+    position =>
+      withRollback(db, async tx => {
+        const tied = new Date(T0)
+        const ids = [
+          '00000000-0000-7000-8000-000000000001',
+          '00000000-0000-7000-8000-000000000002',
+        ]
+        ids.splice(position, 0, '00000000-0000-7000-8000-000000000003')
+        const rows = [A, B, C].map((bytes, index) => {
+          const hash = sha256Hex(bytes)
+          return {
+            id: ids[index] ?? '',
+            hash,
+            source: 'test-src',
+            dataset: 'files',
+            label: null,
+            size: bytes.byteLength,
+            contentType: 'application/json',
+            storedAt: tied,
+            lastPutAt: tied,
+            location: backend.location(hash),
+          }
+        })
+        for (const values of rows) {
+          await tx.insert(rawObjects).values(values)
+        }
+        const store = storeFor(tx)
+        for (const [index, { hash }] of rows.entries()) {
+          expect(await store.sameAsLast('test-src', 'files', hash)).toBe(
+            index === position,
+          )
+        }
+      }),
+  )
 
   test('a malformed hash is refused', () =>
     withRollback(db, async tx => {
@@ -425,6 +465,16 @@ describe('raw_objects as applied', () => {
     )
     expect(result.rows).toEqual([
       { def: 'UNIQUE NULLS NOT DISTINCT (hash, source, dataset, label)' },
+    ])
+  })
+
+  test('sameAsLast is served by an index on source, dataset and last_put_at', async () => {
+    const result = await db.execute<{ def: string }>(
+      sql`select indexdef as def from pg_indexes
+          where tablename = 'raw_objects' and indexname like '%last_put_at%'`,
+    )
+    expect(result.rows.map(row => row.def)).toEqual([
+      expect.stringMatching(/\(source, dataset, last_put_at\)$/),
     ])
   })
 })

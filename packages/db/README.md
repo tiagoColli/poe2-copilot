@@ -155,7 +155,11 @@ const again = await store.get(hash)
   defaults to `data/raw`, and a relative path starts at the repo root.
   `location` in the row is relative (`file:sha256/<aa>/<hash>`), so it holds
   no machine path. Other backends implement `BlobBackend` and must pass
-  `@poe2/core/raw-blob-contract`.
+  `@poe2/core/raw-blob-contract`, which includes refusing bytes that don't
+  hash to the given hash (`assertBytesHashTo`).
+- **Inputs.** `label` is `null` or 1–512 characters, `contentType` 1–255
+  characters, neither with a control character. A bad value throws before
+  anything is hashed or written.
 - **One copy.** Putting the same bytes again writes no new file. The row for
   (hash, source, dataset, label) is updated in place, and a `null` label
   counts as one label. The same bytes from another source, dataset or label
@@ -163,6 +167,9 @@ const again = await store.get(hash)
 - **`get`** reads the file and checks that its bytes hash to the name. A
   missing file throws `RawObjectMissingError`, a changed one
   `RawObjectCorruptError`. The next `put` of the same bytes repairs either.
+  Any other file-system failure throws `RawObjectIoError`, which names the
+  relative location and the fs code (`EACCES`), never the store folder.
+  `get` never queries `raw_objects`: the hash is the key.
 - **`sameAsLast`** compares with the last **put** for (source, dataset), not
   the last successful import. Whether a run found "no change" is the ingest
   wrapper's call, from the hash of the last successful run.
@@ -172,10 +179,16 @@ const again = await store.get(hash)
   pairs in `packages/sources/src/raw-datasets.ts`: every adapter endpoint is
   registered through `adapterDatasets`; add any other kind there in the change
   that starts storing it. Video transcripts, guide-site text and forum pages
-  are never registered, and a test fails if one is.
-- **Size.** `rawStoreUsage(db)` returns the distinct files, their bytes and
-  `over` once the bytes reach `RAW_STORE_ALARM_BYTES` (5 GiB, half of the
-  free object-storage tier).
+  are never registered. A test fails when a registered pair has a known
+  video or guide source (`vendor`, `youtube`, `maxroll`, `mobalytics`) or a
+  kind naming transcripts, captions, subtitles, guides, forums, threads,
+  comments or pastes, in any case. It checks names only: a new kind that
+  stores such text under another name is caught in review, not by the test.
+- **Size.** `rawStoreUsage(db)` counts the distinct hashes recorded in
+  `raw_objects` and their bytes, and sets `over` once the bytes reach
+  `RAW_STORE_ALARM_BYTES` (5 GiB, half of the free object-storage tier). It
+  reads rows, not the folder: a file with no row, or a `.tmp` left by a
+  crash, is not counted.
 
 ## Migrations
 
