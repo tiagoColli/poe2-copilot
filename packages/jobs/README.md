@@ -43,6 +43,11 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   `http` is the client itself, for a call an adapter does not cover (pass
   `signal` to stop it when the job is cancelled).
 - `db` is always there: the worker does not start without `DATABASE_URL`.
+- **One statement may run for 60 s.** Past that Postgres cancels it, the
+  run fails with the database error and pg-boss retries the job. There is
+  no per-job setting yet, and `set local statement_timeout` does not lift
+  the limit: the client stops waiting 5 s after it either way. Split a long
+  statement into batches.
 - A source error (`SourceSchemaError`, `HttpNetworkError`, …) is **not**
   turned into a `ToolError` as it is for a tool. It fails the run as it is,
   is logged with `job failed`, and pg-boss retries the job.

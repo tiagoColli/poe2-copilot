@@ -221,6 +221,15 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   adapter through `sourceSettings` (see [Sources](#sources)). Responses with
   `X-Rate-Limit-*` headers replace it with the server's rules, per policy.
   Pass `endpoint` for sources whose endpoints have different policies.
+- The limiter counts a request from the moment it is written to the socket,
+  not from the call. A call made while an earlier request of the same source
+  is still connecting waits for it, then plans its own slot from the real
+  send time. Callers that wait this way are not served in arrival order, and
+  the wait counts against their max wait (`HTTP_MAX_WAIT_MS`). While a
+  source's connections hang, its callers are served one connect at a time,
+  and a later one can get `RateLimitWaitError` where it would otherwise get
+  `HttpNetworkError`. A request that fails before it is written still counts
+  as one hit, at the time it failed.
 - A 429 waits for `Retry-After` (60 s when the header is missing). 502, 503,
   504 and connection errors are retried with backoff. Only `GET`, `HEAD` and
   `OPTIONS` are retried, at most twice.
@@ -228,7 +237,10 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   wait), `HttpAuthError` (401/403, never retried), `HttpStatusError`
   (retries used up), `HttpNetworkError` (the source could not be reached, or
   the connection broke while the body was read; `networkCode` holds the
-  code, such as `ECONNREFUSED`, and `cause` the original error) and
+  code, such as `ECONNREFUSED`, and `cause` the original error),
+  `HttpOriginError` (the source is pinned to an origin and the URL is on
+  another scheme, host or port; nothing was sent, and the error holds the
+  pinned origin, never the refused URL) and
   `HttpRequestError` (invalid URL or unknown source). Other statuses come
   back as a response. `readBody(response, { source, url })` reads a
   `request` body with the same `HttpNetworkError`.
@@ -264,6 +276,14 @@ const { body, fetchedAt } = await http.getCached('ggg', url)
   accepts connections and never answers fails each query instead of holding
   it. On shutdown the process waits at most 5 s for the pool to close and
   logs `database pool close timed out` when it gives up.
+- **One statement may run for 15 s in the server and 60 s in the worker.**
+  Past that Postgres cancels it (`statement_timeout`, error `57014`), a
+  transaction around it is rolled back and its connection goes back to the
+  pool. A tool caller gets "Tool failed" with a request id; a job run fails
+  and pg-boss retries it. If the server itself stops answering, the client
+  gives up 5 s later (`query_timeout`, `Query read timeout`) and the pool
+  drops that connection. The response cache's own queries use the same pool
+  and the same bound. Migrations and pg-boss's own connections have none.
 - Each process has its own memory cache and its own rate limiter. Two
   processes without a shared database fetch the same URL once each, and each
   keeps the source's rate limit on its own.
@@ -306,7 +326,10 @@ The server and the worker build their client from the `adapters` list in
 `packages/sources/src/adapters.ts` and from nothing else, so they do not use
 `defaultSources`: a source is reachable from a tool or a job once it has an
 adapter in that list. `poe-ninja` is the first one. Adding a source is one
-adapter file and one entry there; nothing in the server changes.
+adapter file and one entry there; nothing in the server changes. Each
+adapter declares its `origin`, and the client refuses a request of that
+source to any other origin: a tool or a job that aims a source at another
+host fails ("Tool failed" for a tool caller) before anything is sent.
 
 ```ts
 const runtime = createRuntime({ config, logger })
