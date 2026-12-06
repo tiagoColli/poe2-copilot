@@ -36,6 +36,13 @@
       "when": 1796607396869,
       "tag": "0004_game_version_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796607403046,
+      "tag": "0005_knowledge_docs",
+      "breakpoints": true
     }
   ]
 }
