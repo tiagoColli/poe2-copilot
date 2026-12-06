@@ -14,6 +14,7 @@ import { z } from 'zod'
 
 export const demo = defineSource({
   name: 'demo',
+  origin: 'https://demo.test',
   rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   cacheTtlMs: 300_000,
   endpoints: {
@@ -35,6 +36,10 @@ export const demo = defineSource({
 })
 ```
 
+- `origin` is the source's scheme, host and port, written as `URL.origin`
+  prints it: `https://demo.test`, with no path, no trailing slash, no upper
+  case and no default port. It is required. The client refuses any request
+  of this source to another origin (see Rules).
 - `rateLimit` and `cacheTtlMs` are the source's settings. `cacheTtlMs` is
   required; `0` means "not cached". An endpoint may set its own
   `cacheTtlMs`. The rate limit is shared by all endpoints of the source.
@@ -47,8 +52,10 @@ export const demo = defineSource({
 - Add the adapter to the `adapters` list in `src/adapters.ts`. The server
   builds its client from that list, so a new adapter is one file and one
   entry there.
-- `sourceSettings` refuses an adapter with no rate-limit rule, a rule with
-  `hits` or `periodS` below 1, or a TTL that is negative or not finite.
+- `sourceSettings` refuses an adapter whose `origin` is not exactly an
+  origin or is not `https` (plain `http` only for this machine), an adapter
+  with no rate-limit rule, a rule with `hits` or `periodS` below 1, or a TTL
+  that is negative or not finite.
 
 ## Call it
 
@@ -106,7 +113,8 @@ the response body is in either error.
 
 The client's own errors pass through unchanged: `HttpAuthError` (401/403),
 `HttpStatusError` (retries used up), `RateLimitWaitError`, `HttpRequestError`
-(unknown source) and `HttpNetworkError` (the source could not be reached, or
+(unknown source), `HttpOriginError` (the URL is not on the adapter's origin;
+nothing was sent) and `HttpNetworkError` (the source could not be reached, or
 the connection broke while the body was read).
 
 ## Rules
@@ -122,12 +130,20 @@ the connection broke while the body was read).
   `body()` returns. The cache key and the recorded fixtures store the full
   URL, a POST fixture stores the request body, and an error's `url` keeps
   the path and the query keys.
-- `url()` returns an absolute `https` URL on the source's own host and
+- `url()` returns an absolute `https` URL on the adapter's `origin` and
   encodes every param with `encodeURIComponent`. `fetchSource` refuses any
   other scheme before the request, with a plain `Error` that doesn't quote
   the URL. Plain `http` is accepted only for a server on this machine
-  (`localhost`, `127.0.0.1`, `[::1]`), which is what tests use. The host is
-  not checked.
+  (`localhost`, `127.0.0.1`, `[::1]`), which is what tests use.
+- Every URL an endpoint returns must be on the adapter's origin: same
+  scheme, host and port. The client compares the parsed URL with the origin
+  it was built with (from `sourceSettings`, not from the adapter object a
+  caller passes) and throws `HttpOriginError` before it waits on the rate
+  limit, reads the cache or sends anything. The error names the source and
+  its origin, never the refused URL. A redirect is not followed: it comes
+  back as a `SourceResponseError`.
+- One adapter is one origin. A source that lives on two hosts is two
+  adapters, each with its own name, rate limit and cache settings.
 - Use `fetchedAt` for freshness. Never read the `Age` header; `fetchSource`
   returns no headers.
 - A field the source adds is not drift: zod drops unknown keys. A missing or
@@ -232,9 +248,10 @@ The `poeNinja` adapter follows poe.ninja's API rules:
 - responses are cached for 5 minutes and revalidated with `ETag`, when the
   client has a cache store. Without one every call reaches poe.ninja, held
   back only by the rate limit;
-- calls are released at least 2 seconds apart. The limit counts from when a
-  call enters the client, so calls made while the first connection is still
-  opening can reach poe.ninja closer together;
+- calls are sent at least 2 seconds apart. The limit counts from when a
+  request is written to the socket, so a call made while an earlier one is
+  still connecting waits for it;
+- requests go to `https://poe.ninja` only;
 - calls are made from the server only, never from a browser.
 
 It has one endpoint, `leagues`: the list of `{ id, name }` that every
