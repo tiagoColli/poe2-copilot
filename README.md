@@ -223,6 +223,7 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   Pass `endpoint` for sources whose endpoints have different policies.
 - The limiter counts a request from the moment it is written to the socket,
   not from the call. A call made while an earlier request of the same source
+  (or of the same rate-limit policy, once the source has named one)
   is still connecting waits for it, then plans its own slot from the real
   send time. Callers that wait this way are not served in arrival order, and
   the wait counts against their max wait (`HTTP_MAX_WAIT_MS`). While a
@@ -230,6 +231,8 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   and a later one can get `RateLimitWaitError` where it would otherwise get
   `HttpNetworkError`. A request that fails before it is written still counts
   as one hit, at the time it failed.
+  A call whose `signal` aborts while it waits for its slot rejects at once
+  and gives the slot back.
 - A 429 waits for `Retry-After` (60 s when the header is missing). 502, 503,
   504 and connection errors are retried with backoff. Only `GET`, `HEAD` and
   `OPTIONS` are retried, at most twice.
@@ -281,9 +284,14 @@ const { body, fetchedAt } = await http.getCached('ggg', url)
   transaction around it is rolled back and its connection goes back to the
   pool. A tool caller gets "Tool failed" with a request id; a job run fails
   and pg-boss retries it. If the server itself stops answering, the client
-  gives up 5 s later (`query_timeout`, `Query read timeout`) and the pool
-  drops that connection. The response cache's own queries use the same pool
-  and the same bound. Migrations and pg-boss's own connections have none.
+  gives up 5 s later (`query_timeout`, `Query read timeout`); the backend is
+  not cancelled. After a plain query the pool drops that connection. Inside
+  a transaction the rollback times out too, the connection goes back to the
+  pool busy, and the next query on it fails once before the pool drops it.
+  The response cache's own queries use the same pool and the same bound.
+  Migrations and pg-boss's own connections have none. `DATABASE_URL` must
+  not set `statement_timeout` or `query_timeout` itself: `pg` would let the
+  URL win, so the server and the worker refuse to start with one.
 - Each process has its own memory cache and its own rate limiter. Two
   processes without a shared database fetch the same URL once each, and each
   keeps the source's rate limit on its own.

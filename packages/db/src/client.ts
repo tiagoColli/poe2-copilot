@@ -68,6 +68,19 @@ function queryTimeouts({ statementTimeoutMs, queryTimeoutMs }: PoolOptions) {
   return { statement_timeout: statementTimeoutMs, query_timeout: query }
 }
 
+function refuseUrlTimeouts(url: string, key: string, options: PoolOptions) {
+  const { statementTimeoutMs, queryTimeoutMs } = options
+  if (statementTimeoutMs === undefined && queryTimeoutMs === undefined) return
+  const params = URL.parse(url)?.searchParams
+  for (const param of ['statement_timeout', 'query_timeout']) {
+    if (params?.has(param) === true) {
+      throw new ConfigError(
+        `${key} must not set ${param}: the process sets its own`,
+      )
+    }
+  }
+}
+
 export function createPool(url: string, options: PoolOptions = {}): pg.Pool {
   const { onError = poolErrorReporter(url), connectTimeoutMs } = options
   const pool = new pg.Pool({
@@ -85,7 +98,9 @@ export function createDb(
   url: string | undefined,
   { key = 'DATABASE_URL', ...options }: DbOptions = {},
 ): DbHandle {
-  const pool = createPool(requireUrl(url, key), options)
+  const required = requireUrl(url, key)
+  refuseUrlTimeouts(required, key, options)
+  const pool = createPool(required, options)
   const db = drizzle({ client: pool, schema, casing })
   let closing: Promise<void> | undefined
   return { db, pool, close: () => (closing ??= pool.end()) }

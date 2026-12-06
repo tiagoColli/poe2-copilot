@@ -47,7 +47,8 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   run fails with the database error and pg-boss retries the job. There is
   no per-job setting yet, and `set local statement_timeout` does not lift
   the limit: the client stops waiting 5 s after it either way. Split a long
-  statement into batches.
+  statement into batches. Never run a session-level `set statement_timeout`:
+  it stays on the pooled connection for whoever borrows it next.
 - A source error (`SourceSchemaError`, `HttpNetworkError`, …) is **not**
   turned into a `ToolError` as it is for a tool. It fails the run as it is,
   is logged with `job failed`, and pg-boss retries the job.

@@ -92,6 +92,29 @@ describe('statement and query timeouts', () => {
       )
     },
   )
+
+  test.each(['statement_timeout', 'query_timeout'])(
+    'a URL that sets %s is refused when a timeout option is given, without the URL',
+    param => {
+      const withParam = `postgres://u:secret-pw@127.0.0.1:1/db?${param}=0`
+      let thrown: unknown
+      try {
+        createDb(withParam, { statementTimeoutMs: 300 })
+      } catch (error) {
+        thrown = error
+      }
+      expect(thrown).toBeInstanceOf(ConfigError)
+      expect((thrown as Error).message).toBe(
+        `DATABASE_URL must not set ${param}: the process sets its own`,
+      )
+    },
+  )
+
+  test('a URL that sets a timeout is left alone when no option is given', async () => {
+    const handle = createDb(`${url}?statement_timeout=700`)
+    expect(handle.pool.options.connectionString).toContain('statement_timeout')
+    await handle.close()
+  })
 })
 
 describe('pool errors', () => {
