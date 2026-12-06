@@ -2,6 +2,16 @@ export { casing } from './casing.ts'
 export { createDb, type Db, type DbHandle, type DbOptions } from './client.ts'
 export { bytea, id, timestamps } from './columns.ts'
 export {
+  deleteMissingDocs,
+  DocStoreError,
+  upsertDoc,
+  type Doc,
+  type DocInput,
+  type DocKind,
+  type DocStatus,
+  type UpsertDocResult,
+} from './docs.ts'
+export {
   ensureGameVersion,
   setGameVersion,
   type EnsureGameVersionOptions,
@@ -32,6 +42,9 @@ export {
   type LeagueInput,
 } from './reference.ts'
 export {
+  docChunks,
+  docMentions,
+  docs,
   gameVersions,
   httpCache,
   leagues,
