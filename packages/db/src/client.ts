@@ -18,7 +18,19 @@ export type DbOptions = {
   onError?: (error: Error) => void
   /** How long a query may wait for a connection. Unset: it waits for ever. */
   connectTimeoutMs?: number
+  /** Postgres cancels a statement that runs longer. Unset: no limit. */
+  statementTimeoutMs?: number
+  /**
+   * The client stops waiting for an answer after this long, for a server
+   * that no longer answers. It must be larger than `statementTimeoutMs`;
+   * when only that one is given, this is 5 s more.
+   */
+  queryTimeoutMs?: number
 }
+
+export type PoolOptions = Omit<DbOptions, 'key'>
+
+const QUERY_TIMEOUT_MARGIN_MS = 5000
 
 export function requireUrl(url: string | undefined, key: string): string {
   if (url === undefined) {
@@ -35,16 +47,35 @@ function poolErrorReporter(url: string): (error: Error) => void {
   }
 }
 
-export function createPool(
-  url: string,
-  onError: (error: Error) => void = poolErrorReporter(url),
-  connectTimeoutMs?: number,
-): pg.Pool {
+function checkTimeout(name: string, value: number | undefined): void {
+  if (value !== undefined && !(Number.isSafeInteger(value) && value > 0)) {
+    throw new Error(`database: ${name} must be a positive whole number`)
+  }
+}
+
+function queryTimeouts({ statementTimeoutMs, queryTimeoutMs }: PoolOptions) {
+  checkTimeout('statementTimeoutMs', statementTimeoutMs)
+  checkTimeout('queryTimeoutMs', queryTimeoutMs)
+  if (statementTimeoutMs === undefined) {
+    return queryTimeoutMs === undefined ? {} : { query_timeout: queryTimeoutMs }
+  }
+  const query = queryTimeoutMs ?? statementTimeoutMs + QUERY_TIMEOUT_MARGIN_MS
+  if (query <= statementTimeoutMs) {
+    throw new Error(
+      'database: queryTimeoutMs must be larger than statementTimeoutMs',
+    )
+  }
+  return { statement_timeout: statementTimeoutMs, query_timeout: query }
+}
+
+export function createPool(url: string, options: PoolOptions = {}): pg.Pool {
+  const { onError = poolErrorReporter(url), connectTimeoutMs } = options
   const pool = new pg.Pool({
     connectionString: url,
     ...(connectTimeoutMs === undefined
       ? {}
       : { connectionTimeoutMillis: connectTimeoutMs }),
+    ...queryTimeouts(options),
   })
   pool.on('error', onError)
   return pool
@@ -52,9 +83,9 @@ export function createPool(
 
 export function createDb(
   url: string | undefined,
-  { key = 'DATABASE_URL', onError, connectTimeoutMs }: DbOptions = {},
+  { key = 'DATABASE_URL', ...options }: DbOptions = {},
 ): DbHandle {
-  const pool = createPool(requireUrl(url, key), onError, connectTimeoutMs)
+  const pool = createPool(requireUrl(url, key), options)
   const db = drizzle({ client: pool, schema, casing })
   let closing: Promise<void> | undefined
   return { db, pool, close: () => (closing ??= pool.end()) }
