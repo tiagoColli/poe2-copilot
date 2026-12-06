@@ -9,6 +9,7 @@ import {
   loadConfig,
   loadDatabaseConfig,
   parseConfig,
+  rawStoreConfigSchema,
   secretKeys,
 } from './config.ts'
 import { findRepoRoot } from './env-file.ts'
@@ -35,6 +36,7 @@ describe('loadConfig', () => {
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
+      RAW_STORE_PATH: 'data/raw',
     })
   })
 
@@ -53,6 +55,7 @@ describe('loadConfig', () => {
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 5000,
       JOBS_DISABLED_SCHEDULES: [],
+      RAW_STORE_PATH: 'data/raw',
     })
   })
 
@@ -88,6 +91,7 @@ describe('loadConfig', () => {
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
+      RAW_STORE_PATH: 'data/raw',
     })
   })
 
@@ -241,6 +245,30 @@ describe('JOBS_DISABLED_SCHEDULES', () => {
         `value ${JSON.stringify(value)}`,
       ).toEqual(expected)
     }
+  })
+})
+
+describe('RAW_STORE_PATH', () => {
+  test('RAW_STORE_PATH defaults to data/raw when unset or empty', () => {
+    expect(parseConfig(rawStoreConfigSchema, {}).RAW_STORE_PATH).toBe(
+      'data/raw',
+    )
+    expect(
+      parseConfig(rawStoreConfigSchema, { RAW_STORE_PATH: '' }).RAW_STORE_PATH,
+    ).toBe('data/raw')
+  })
+
+  test('RAW_STORE_PATH keeps an explicit value', () => {
+    expect(
+      parseConfig(rawStoreConfigSchema, { RAW_STORE_PATH: '/srv/raw' })
+        .RAW_STORE_PATH,
+    ).toBe('/srv/raw')
+  })
+
+  test('the raw store config needs no other key', () => {
+    expect(parseConfig(rawStoreConfigSchema, {})).toEqual({
+      RAW_STORE_PATH: 'data/raw',
+    })
   })
 })
 

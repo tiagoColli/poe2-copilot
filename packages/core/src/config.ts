@@ -34,6 +34,7 @@ export const configSchema = z.object({
   ]),
   HTTP_MAX_WAIT_MS: z.coerce.number().int().positive().default(30000),
   JOBS_DISABLED_SCHEDULES: z.string().default('').transform(splitList),
+  RAW_STORE_PATH: z.string().default('data/raw'),
 })
 
 export type Config = z.infer<typeof configSchema>
@@ -46,6 +47,10 @@ export const databaseConfigSchema = configSchema.pick({
 })
 
 export type DatabaseConfig = z.infer<typeof databaseConfigSchema>
+
+export const rawStoreConfigSchema = configSchema.pick({ RAW_STORE_PATH: true })
+
+export type RawStoreConfig = z.infer<typeof rawStoreConfigSchema>
 
 /** Every key listed here is redacted from logs, both as a field and by value. */
 export const secretKeys = [

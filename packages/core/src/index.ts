@@ -7,10 +7,12 @@ export {
   loadConfig,
   loadDatabaseConfig,
   parseConfig,
+  rawStoreConfigSchema,
   secretKeys,
   type Config,
   type DatabaseConfig,
   type Env,
+  type RawStoreConfig,
 } from './config.ts'
 export { findRepoRoot, loadEnvFile } from './env-file.ts'
 export { logContext, withLogContext, type LogContext } from './log-context.ts'
@@ -23,4 +25,5 @@ export {
   type LoggerSettings,
 } from './logger.ts'
 export * from './http/index.ts'
+export * from './raw/index.ts'
 export { appVersion } from './version.ts'
