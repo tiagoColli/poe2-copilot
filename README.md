@@ -313,6 +313,21 @@ branch's migration never reaches the shared schema before it merges. It reads
 runs the worker; pg-boss is safe with more than one, but a second worker on
 another branch would write that branch's data.
 
+## Hosted worker
+
+The job worker runs on a Fly Machine (`fly.toml`, `Dockerfile`) in the same
+region as the shared database. It opens no port. Deploy from a clean,
+up-to-date `main`, after `pnpm db:migrate:shared`:
+
+```sh
+fly deploy                       # builds the image and replaces the Machine
+fly logs -a poe2-copilot-worker  # look for "worker started"
+```
+
+Its secrets live in Fly: `DATABASE_URL` from `fly mpg attach`, and
+`HTTP_CONTACT` from `fly secrets set`. Stop the worker on your laptop while
+the hosted one runs, so jobs come from `main` only.
+
 ## Layout
 
 | Path               | What                                                    |

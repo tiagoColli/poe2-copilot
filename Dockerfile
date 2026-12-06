@@ -1,0 +1,27 @@
+# The job worker for Fly Machines. Packages run their TypeScript sources
+# directly, so the image keeps the workspace layout.
+FROM node:26-slim AS deps
+WORKDIR /app
+RUN npm install -g pnpm@12.25.1
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/server/package.json apps/server/
+COPY packages/core/package.json packages/core/
+COPY packages/db/package.json packages/db/
+COPY packages/jobs/package.json packages/jobs/
+COPY packages/sources/package.json packages/sources/
+COPY packages/tools/package.json packages/tools/
+RUN pnpm install --frozen-lockfile --prod
+
+FROM node:26-slim
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=deps /app ./
+COPY apps/server/src apps/server/src
+COPY packages/core/src packages/core/src
+COPY packages/db/src packages/db/src
+COPY packages/db/migrations packages/db/migrations
+COPY packages/jobs/src packages/jobs/src
+COPY packages/sources/src packages/sources/src
+COPY packages/tools/src packages/tools/src
+USER node
+CMD ["node", "apps/server/src/worker-main.ts"]
