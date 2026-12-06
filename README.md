@@ -238,18 +238,19 @@ Adapter tests replay real responses recorded once. See
 
 ## Commands
 
-| Command                 | What it does                                                           |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `pnpm lint`             | ESLint, then Prettier check                                            |
-| `pnpm typecheck`        | `tsc -b` over every package                                            |
-| `pnpm test`             | Vitest unit tests across every package; no Docker needed               |
-| `pnpm test:integration` | `*.int.test.ts` files; needs the local database running                |
-| `pnpm db:generate`      | Writes a migration for schema changes (`packages/db`)                  |
-| `pnpm db:migrate`       | Applies pending migrations to `DATABASE_URL`                           |
-| `pnpm db:reset`         | Deletes and recreates the local database (see below)                   |
-| `pnpm worker`           | Starts the job worker (`packages/jobs`)                                |
-| `pnpm fixtures:record`  | Re-records the source fixtures with real requests (`packages/sources`) |
-| `pnpm format`           | Prettier write                                                         |
+| Command                  | What it does                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| `pnpm lint`              | ESLint, then Prettier check                                                             |
+| `pnpm typecheck`         | `tsc -b` over every package                                                             |
+| `pnpm test`              | Vitest unit tests across every package; no Docker needed                                |
+| `pnpm test:integration`  | `*.int.test.ts` files; needs the local database running                                 |
+| `pnpm db:generate`       | Writes a migration for schema changes (`packages/db`)                                   |
+| `pnpm db:migrate`        | Applies pending migrations to `DATABASE_URL`                                            |
+| `pnpm db:migrate:shared` | Applies pending migrations to the shared database, from a clean, up-to-date `main` only |
+| `pnpm db:reset`          | Deletes and recreates the local database (see below)                                    |
+| `pnpm worker`            | Starts the job worker (`packages/jobs`)                                                 |
+| `pnpm fixtures:record`   | Re-records the source fixtures with real requests (`packages/sources`)                  |
+| `pnpm format`            | Prettier write                                                                          |
 
 ## Local database
 
@@ -287,6 +288,30 @@ shell before `docker compose up`, and change the port in `DATABASE_URL` and
 fresh database. Nothing runs it automatically. Every checkout and worktree
 shares this one database, so a reset clears it for all of them. Changes to
 `docker/postgres/init/` take effect only after a reset.
+
+## Shared database
+
+The team's shared database is Fly Managed Postgres (Postgres 18 with
+`vector`). It is not on the public internet: every connection goes through
+`fly mpg proxy`, which listens on `localhost:16380`.
+
+1. Install `flyctl` and log in, with access to the Fly organization.
+2. Copy `.env.shared.example` to `.env.shared` and fill in `DATABASE_URL` and
+   `HTTP_CONTACT`. `.env.shared` is git-ignored; keep the password in a
+   password manager.
+3. Start the proxy in its own terminal: `fly mpg proxy`.
+
+**Migrations.** `pnpm db:migrate:shared` is the only way to migrate the shared
+database. It refuses to run unless the checkout is on `main`, clean, and equal
+to `origin/main`, so a branch's migration never reaches the shared schema
+before it merges. It reads `.env.shared` and ignores a `DATABASE_URL` set in
+the shell.
+
+**Jobs and imports.** Run them against the shared database with
+`ENV_FILE=.env.shared`, from `main` only, for example
+`ENV_FILE=.env.shared pnpm worker`. Until the hosted worker exists, one person
+runs the worker; pg-boss is safe with more than one, but a second worker on
+another branch would write that branch's data.
 
 ## Layout
 

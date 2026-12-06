@@ -8,7 +8,8 @@
   },
   "scripts": {
     "generate": "drizzle-kit generate",
-    "migrate": "node src/migrate-cli.ts"
+    "migrate": "node src/migrate-cli.ts",
+    "migrate:shared": "node src/migrate-shared-cli.ts"
   },
   "dependencies": {
     "@poe2/core": "workspace:*",

@@ -58,6 +58,7 @@ describe('migration call sites', () => {
     'packages/db/src/index.ts',
     'packages/db/src/jobs-schema.ts',
     'packages/db/src/migrate-cli.ts',
+    'packages/db/src/migrate-shared.ts',
     'packages/db/src/migrate.ts',
     'packages/db/src/testing.ts',
   ]
