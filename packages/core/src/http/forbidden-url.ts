@@ -1,16 +1,37 @@
 const GGG_HOSTS = ['pathofexile.com', 'pathofexile2.com']
 
 function isGggHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, '')
+  const host = hostname.toLowerCase().replace(/\.+$/, '')
   return GGG_HOSTS.some(base => host === base || host.endsWith(`.${base}`))
 }
 
-function decodedPath(pathname: string): string {
-  try {
-    return decodeURIComponent(pathname)
-  } catch {
-    return pathname
+const ASCII_ESCAPE = /%([0-7][0-9a-f])/gi
+const MAX_DECODE_PASSES = 5
+
+function decodeAscii(path: string): string {
+  let current = path
+  for (let pass = 0; pass < MAX_DECODE_PASSES; pass += 1) {
+    const next = current.replace(ASCII_ESCAPE, (_match, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    )
+    if (next === current) break
+    current = next
   }
+  return current
+}
+
+function pathSegments(pathname: string): string[] {
+  const segments: string[] = []
+  for (const raw of decodeAscii(pathname).split(/[/\\]/)) {
+    const segment = raw
+      .replace(/;.*$/s, '')
+      .replace(/^[\s\0]+|[\s\0]+$/g, '')
+      .toLowerCase()
+    if (segment === '' || segment === '.') continue
+    if (segment === '..') segments.pop()
+    else segments.push(segment)
+  }
+  return segments
 }
 
 /**
@@ -21,9 +42,5 @@ function decodedPath(pathname: string): string {
 export function isForbiddenUrl(url: URL | string): boolean {
   const parsed = URL.parse(url)
   if (parsed === null || !isGggHost(parsed.hostname)) return false
-  const first = decodedPath(parsed.pathname)
-    .toLowerCase()
-    .split('/')
-    .find(segment => segment !== '')
-  return first === 'forum'
+  return pathSegments(parsed.pathname)[0] === 'forum'
 }

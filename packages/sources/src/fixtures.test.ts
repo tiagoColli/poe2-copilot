@@ -5,6 +5,7 @@ import { snapshotFileProblems } from '@poe2/core/http-snapshots'
 import { replayClient } from '@poe2/sources/testing'
 import { SnapshotAgent } from 'undici'
 import { describe, expect, test, vi } from 'vitest'
+import { adapters } from './adapters.ts'
 import { defineSource } from './define.ts'
 import { fetchSource } from './fetch.ts'
 import { fixturePath, fixturesDir, recordList } from './fixtures.ts'
@@ -57,6 +58,18 @@ describe('committed fixtures', () => {
       expect(isForbiddenUrl(url)).toBe(false)
     },
   )
+
+  test('every adapter endpoint has a recordList entry, so the forum check covers it', () => {
+    const declared = adapters.flatMap(adapter =>
+      Object.keys(adapter.endpoints).map(
+        endpoint => `${adapter.name}/${endpoint}`,
+      ),
+    )
+    const recorded = new Set(
+      recordList.map(({ adapter, endpoint }) => `${adapter.name}/${endpoint}`),
+    )
+    expect(declared.filter(key => !recorded.has(key))).toEqual([])
+  })
 
   test('the playback agent is closed when the client cannot be built', async () => {
     const [entry] = recordList

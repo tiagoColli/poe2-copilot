@@ -21,6 +21,16 @@ describe('isForbiddenUrl', () => {
     ['F16', 'https://www.pathofexile.com/forum?x=1#y', true],
     ['F17', 'not a url', false],
     ['F18', 'https://www.pathofexile.com/forum/%E0%A4%A', true],
+    ['F19', 'https://www.pathofexile.com/%66orum/%E0%A4%A', true],
+    ['F20', 'https://www.pathofexile.com/%66orum/%', true],
+    ['F21', 'https://www.pathofexile.com/forum;x/view-thread/1', true],
+    ['F22', 'https://www.pathofexile.com/%5cforum', true],
+    ['F23', 'https://www.pathofexile.com/forum%00', true],
+    ['F24', 'https://www.pathofexile.com/a%2F..%2Fforum', true],
+    ['F25', 'https://www.pathofexile.com/%2566orum', true],
+    ['F26', 'https://www.pathofexile.com../forum', true],
+    ['F27', 'https://www.pathofexile.com/api/forum', false],
+    ['F28', 'https://www.pathofexile.com/forum.json', false],
   ])('%s %s → %s', (_id, url, expected) => {
     expect(isForbiddenUrl(url)).toBe(expected)
   })

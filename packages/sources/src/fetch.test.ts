@@ -671,6 +671,13 @@ describe('fetchSource: the forum guard', () => {
           url: () => url,
           response: z.array(z.unknown()),
         }),
+        post: defineEndpoint({
+          method: 'POST',
+          params: z.object({}),
+          url: () => url,
+          body: () => ({}),
+          response: z.array(z.unknown()),
+        }),
       },
     })
   }
@@ -707,6 +714,17 @@ describe('fetchSource: the forum guard', () => {
       source: 'gggsite',
     })
     expect((error as Error).message).toContain('gggsite page')
+    expect(calls).toEqual([])
+  })
+
+  test('a POST endpoint on pathofexile.com/forum fails before a request', async () => {
+    const calls: string[] = []
+    const adapter = gggAdapter(`${GGG}/forum/view-thread/1`)
+    const error = await failure(
+      fetchSource(recordingHttp(calls), adapter, 'post', {}),
+    )
+    expect(error).toBeInstanceOf(HttpForbiddenUrlError)
+    expect((error as Error).message).toContain('gggsite post')
     expect(calls).toEqual([])
   })
 
