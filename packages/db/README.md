@@ -114,6 +114,36 @@ exactly `rows`, in one transaction:
   `ReferenceDataError` naming the table and the step (the chunk, the delete),
   whose `cause` is the Postgres error. It never carries the rows.
 
+### Mods on a base
+
+```ts
+import { modsForBase } from '@poe2/db'
+
+const result = await modsForBase(db, 'Metadata/Items/Rings/FourRing1', {
+  log: logger,
+})
+```
+
+**`modsForBase(db, baseId, { log })`** lists the mods that can roll on a base,
+in 4 key lookups: the base, its item class (for the class name), the
+`ref_mods_by_base` row of that class and the base's tag set, and the mods it
+names. It returns `undefined` for an unknown base, otherwise `{ baseId,
+itemClassId, itemClassName, tagSet, mods, missingModIds, problem? }`. Each mod
+is `{ modId, generationType, group, requiredLevel, tier, tierCount, tied, mod }`
+(`mod` is the `ref_mods` record).
+
+- **Tiers follow PoE2:** tier 1 is the **lowest** required level in its
+  group (the reverse of PoE1), and `tierCount` says how many levels the group
+  has, so show "tier 8 of 8". Mods at the same level share a tier and are
+  marked `tied`; the data has no order between them.
+- `prefix` and `suffix` mods get tiers. `corrupted` mods (Vaal Orb) are
+  listed with `tier: null`. `unique` and logbook mods are left out: they do
+  not roll on a normal base.
+- A mod the set names but `ref_mods` lacks is left out, listed in
+  `missingModIds` and logged once as a warning; the others keep their tiers.
+- A base whose class or `mods_by_base` row is missing gives `mods: []` and a
+  `problem`, logged as a warning.
+
 `game_versions` is filled by `ensureGameVersion` and `setGameVersion` (see
 [Game versions](#game-versions)), and `leagues` by `upsertLeague(db, { name,
 realm, active, startsAt?, endsAt?, gameVersion? })`, from the importers, never
