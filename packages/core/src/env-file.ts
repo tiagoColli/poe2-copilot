@@ -29,14 +29,15 @@ function envFileError(path: string, code: unknown): ConfigError {
 
 export function loadEnvFile(
   env: Record<string, string | undefined>,
-  root: string | undefined = findRepoRoot(),
+  // null means "no repo root": undefined would fall back to the default
+  root: string | null = findRepoRoot() ?? null,
 ): string | undefined {
   const envFile = env.ENV_FILE
   const explicit = envFile !== undefined && envFile !== ''
   let path: string
   if (explicit) {
     path = resolve(root ?? process.cwd(), envFile)
-  } else if (root !== undefined) {
+  } else if (root !== null) {
     path = join(root, '.env')
   } else {
     return undefined

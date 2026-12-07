@@ -72,7 +72,7 @@ describe('loadEnvFile', () => {
 
   test('loads nothing without a repo root or ENV_FILE', () => {
     const env: Record<string, string | undefined> = {}
-    expect(loadEnvFile(env, undefined)).toBeUndefined()
+    expect(loadEnvFile(env, null)).toBeUndefined()
     expect(env).toEqual({})
   })
 
