@@ -76,7 +76,7 @@ describe('htmlToMarkdown', () => {
     ).toBe('### A')
   })
 
-  test('H9: a list with more than anchor links is kept', () => {
+  test('H9: a list with more than anchor links is kept, without the anchor link and its text', () => {
     expect(
       htmlToMarkdown('<ul><li><a href="#a">A</a> and more</li></ul>'),
     ).toBe('- and more')
@@ -88,12 +88,82 @@ describe('htmlToMarkdown', () => {
     )
   })
 
-  test('H11: style and images are removed', () => {
+  test('H11: style, script, images and inputs are removed', () => {
     expect(
       htmlToMarkdown(
-        '<style>.x{}</style>before<img src="https://h.test/a.png" alt="a">after',
+        '<style>.x{}</style>before<img src="https://h.test/a.png" alt="a"><script>run()</script><input value="Show">after',
       ),
     ).toBe('beforeafter')
+  })
+
+  test('H21: bold in emphasis inside a sentence stays inline', () => {
+    expect(
+      htmlToMarkdown('text <em><strong>Mid</strong></em> more<br/>'),
+    ).toBe('text _**Mid**_ more')
+  })
+
+  test('H22: bold alone in emphasis on its own line is a heading', () => {
+    expect(
+      htmlToMarkdown('a<br/><em><strong>Endgame Changes</strong></em><br/>b'),
+    ).toBe('a\n\n### Endgame Changes\n\nb')
+  })
+
+  test('H23: bold inside a heading gives one plain heading', () => {
+    expect(htmlToMarkdown('<h3><strong>0.5.5 Patch Notes</strong></h3>')).toBe(
+      '### 0.5.5 Patch Notes',
+    )
+  })
+
+  test('H24: a bold Return to top link is removed, not made a heading', () => {
+    expect(
+      htmlToMarkdown('text<br/><strong><a href="#top">Return to top</a></strong>'),
+    ).toBe('text')
+  })
+
+  test('H25: bold inside a link stays a link', () => {
+    expect(
+      htmlToMarkdown(
+        'a<br/><a href="https://h.test/x"><strong>Read more</strong></a><br/>',
+      ),
+    ).toBe('a\n[**Read more**](https://h.test/x)')
+  })
+
+  test.each([
+    ['javascript', 'javascript:alert(1)'],
+    ['mixed case and spaces', ' JavaScript:alert(1)'],
+    ['a tab inside the scheme', 'java\tscript:alert(1)'],
+    ['data', 'data:text/html,x'],
+    ['vbscript', 'vbscript:x'],
+  ])('H26: a %s link keeps only its text', (_name, href) => {
+    expect(htmlToMarkdown(`<a href="${href}">click</a>`)).toBe('click')
+  })
+
+  test.each([
+    ['https://h.test/a', '[x](https://h.test/a)'],
+    ['http://h.test/a', '[x](http://h.test/a)'],
+    ['mailto:a@h.test', '[x](mailto:a@h.test)'],
+    ['/forum/view-thread/1', '[x](/forum/view-thread/1)'],
+  ])('H27: a link to %s is kept', (href, expected) => {
+    expect(htmlToMarkdown(`<a href="${href}">x</a>`)).toBe(expected)
+  })
+
+  test('H28: an escaped tag in the text stays text, not markup', () => {
+    expect(htmlToMarkdown('<p>&lt;script&gt;x&lt;/script&gt;</p>')).toBe(
+      '\\<script>x\\</script>',
+    )
+  })
+
+  test('H29: an ordered list with a bad start counts from 1', () => {
+    expect(htmlToMarkdown('<ol start="x"><li>one</li><li>two</li></ol>')).toBe(
+      '1. one\n2. two',
+    )
+    expect(htmlToMarkdown('<ol start=""><li>one</li></ol>')).toBe('1. one')
+  })
+
+  test('H30: code keeps its blank lines and trailing spaces', () => {
+    expect(htmlToMarkdown('<pre><code>a  \n\n\n\nb</code></pre>')).toBe(
+      '```\na  \n\n\n\nb\n```',
+    )
   })
 
   test('H12: a spoiler title becomes a heading and the Show button is gone', () => {
