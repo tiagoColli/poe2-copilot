@@ -17,6 +17,8 @@ import {
 
 export type SourceResult<T> = {
   data: T
+  /** The response bytes as received. */
+  body: Buffer
   fetchedAt: Date
   cache: CachedResponse['cache']
 }
@@ -144,6 +146,7 @@ export async function fetchSource<
   }
   return {
     data: parsed.data as z.output<E[K]['response']>,
+    body: response.body,
     fetchedAt,
     cache,
   }

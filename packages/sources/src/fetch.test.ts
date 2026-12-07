@@ -262,10 +262,24 @@ describe('fetchSource: valid responses', () => {
     const result = await fetchSource(http, demo, 'list', {})
     expect(result).toEqual({
       data: [{ id: 'a', name: 'A' }],
+      body: Buffer.from(JSON.stringify(GOOD)),
       fetchedAt: new Date(0),
       cache: 'miss',
     })
-    expect(Object.keys(result).sort()).toEqual(['cache', 'data', 'fetchedAt'])
+    expect(Object.keys(result).sort()).toEqual([
+      'body',
+      'cache',
+      'data',
+      'fetchedAt',
+    ])
+  })
+
+  test('returns the response bytes as body', async () => {
+    const served = '[ {"id":"a","name":"A","extra":1} ]\n'
+    reply('/list', 200, served)
+    const result = await fetchSource(http, demo, 'list', {})
+    expect(result.body).toEqual(Buffer.from(served))
+    expect(result.data).toEqual(GOOD)
   })
 
   test('a second call inside the TTL is a hit with no request', async () => {
@@ -712,6 +726,7 @@ describe('fetchSource: POST', () => {
     const result = await fetchSource(http, demo, 'search', { q: 'x' })
     expect(result).toEqual({
       data: { ids: ['a'] },
+      body: Buffer.from('{"ids":["a"]}'),
       fetchedAt: new Date(100_000),
       cache: 'bypass',
     })
@@ -719,6 +734,12 @@ describe('fetchSource: POST', () => {
       { contentType: 'application/json', body: '{"query":"x"}' },
     ])
     expect(storeCalls).toEqual([])
+  })
+
+  test('a POST result carries its body', async () => {
+    replyPost(200, '{"ids":["a"],"more":true}')
+    const result = await fetchSource(http, demo, 'search', { q: 'x' })
+    expect(result.body).toEqual(Buffer.from('{"ids":["a"],"more":true}'))
   })
 
   test('url() and body() of a POST get the parsed params', async () => {

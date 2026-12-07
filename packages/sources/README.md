@@ -69,7 +69,7 @@ const http = createHttpClient({
   sources: { ...defaultSources, ...sourceSettings([demo]) },
   cache: { store },
 })
-const { data, fetchedAt, cache } = await fetchSource(http, demo, 'item', {
+const { data, body, fetchedAt, cache } = await fetchSource(http, demo, 'item', {
   id: 'a',
 })
 ```
@@ -94,7 +94,8 @@ the result as `ctx.sources` and never build a client of their own.
 
 `fetchSource` parses the params, builds the URL, calls `http.getCached` (or
 `http.request` for a POST), checks the status, parses the JSON and validates
-it. `data` is typed from the endpoint's schema. A POST result always has
+it. `data` is typed from the endpoint's schema; `body` is the response bytes
+as received, for a job that puts them in the raw store. A POST result always has
 `cache: 'bypass'`. An unknown endpoint name or wrong params are compile
 errors; if a cast gets past the types, they throw a plain `Error` or zod's
 `ZodError` before any request.
