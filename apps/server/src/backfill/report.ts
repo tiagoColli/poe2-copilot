@@ -48,7 +48,15 @@ const COLUMN: Record<
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
-/** Counts per source, league and type, failures in the order they happened. */
+const FIELD_MAX = 80
+const TEXT_MAX = 300
+const UNSAFE = /[\p{Cc}\p{Cf}\u2028\u2029]/gu
+
+function printable(text: string, max: number): string {
+  const safe = text.replace(UNSAFE, '?')
+  return safe.length > max ? `${safe.slice(0, max - 1)}…` : safe
+}
+
 function decoded(text: string): string {
   try {
     return decodeURIComponent(text)
@@ -66,16 +74,26 @@ function secretsOf(env: Env): string[] {
   })
 }
 
-export function createTally(env: Env): Tally {
+/** Removes every secret of `env`, the bare database passwords included. */
+export function envScrubber(env: Env): (text: string) => string {
   const scrubber = scrubSecrets(secretsOf(env))
-  const scrub = (text: string) => (scrubber ? scrubber(text) : text)
+  return text => (scrubber ? scrubber(text) : text)
+}
+
+/** Counts per source, league and type, failures in the order they happened. */
+export function createTally(env: Env): Tally {
+  const scrubber = envScrubber(env)
+  const scrub = (text: string) => printable(scrubber(text), TEXT_MAX)
   const rows = new Map<string, ReportRow>()
   const failures: ReportFailure[] = []
   const warnings: string[] = []
   const stops: { source: string; reason: string }[] = []
 
   return {
-    record({ source, league, type, dataset }, outcome, reason) {
+    record(item, outcome, reason) {
+      const source = printable(item.source, FIELD_MAX)
+      const league = printable(item.league, FIELD_MAX)
+      const type = printable(item.type, FIELD_MAX)
       const key = JSON.stringify([source, league, type])
       const row = rows.get(key) ?? {
         source,
@@ -91,7 +109,7 @@ export function createTally(env: Env): Tally {
       if (outcome === 'failed') {
         failures.push({
           source,
-          dataset,
+          dataset: scrub(item.dataset),
           reason: scrub(reason ?? 'failed'),
         })
       }
@@ -100,7 +118,10 @@ export function createTally(env: Env): Tally {
       warnings.push(scrub(text))
     },
     stop(source, reason) {
-      stops.push({ source, reason: scrub(reason) })
+      stops.push({
+        source: printable(source, FIELD_MAX),
+        reason: scrub(reason),
+      })
     },
     summary() {
       const sorted = [...rows.values()].sort(

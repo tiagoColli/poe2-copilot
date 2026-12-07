@@ -1,5 +1,6 @@
 import { formatIssuePath, type SourceEndpoints } from '@poe2/sources'
 import {
+  DAY_PATTERN,
   poe2scoutBackfill,
   poeNinjaBackfill,
   type BackfillSourceName,
@@ -20,7 +21,17 @@ const endpointsOf: Record<BackfillSourceName, SourceEndpoints> = {
 }
 
 const LISTS = new Set(['leagues', 'items'])
-const DAY = /^\d{4}-\d{2}-\d{2}/
+const FIRST_DAY = '2024-12-06'
+
+function calendarDay(time: string): string | undefined {
+  const day = time.slice(0, 10)
+  if (!DAY_PATTERN.test(day)) return undefined
+  const parsed = new Date(`${day}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === day
+    ? day
+    : undefined
+}
 
 function schemaOf(source: BackfillSourceName, kind: string): z.ZodType {
   const endpoints = endpointsOf[source]
@@ -110,11 +121,24 @@ function nextPage(value: unknown, before: string | undefined): Children {
   const { DailyStats, HasMore } =
     poe2scoutBackfill.endpoints['daily-history'].response.parse(value)
   if (!HasMore) return done
-  const days = DailyStats.map(({ Time }) => DAY.exec(Time)?.[0])
-  if (days.length === 0 || days.some(each => each === undefined)) {
+  if (DailyStats.length === 0) {
     return { ok: false, reason: 'no progress: more pages but no dated days' }
   }
-  const earliest = (days as string[]).reduce((a, b) => (b < a ? b : a))
+  const days: string[] = []
+  for (const { Time } of DailyStats) {
+    const day = calendarDay(Time)
+    if (day === undefined) {
+      return { ok: false, reason: `no progress: ${Time} is not a date` }
+    }
+    days.push(day)
+  }
+  const earliest = days.reduce((a, b) => (b < a ? b : a))
+  if (earliest < FIRST_DAY) {
+    return {
+      ok: false,
+      reason: `no progress: next page would end at ${earliest}, before ${FIRST_DAY}`,
+    }
+  }
   if (before !== undefined && earliest >= before) {
     return {
       ok: false,

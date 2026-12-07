@@ -19,7 +19,8 @@
     "game-version:set": "pnpm --filter @poe2/db game-version",
     "worker": "pnpm --filter @poe2/server worker",
     "fixtures:record": "pnpm --filter @poe2/sources fixtures:record",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "backfill": "pnpm --filter @poe2/server backfill"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

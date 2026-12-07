@@ -44,7 +44,11 @@ export {
   type ShownStatus,
 } from './ingest-runs.ts'
 export { installJobSchema, JOB_SCHEMA } from './jobs-schema.ts'
-export { migrateDatabase, type MigrateResult } from './migrate.ts'
+export {
+  migrateDatabase,
+  SHARED_ENV_FILE,
+  type MigrateResult,
+} from './migrate.ts'
 export {
   importVersion,
   latestForVersion,

@@ -371,6 +371,7 @@ Adapter tests replay real responses recorded once. See
 | `pnpm db:reset`          | Deletes and recreates the local database (see below)                                    |
 | `pnpm worker`            | Starts the job worker (`packages/jobs`)                                                 |
 | `pnpm fixtures:record`   | Re-records the source fixtures with real requests (`packages/sources`)                  |
+| `pnpm backfill`          | Saves the history of the named leagues into the local raw store (see below)             |
 | `pnpm format`            | Prettier write                                                                          |
 
 ## Local database
@@ -409,6 +410,37 @@ shell before `docker compose up`, and change the port in `DATABASE_URL` and
 fresh database. Nothing runs it automatically. Every checkout and worktree
 shares this one database, so a reset clears it for all of them. Changes to
 `docker/postgres/init/` take effect only after a reset.
+
+## Backfill of the pre-1.0 leagues
+
+`pnpm backfill` saves the daily price history of past leagues from poe.ninja
+and poe2scout, raw, into the local raw store. It is run by hand, once per
+league set:
+
+```
+pnpm db:migrate
+pnpm backfill \
+  --ninja "Forbidden Rites" --ninja "Runes of Aldur" \
+  --ninja "HC Forbidden Rites" --ninja "HC Runes of Aldur" \
+  --scout "Forbidden Rites" --scout "Runes of Aldur" \
+  --scout "HC Forbidden Rites" --scout "HC Runes of Aldur"
+```
+
+- It writes only to a database on this machine: `DATABASE_URL` must point at
+  `localhost`, `127.0.0.1` or `::1`, or it stops before any request. Run
+  `pnpm db:migrate` first.
+- Each response is a file under `RAW_STORE_PATH` (default `data/raw`, from the
+  repo root), named by its SHA-256, with one `raw_objects` row saying what it
+  is. `data/` is git-ignored: nothing it saves is committed.
+- Requests go one at a time per source, at least 2 s apart, with poe.ninja and
+  poe2scout side by side. The four leagues take about 3 hours.
+- Running it again is the retry: it skips every response already saved that
+  parses and fetches only what is missing or failed. Stopping it (Ctrl-C) is
+  safe.
+- It ends with counts per source, league and type and the list of failures,
+  and exits 1 when anything failed or was not attempted.
+- Unique histories are dated by when they were fetched, so they are not
+  requested between 23:50 and 00:40 UTC.
 
 ## Shared database
 

@@ -46,6 +46,8 @@ export function parseBackfillArgs(argv: readonly string[]): ArgsResult {
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+const CONNECTION_PARAMS = ['host', 'hostaddr', 'port']
+const SHARED_PROXY_PORT = '16380'
 
 export type DatabaseCheck = { ok: true } | { ok: false; error: string }
 
@@ -54,11 +56,23 @@ export function checkLocalDatabase(url: string | undefined): DatabaseCheck {
   if (url === undefined || url === '') {
     return { ok: false, error: 'DATABASE_URL is not set' }
   }
-  const host = URL.parse(url)?.hostname
-  if (host === undefined) {
+  const parsed = URL.parse(url)
+  if (parsed === null) {
     return { ok: false, error: 'DATABASE_URL is not a URL' }
   }
-  if (!LOCAL_HOSTS.has(host)) {
+  if (CONNECTION_PARAMS.some(name => parsed.searchParams.has(name))) {
+    return {
+      ok: false,
+      error: 'DATABASE_URL may not set host, hostaddr or port in its query',
+    }
+  }
+  if (parsed.port === SHARED_PROXY_PORT) {
+    return {
+      ok: false,
+      error: `DATABASE_URL port ${SHARED_PROXY_PORT} is the shared database proxy`,
+    }
+  }
+  if (!LOCAL_HOSTS.has(parsed.hostname)) {
     return {
       ok: false,
       error:

@@ -107,6 +107,12 @@ describe('readStored', () => {
       'unknown league',
     ],
     [
+      'an exchange overview with rates but no core items',
+      'exchange-overview',
+      { core: { items: [], rates: CORE.rates }, lines: [], items: [] },
+      'unknown league',
+    ],
+    [
       'an exchange overview with lines but no items',
       'exchange-overview',
       { core: CORE, lines: [{ id: 'x' }], items: [] },
@@ -284,6 +290,29 @@ describe('childIds', () => {
     )
     expect(result.ok).toBe(false)
     expect(result.ok ? '' : result.reason).toMatch(/^no progress/)
+  })
+
+  test.each([
+    ['a month that does not exist', '9999-99-99T00:00:00'],
+    ['a day that does not exist', '2026-02-30T00:00:00'],
+  ])('%s is not a date, so no next page', (_name, time) => {
+    const result = ids('poe2scout', 'daily-history', DAILY([time], true))
+    expect(result.ok ? '' : result.reason).toMatch(/not a date/)
+  })
+
+  test('a next page before the game existed is refused', () => {
+    const result = ids(
+      'poe2scout',
+      'daily-history',
+      DAILY(['2024-12-05T00:00:00'], true),
+    )
+    expect(result.ok ? '' : result.reason).toMatch(/before 2024-12-06/)
+  })
+
+  test('a next page from the first day of the game is followed', () => {
+    expect(
+      ids('poe2scout', 'daily-history', DAILY(['2024-12-06T00:00:00'], true)),
+    ).toMatchObject({ ok: true, ids: [{ id: '2024-12-06' }] })
   })
 
   test('no more pages means no next page', () => {

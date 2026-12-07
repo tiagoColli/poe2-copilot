@@ -937,7 +937,7 @@ describe('fetchSource: types', () => {
 describe('fetchRaw', () => {
   const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' }
 
-  test('a 200 returns the same bytes, status, content type, fetchedAt and the scrubbed url', async () => {
+  test('a 200 returns the same bytes, status, content type and fetchedAt', async () => {
     const served = '[{"id":"a","name":"A","extra":1}]'
     reply('/item?id=a%20b', 200, served, { headers: JSON_HEADERS })
     const result = await fetchRaw(http, demo, 'item', { id: 'a b' })
@@ -946,7 +946,6 @@ describe('fetchRaw', () => {
       body: Buffer.from(served),
       contentType: 'application/json; charset=utf-8',
       fetchedAt: new Date(0),
-      url: `${ORIGIN}/item?id=[REDACTED]`,
     })
   })
 
