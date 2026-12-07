@@ -116,6 +116,17 @@ describe('job tools', () => {
     expect(start).toHaveBeenCalledWith('video', { id: 'a' }, null)
   })
 
+  test('J12 run_job of a job already queued or running answers that run with started false', async () => {
+    const start = vi.fn<JobControl['start']>(() =>
+      Promise.resolve({ started: false, runId: RUN_ID, jobId: 'job-1' }),
+    )
+    const result = await runJob.handler(
+      { job: 'video', params: { id: 'a' } },
+      ctxWith(fakeControl({ start })),
+    )
+    expect(result).toEqual({ runId: RUN_ID, started: false })
+  })
+
   test('run_job without params sends {}', async () => {
     const start = startSpy()
     await runJob.handler({ job: 'video' }, ctxWith(fakeControl({ start })))
@@ -153,30 +164,32 @@ describe('job tools', () => {
     )
   })
 
-  test('J6 job_run_status returns status, counts, the last 50 events and children', async () => {
-    const events = Array.from({ length: 120 }, (_, i) => ({
-      id: `e${String(i)}`,
+  test('J6 job_run_status asks for the last 50 events and returns status, counts, events and children', async () => {
+    const events = Array.from({ length: 50 }, (_, i) => ({
+      id: `e${String(i + 70)}`,
       runId: RUN_ID,
-      time: new Date(T0.getTime() + i * 1000),
+      time: new Date(T0.getTime() + (i + 70) * 1000),
       level: 'info' as const,
       step: 'fetch',
-      message: `event ${String(i)}`,
-      data: null,
+      message: `event ${String(i + 70)}`,
+      data: { secretish: 'not for chat' },
     }))
     const found: RunStatusView = {
       run: view(),
       events,
+      eventCount: 120,
       children: [view({ id: 'child', dataset: 'mods', status: 'failed' })],
       waitingForWorker: false,
     }
-    const control = fakeControl({ status: () => Promise.resolve(found) })
+    const status = vi.fn<JobControl['status']>(() => Promise.resolve(found))
 
     const result = await jobRunStatus.handler(
       { runId: RUN_ID },
-      ctxWith(control),
+      ctxWith(fakeControl({ status })),
     )
 
-    expect(result).toMatchObject({
+    expect(status).toHaveBeenCalledWith(RUN_ID, { eventLimit: 50 })
+    expect(result).toEqual({
       status: 'running',
       trigger: 'tool',
       startedBy: null,
@@ -186,6 +199,12 @@ describe('job tools', () => {
       counts: { fetched: 2, upserted: 1, deleted: 0, skipped: 0 },
       error: null,
       waitingForWorker: false,
+      events: events.map(event => ({
+        time: event.time.toISOString(),
+        level: 'info',
+        step: 'fetch',
+        message: event.message,
+      })),
       eventCount: 120,
       children: [
         {
@@ -197,10 +216,21 @@ describe('job tools', () => {
         },
       ],
     })
-    const { events: shown } = result as { events: { message: string }[] }
-    expect(shown).toHaveLength(50)
-    expect(shown[0]?.message).toBe('event 70')
-    expect(shown.at(-1)?.message).toBe('event 119')
+  })
+
+  test('J11 job_run_status of a queued run says it is waiting for a worker', async () => {
+    const found: RunStatusView = {
+      run: view({ status: 'queued', attempt: 0 }),
+      events: [],
+      eventCount: 0,
+      children: [],
+      waitingForWorker: true,
+    }
+    const result = await jobRunStatus.handler(
+      { runId: RUN_ID },
+      ctxWith(fakeControl({ status: () => Promise.resolve(found) })),
+    )
+    expect(result).toMatchObject({ status: 'queued', waitingForWorker: true })
   })
 
   test('J7 job_run_status of an unknown id says there is no such run', async () => {
@@ -220,11 +250,13 @@ describe('job tools', () => {
   })
 
   test('J9 a queue the worker has not registered is a ToolError with its message', async () => {
-    const missing = Object.assign(
-      new Error('the worker has not registered job video yet'),
-      { name: 'JobQueueMissing' },
-    )
-    const control = fakeControl({ start: () => Promise.reject(missing) })
+    const control = fakeControl({
+      start: () =>
+        Promise.resolve({
+          refused: 'queue_missing',
+          message: 'the worker has not registered job video yet',
+        }),
+    })
     const error = await toolError(
       runJob.handler({ job: 'video' }, ctxWith(control)),
     )

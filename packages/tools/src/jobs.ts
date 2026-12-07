@@ -44,16 +44,7 @@ export const runJob = defineTool({
     params: z.record(z.string(), z.unknown()).optional(),
   }),
   handler: async ({ job, params }, ctx) => {
-    const control = requireJobs(ctx)
-    let result: Awaited<ReturnType<typeof control.start>>
-    try {
-      result = await control.start(job, params ?? {}, null)
-    } catch (error) {
-      if (error instanceof Error && error.name === 'JobQueueMissing') {
-        throw new ToolError(error.message)
-      }
-      throw error
-    }
+    const result = await requireJobs(ctx).start(job, params ?? {}, null)
     if ('refused' in result) {
       throw new ToolError(
         result.refused === 'invalid_params' && result.issues !== undefined
@@ -70,9 +61,11 @@ export const jobRunStatus = defineTool({
   description: `Shows a job run: status, counts, error, its last ${String(STATUS_EVENT_LIMIT)} events and its dataset runs.`,
   input: z.object({ runId: z.uuid() }),
   handler: async ({ runId }, ctx) => {
-    const found = await requireJobs(ctx).status(runId)
+    const found = await requireJobs(ctx).status(runId, {
+      eventLimit: STATUS_EVENT_LIMIT,
+    })
     if (found === undefined) throw new ToolError(`no run ${runId}`)
-    const { run, events, children, waitingForWorker } = found
+    const { run, events, eventCount, children, waitingForWorker } = found
     return {
       status: run.status,
       trigger: run.trigger,
@@ -89,7 +82,7 @@ export const jobRunStatus = defineTool({
         step: event.step,
         message: event.message,
       })),
-      eventCount: events.length,
+      eventCount,
       children: children.map(child => ({
         dataset: child.dataset,
         status: child.status,

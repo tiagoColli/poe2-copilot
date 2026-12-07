@@ -30,6 +30,8 @@ const logger = createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} })
 let root: string
 let admin: PgBoss
 let runtime: Runtime
+let workerStartedAt: Date
+const SERVER_TOKEN = `srv-token-${suffix}-5b7e1d2f`
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -37,7 +39,7 @@ const jobs = createJobList([
   defineJob({
     name: 'fixture-echo',
     description: 'Echoes an id.',
-    data: z.object({ id: z.string() }),
+    data: z.object({ id: z.string(), note: z.string().optional() }),
     source,
     dataset: 'echo',
     chat: true,
@@ -64,12 +66,11 @@ type RunRow = {
   status: string
   attempt: number
   started_at: Date
-  created_at: Date
 }
 
 async function rows(): Promise<RunRow[]> {
   const { rows: found } = await pool.query<RunRow>(
-    `select id, run_key as key, trigger, status, attempt, started_at, created_at
+    `select id, run_key as key, trigger, status, attempt, started_at
      from ingest_runs where source = $1 order by run_key`,
     [source],
   )
@@ -124,6 +125,7 @@ beforeAll(async () => {
       HTTP_MAX_WAIT_MS: 30_000,
       DATABASE_URL: url,
       HOSTED: false,
+      SERVER_TOKEN,
     },
     logger,
     jobs,
@@ -174,6 +176,24 @@ describe('run a job on demand, end to end', () => {
     ids.set('t1', value.runId)
   })
 
+  test('I7 a second run_job for t1 while it is queued answers the same run with started false', async () => {
+    const again = await tool('run_job', {
+      job: 'fixture-echo',
+      params: { id: 't1' },
+    })
+    expect(again).toMatchObject({ kind: 'ok' })
+    if (again.kind !== 'ok') throw new Error(`run_job: ${again.kind}`)
+    expect(again.value).toEqual({ runId: ids.get('t1'), started: false })
+  })
+
+  test('I8 job_run_status of a queued run says it is waiting for a worker', async () => {
+    const status = await tool('job_run_status', { runId: ids.get('t1') })
+    expect(status).toMatchObject({
+      kind: 'ok',
+      value: { status: 'queued', attempt: 0, waitingForWorker: true },
+    })
+  })
+
   test('I5 run_job on a job not marked chat answers unknown job and writes no run', async () => {
     const plain = await tool('run_job', { job: 'fixture-plain' })
     expect(plain).toMatchObject({
@@ -188,6 +208,7 @@ describe('run a job on demand, end to end', () => {
   })
 
   test('the worker takes every queued run', async () => {
+    workerStartedAt = new Date()
     const worker = await startWorker({
       env: {
         NODE_ENV: 'test',
@@ -239,7 +260,7 @@ describe('run a job on demand, end to end', () => {
       attempt: 1,
     })
     expect(run?.started_at.getTime()).toBeGreaterThanOrEqual(
-      run?.created_at.getTime() ?? Infinity,
+      workerStartedAt.getTime(),
     )
   })
 
@@ -259,5 +280,19 @@ describe('run a job on demand, end to end', () => {
         waitingForWorker: false,
       },
     })
+  })
+
+  test('I9 run_job stores params with the server secrets redacted, even in a renamed field', async () => {
+    const started = await tool('run_job', {
+      job: 'fixture-echo',
+      params: { id: 'r1', note: SERVER_TOKEN },
+    })
+    if (started.kind !== 'ok') throw new Error(`run_job: ${started.kind}`)
+    const { runId } = started.value as { runId: string }
+    const { rows: found } = await pool.query<{ params: unknown }>(
+      'select params from ingest_runs where id = $1',
+      [runId],
+    )
+    expect(found[0]?.params).toEqual({ id: 'r1', note: '[REDACTED]' })
   })
 })

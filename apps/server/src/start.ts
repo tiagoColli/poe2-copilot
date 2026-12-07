@@ -3,7 +3,6 @@ import type { Server } from 'node:http'
 import {
   ConfigError,
   createLogger,
-  createRedactor,
   findRepoRoot,
   loadConfig,
   loadEnvFile,
@@ -179,16 +178,11 @@ export async function start({
   try {
     const envFile = loadEnvFile(env, root) ?? null
     const config = loadConfig(env)
-    const settings = loggerSettings(config)
     const logger = createLogger(
-      settings,
+      loggerSettings(config),
       destination ?? (mode === 'stdio' ? 2 : undefined),
     )
-    const runtime = createRuntime({
-      config,
-      logger,
-      redactor: createRedactor(settings.secrets),
-    })
+    const runtime = createRuntime({ config, logger })
     const loaded = { envFile, config, stderr, registry, logger, runtime }
     return await closeOnFailure(runtime, () =>
       mode === 'stdio' ? startStdio(loaded) : startHttp(loaded),

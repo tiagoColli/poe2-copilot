@@ -3,6 +3,7 @@ import {
   createMemoryHttpCacheStore,
   createRedactor,
   scrubSecrets,
+  secretKeys,
   type Config,
   type HttpClient,
   type Logger,
@@ -38,7 +39,7 @@ export const DB_STATEMENT_TIMEOUT_MS = 15_000
 export type RuntimeOptions = {
   config: Pick<
     Config,
-    'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL' | 'HOSTED'
+    'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'HOSTED' | (typeof secretKeys)[number]
   >
   logger: Logger
   adapters?: readonly SourceAdapter[]
@@ -47,7 +48,7 @@ export type RuntimeOptions = {
   dbStatementTimeoutMs?: number
   /** The jobs chat tools may start. */
   jobs?: JobList
-  /** Redacts the params of runs the chat tools start. */
+  /** Redacts the params of runs the chat tools start; defaults to every secret in `config`. */
   redactor?: Redactor
   /** The pg-boss schema chat jobs are sent to. */
   jobSchema?: string
@@ -144,7 +145,11 @@ export function createRuntime({
           pool: handle.pool,
           db: handle.db,
           jobs,
-          redactor: redactor ?? createRedactor({ DATABASE_URL: url }),
+          redactor:
+            redactor ??
+            createRedactor(
+              Object.fromEntries(secretKeys.map(key => [key, config[key]])),
+            ),
           logger,
           trigger: 'tool',
           scope: 'chat',
