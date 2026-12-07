@@ -84,7 +84,11 @@ async function registerJobs(
   for (const job of jobs.list()) {
     await boss.createQueue(job.name)
     await boss.updateQueue(job.name, resolveRetry(job))
-    await boss.work(job.name, { batchSize: 1 }, wrap(job, logger, runtime))
+    await boss.work(
+      job.name,
+      { batchSize: 1, perJobResults: true },
+      wrap(job, logger, runtime),
+    )
   }
 }
 

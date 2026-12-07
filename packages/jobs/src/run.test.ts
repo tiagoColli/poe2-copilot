@@ -10,7 +10,12 @@ import type { Job as PgJob } from 'pg-boss'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { SourceSchemaError } from '@poe2/sources'
 import { z } from 'zod'
-import { defineJob, type JobContext, type JobRuntime } from './define.ts'
+import {
+  defineJob,
+  FinalJobError,
+  type JobContext,
+  type JobRuntime,
+} from './define.ts'
 import { wrap } from './run.ts'
 import { testJobContext } from './test-context.ts'
 
@@ -799,5 +804,54 @@ describe('wrap: the run log', () => {
     expect(by.get('job-s')).toBe('[REDACTED]')
     expect(by.get('job-n')).not.toContain('\u0000')
     expect(by.get('job-n')).toMatch(/^ti.ago$/)
+  })
+})
+
+describe('wrap: per-job results', () => {
+  test('a handler that returns gives completed', async () => {
+    expect(
+      await wrap(
+        probe(() => 'done'),
+        logger,
+        runtime,
+      )([pgJob({ id: 'job-ok' })]),
+    ).toEqual([{ id: 'job-ok', status: 'completed' }])
+  })
+
+  test('a handler that throws FinalJobError gives deadletter and closes the run failed', async () => {
+    const results = await wrap(
+      probe(() => {
+        throw new FinalJobError('repoe mods drifted', {
+          cause: new Error('IncreasedLife13.required_level'),
+        })
+      }),
+      logger,
+      runtime,
+    )([pgJob({ id: 'job-final' })])
+    expect(results).toEqual([
+      {
+        id: 'job-final',
+        status: 'deadletter',
+        output: {
+          name: 'FinalJobError',
+          message: 'repoe mods drifted: IncreasedLife13.required_level',
+        },
+      },
+    ])
+    const [run] = store.runs()
+    expect(run).toMatchObject({ status: 'failed' })
+    expect(errorLines()).toHaveLength(1)
+  })
+
+  test('a handler that throws any other error rejects, so pg-boss retries it', async () => {
+    await expect(
+      wrap(
+        probe(() => {
+          throw new Error('socket hang up')
+        }),
+        logger,
+        runtime,
+      )([pgJob({ id: 'job-retry' })]),
+    ).rejects.toThrow('socket hang up')
   })
 })

@@ -4,6 +4,7 @@ import { purgeRunEventsJob } from './purge-run-events.ts'
 
 export {
   defineJob,
+  FinalJobError,
   type Job,
   type JobContext,
   type JobRuntime,

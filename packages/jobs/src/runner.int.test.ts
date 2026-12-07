@@ -21,7 +21,7 @@ import {
   vi,
 } from 'vitest'
 import { z } from 'zod'
-import { defineJob, type RetryOptions } from './define.ts'
+import { defineJob, FinalJobError, type RetryOptions } from './define.ts'
 import { jobs as shippedJobs } from './index.ts'
 import { createJobList, type JobList } from './list.ts'
 import { noop } from './noop.ts'
@@ -258,6 +258,39 @@ describe('retries', () => {
       { retryCount: 0, outcome: 'failed' },
       { retryCount: 1, outcome: 'failed' },
     ])
+  })
+})
+
+describe('a final failure', () => {
+  const { out, logger } = testLogger()
+  const drifting = job(`final-${suffix()}`, {
+    retry: { retryLimit: 2, retryDelay: 1 },
+    handler: () => {
+      throw new FinalJobError('repoe mods: the schema no longer matches')
+    },
+  })
+  let finalJob: { state: string; retryCount: number } | undefined
+
+  beforeAll(async () => {
+    try {
+      const boss = await start(createJobList([drifting]), { logger })
+      const id = await sendJob(boss, drifting, {})
+      if (id === null) throw new Error('send returned no id')
+      finalJob = await until(async () => {
+        await boss.drain(drifting.name)
+        const found = await findJob(boss, drifting.name, id)
+        return found?.state === 'failed' ? found : undefined
+      })
+    } finally {
+      await stopAll()
+    }
+  }, 20_000)
+
+  test('a job that throws FinalJobError with retryLimit 2 ends failed after one attempt', () => {
+    expect(finalJob).toMatchObject({ state: 'failed', retryCount: 0 })
+    expect(
+      runLines(out).map(({ retryCount, outcome }) => ({ retryCount, outcome })),
+    ).toEqual([{ retryCount: 0, outcome: 'failed' }])
   })
 })
 

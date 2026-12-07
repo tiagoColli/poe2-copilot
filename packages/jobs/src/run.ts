@@ -1,7 +1,12 @@
 import { performance } from 'node:perf_hooks'
 import { withLogContext, type Logger, type RedactedError } from '@poe2/core'
-import type { Job as PgJob } from 'pg-boss'
-import type { Job, JobContext, JobRuntime } from './define.ts'
+import type { JobResult, Job as PgJob } from 'pg-boss'
+import {
+  FinalJobError,
+  type Job,
+  type JobContext,
+  type JobRuntime,
+} from './define.ts'
 import {
   createRunLog,
   disabledRunLog,
@@ -17,11 +22,14 @@ type HandlerContext = Omit<JobContext, 'run'>
 
 class RedactedJobError extends Error {
   readonly code: string | undefined
+  /** The handler threw a `FinalJobError`: no retry. */
+  readonly final: boolean
 
-  constructor({ name, code, message }: RedactedError) {
+  constructor({ name, code, message }: RedactedError, final: boolean) {
     super(message)
     this.name = name
     this.code = code
+    this.final = final
   }
 }
 
@@ -30,7 +38,10 @@ function redactThrown(
   error: unknown,
 ): RedactedJobError {
   if (error instanceof RedactedJobError) return error
-  return new RedactedJobError(redactor.error(flattenError(error)))
+  return new RedactedJobError(
+    redactor.error(flattenError(error)),
+    error instanceof FinalJobError,
+  )
 }
 
 async function runWithoutLog(
@@ -138,13 +149,32 @@ function runOne(
   })
 }
 
+/**
+ * The pg-boss handler of `job`, registered with `perJobResults`. A handler
+ * that throws `FinalJobError` ends its job as `deadletter`, which skips the
+ * remaining retries; any other error is rethrown, so pg-boss retries it.
+ */
 export function wrap(
   job: Job,
   logger: Logger,
   runtime: JobRuntime,
-): (jobs: PgJob<unknown>[]) => Promise<void> {
+): (jobs: PgJob<unknown>[]) => Promise<JobResult[]> {
   const log = logger.child({ job: job.name })
   return async jobs => {
-    for (const pgJob of jobs) await runOne(job, log, runtime, pgJob)
+    const results: JobResult[] = []
+    for (const pgJob of jobs) {
+      try {
+        await runOne(job, log, runtime, pgJob)
+        results.push({ id: pgJob.id, status: 'completed' })
+      } catch (error) {
+        if (!(error instanceof RedactedJobError) || !error.final) throw error
+        results.push({
+          id: pgJob.id,
+          status: 'deadletter',
+          output: { name: error.name, message: error.message },
+        })
+      }
+    }
+    return results
   }
 }
