@@ -1,6 +1,10 @@
 export type ModStat = { id: string; min: number; max: number }
 
-export type StatCondition = { min?: number; max?: number; negated?: boolean }
+export type StatCondition = {
+  min?: number | undefined
+  max?: number | undefined
+  negated?: boolean | undefined
+}
 
 export type StatVariant = {
   condition: StatCondition[]
@@ -13,11 +17,11 @@ export type StatTranslation = { ids: string[]; English: StatVariant[] }
 
 export type StatValueHandler = {
   type: string
-  multiplier?: number
-  divisor?: number
-  addend?: number
-  precision?: number
-  fixed?: boolean
+  multiplier?: number | undefined
+  divisor?: number | undefined
+  addend?: number | undefined
+  precision?: number | undefined
+  fixed?: boolean | undefined
 }
 
 export type RenderedMod = { text: string; missing: string[] }
