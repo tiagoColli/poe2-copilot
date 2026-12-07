@@ -37,6 +37,7 @@ export type RunBackfillOptions = {
 }
 
 export const MAX_FAILURES_IN_A_ROW = 20
+const KNOWN_SHOWN = 10
 const PROGRESS_EVERY = 100
 
 type Overview = {
@@ -78,6 +79,12 @@ async function storeCall<T>(call: () => Promise<T>): Promise<T> {
   } catch (error) {
     throw new StoreFailure(error)
   }
+}
+
+function listed(names: readonly string[]): string {
+  const shown = names.slice(0, KNOWN_SHOWN).join(', ')
+  const rest = names.length - KNOWN_SHOWN
+  return rest > 0 ? `${shown} and ${String(rest)} more` : shown
 }
 
 function leaguesJob(source: BackfillSourceName): Job {
@@ -277,7 +284,7 @@ export async function runBackfill({
     const missing = wanted.filter(name => !known.includes(name))
     if (missing.length > 0) {
       throw new SourceStop(
-        `${missing.map(name => JSON.stringify(name)).join(', ')} not in the leagues list (known: ${known.join(', ')})`,
+        `${missing.map(name => JSON.stringify(name)).join(', ')} not in the leagues list (known: ${listed(known)})`,
       )
     }
     return [...wanted]

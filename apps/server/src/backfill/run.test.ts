@@ -463,6 +463,15 @@ describe('runBackfill: failures', () => {
     expect(summary.exitCode).toBe(1)
   })
 
+  test('a long leagues list is cut in the stop reason', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => `L${String(i)}`)
+    const t = setup({ ninjaLeagues: many })
+    const summary = await t.run({ ninja: ['Nope'] })
+    expect(summary.stops[0]?.reason).toBe(
+      `"Nope" not in the leagues list (known: ${many.slice(0, 10).join(', ')} and 20 more)`,
+    )
+  })
+
   test('a stored leagues list without the league is fetched once more', async () => {
     const first = setup({ ninjaLeagues: ['Standard'] })
     await first.run({ ninja: ['Standard'] })

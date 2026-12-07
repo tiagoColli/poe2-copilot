@@ -132,6 +132,41 @@ describe('createTally', () => {
     expect(formatReport(tally.summary())).not.toContain('pw%zz')
   })
 
+  test('control characters from a response never reach the report', () => {
+    const tally = createTally({})
+    const evil = 'cat\u001b[2J\u0007‮gory\r\n'
+    tally.record(
+      { source: 'poe2scout', league: `L${evil}`, type: evil, dataset: evil },
+      'failed',
+      `bad ${evil}`,
+    )
+    tally.warn(`warn ${evil}`)
+    tally.stop('poe2scout', `stop ${evil}`)
+    const text = formatReport(tally.summary())
+    expect(text.replaceAll('\n', '')).not.toMatch(/[\p{Cc}\p{Cf}]/u)
+    expect(text).toContain('cat?[2J??gory??')
+  })
+
+  test('long response text is cut', () => {
+    const tally = createTally({})
+    const long = 'x'.repeat(5000)
+    tally.record(
+      { source: 'poe2scout', league: long, type: long, dataset: long },
+      'failed',
+      long,
+    )
+    tally.stop('poe2scout', long)
+    tally.warn(long)
+    const { rows, failures, stops, warnings } = tally.summary()
+    expect(rows[0]?.league.length).toBeLessThanOrEqual(80)
+    expect(rows[0]?.type.length).toBeLessThanOrEqual(80)
+    expect(rows[0]?.type.endsWith('…')).toBe(true)
+    expect(failures[0]?.dataset.length).toBeLessThanOrEqual(300)
+    expect(failures[0]?.reason.length).toBeLessThanOrEqual(300)
+    expect(stops[0]?.reason.length).toBeLessThanOrEqual(300)
+    expect(warnings[0]?.length).toBeLessThanOrEqual(300)
+  })
+
   test('a stopped source counts its rest as not attempted and exits 1', () => {
     const tally = createTally({})
     for (const id of ['a', 'b', 'c']) {
