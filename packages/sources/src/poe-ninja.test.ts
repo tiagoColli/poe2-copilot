@@ -317,6 +317,7 @@ describe('exchange overview schema', () => {
         message: expect.stringContaining('no item') as unknown,
       },
     ])
+    expect(result.error?.issues[0]?.message).not.toContain('lost')
   })
 
   test('the first of several items with one id wins', () => {

@@ -147,7 +147,7 @@ export const exchangeOverviewResponse = z
       const item = items.get(line.id)
       if (item === undefined) {
         issues.push({
-          message: `no item with this id: ${line.id}`,
+          message: 'no item with this id',
           path: ['lines', at, 'id'],
         })
         return
