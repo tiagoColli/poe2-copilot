@@ -23,6 +23,13 @@ export class PasteRefusedError extends Error {
   override name = 'PasteRefusedError'
 }
 
+export class PatchNoteStoreError extends Error {
+  override name = 'PatchNoteStoreError'
+}
+
+const PASTE_REFUSED =
+  'the feed already stored this note; pass --replace to keep your text'
+
 export type PatchNote = {
   threadId: number
   host: string
@@ -53,7 +60,10 @@ export type StoredPatchNote = {
   versionRefused: string | null
 }
 
-type StoreContext = { log: Logger; run: Pick<ChildRunLog, 'event'> }
+type StoreContext = {
+  log: Logger
+  run: Pick<ChildRunLog, 'event' | 'protect'>
+}
 
 export function threadUrl(host: string, threadId: number): string {
   return `https://${host}/forum/view-thread/${String(threadId)}`
@@ -115,11 +125,18 @@ export async function refusePasteOverFeed(
   const [row] = await findDocsByKeys(db, PATCH_NOTE_SOURCE, [
     threadKey(threadId),
   ])
-  if (row?.meta.via === 'gggtracker') {
-    throw new PasteRefusedError(
-      'the feed already stored this note; pass --replace to keep your text',
-    )
+  if (row?.meta.via === 'gggtracker') throw new PasteRefusedError(PASTE_REFUSED)
+}
+
+/** Whether a paste keeps a pin: refused over a feed row without one, and a pinned paste stays pinned. */
+async function pastePinned(db: Db, note: PatchNote): Promise<boolean> {
+  const [row] = await findDocsByKeys(db, PATCH_NOTE_SOURCE, [
+    threadKey(note.threadId),
+  ])
+  if (!note.pinned && row?.meta.via === 'gggtracker') {
+    throw new PasteRefusedError(PASTE_REFUSED)
   }
+  return note.pinned || (row?.meta.via === 'paste' && row.meta.pinned === true)
 }
 
 /** Stores one patch note as a `docs` row, linked to its game version. */
@@ -128,10 +145,10 @@ export async function storePatchNote(
   note: PatchNote,
   context: StoreContext,
 ): Promise<StoredPatchNote> {
-  if (note.via === 'paste' && !note.pinned) {
-    await refusePasteOverFeed(db, note.threadId)
-  }
+  const pinned =
+    note.via === 'paste' ? await pastePinned(db, note) : note.pinned
   const body = note.format === 'html' ? htmlToMarkdown(note.body) : note.body
+  if (note.via === 'paste' && note.format === 'html') context.run.protect(body)
   const { gameVersion, versionRefused } = await linkVersion(db, note, context)
   const { doc, outcome } = await upsertDoc(db, {
     kind: 'patch_note',
@@ -151,7 +168,7 @@ export async function storePatchNote(
       forumId: note.forumId,
       forumName: note.forumName,
       label: note.match.label,
-      pinned: note.pinned,
+      pinned,
     },
   })
   return { outcome, docId: doc.id, gameVersion, versionRefused }

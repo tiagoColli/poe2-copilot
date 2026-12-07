@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -56,6 +56,7 @@ let dir: string
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'poe2-paste-command-'))
+  mkdirSync(join(dir, 'elsewhere'))
   writeFileSync(
     join(dir, 'note.html'),
     '<h3>0.5.5h Patch Notes</h3><br/><ul><li>Pasted change from the command.</li></ul>',
@@ -83,7 +84,16 @@ function flags(title = '0.5.5h Patch Notes', extra: string[] = []): string[] {
   ]
 }
 
-async function add(tx: Db | null, argv: string[]) {
+type AddOptions = {
+  env?: Record<string, string | undefined>
+  cwd?: string
+}
+
+async function add(
+  tx: Db | null,
+  argv: string[],
+  { env = {}, cwd = dir }: AddOptions = {},
+) {
   const out: string[] = []
   const err: string[] = []
   const opened: string[] = []
@@ -94,9 +104,10 @@ async function add(tx: Db | null, argv: string[]) {
       RAW_STORE_PATH: join(dir, 'raw'),
       LOG_LEVEL: 'silent',
       USER: 'tester',
+      ...env,
     },
     root: dir,
-    cwd: dir,
+    cwd,
     now: new Date('2026-12-07T12:00:00Z'),
     stdout: line => out.push(line),
     stderr: line => err.push(line),
@@ -107,6 +118,28 @@ async function add(tx: Db | null, argv: string[]) {
     },
   })
   return { code, out, err, opened }
+}
+
+async function runWithFailingDb() {
+  const err: string[] = []
+  const code = await runAddPatchNote({
+    argv: flags(),
+    env: {
+      DATABASE_URL: 'postgres://poe2:s3cret-pw-xyz@localhost:5432/unused',
+      RAW_STORE_PATH: join(dir, 'raw'),
+      LOG_LEVEL: 'silent',
+      USER: 'tester',
+    },
+    root: dir,
+    cwd: dir,
+    now: new Date('2026-12-07T12:00:00Z'),
+    stdout: () => undefined,
+    stderr: line => err.push(line),
+    openDb: url => {
+      throw new Error(`cannot reach ${String(url)}`)
+    },
+  })
+  return { code, err }
 }
 
 async function stored(tx: Db) {
@@ -274,6 +307,37 @@ describe('pnpm patch-note:add', () => {
       expect(code).toBe(1)
       expect(err.join('\n')).toContain('0.5.5')
       expect((await pasteRuns(tx))[0]?.status).toBe('failed')
+    })
+  })
+
+  test('C9: a relative --file resolves against INIT_CWD before the working folder', async () => {
+    await withRollback(db, async tx => {
+      const { code, err } = await add(tx, flags(), {
+        cwd: join(dir, 'elsewhere'),
+        env: { INIT_CWD: dir },
+      })
+      expect(err).toEqual([])
+      expect(code).toBe(0)
+    })
+  })
+
+  test('C10: an error holding the database password is printed without it', async () => {
+    const { code, err } = await runWithFailingDb()
+    expect(code).toBe(1)
+    expect(err.join('\n')).toContain('cannot reach')
+    expect(err.join('\n')).not.toContain('s3cret-pw-xyz')
+  })
+
+  test('C11: a paste with no USER set is stored with no starter', async () => {
+    await withRollback(db, async tx => {
+      const { code, err } = await add(tx, flags(), { env: { USER: undefined } })
+      expect(err).toEqual([])
+      expect(code).toBe(0)
+      expect((await pasteRuns(tx))[0]).toMatchObject({
+        trigger: 'cli',
+        startedBy: null,
+        status: 'succeeded',
+      })
     })
   })
 

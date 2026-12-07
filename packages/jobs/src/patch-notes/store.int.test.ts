@@ -38,14 +38,19 @@ type Event = { level: string; step: string; message: string }
 
 function recorder() {
   const events: Event[] = []
+  const protectedTexts: string[] = []
   return {
     events,
+    protectedTexts,
     context: {
       log,
       run: {
         event: (level: string, step: string, message: string) => {
           events.push({ level, step, message })
           return Promise.resolve()
+        },
+        protect: (text: string) => {
+          protectedTexts.push(text)
         },
       },
     },
@@ -246,6 +251,25 @@ describe('storePatchNote: versions', () => {
     })
   })
 
+  test('V8b: a refused confirmed date links the note to the stored version', async () => {
+    await withRollback(db, async tx => {
+      await seed(tx, '0.5.4', new Date('2026-09-10T00:00:00Z'), false)
+      await seed(tx, '0.5.5', new Date('2026-09-20T00:00:00Z'), true)
+      const result = await storePatchNote(
+        tx,
+        note('0.5.5 Patch Notes'),
+        recorder().context,
+      )
+      expect(result).toMatchObject({
+        gameVersion: '0.5.5',
+        versionRefused: '0.5.5',
+      })
+      expect((await stored(tx))?.gameVersionId).toBe(
+        (await version(tx, '0.5.5'))?.id,
+      )
+    })
+  })
+
   test('V9: Content Update 0.5.0 confirms 0.5.0', async () => {
     await withRollback(db, async tx => {
       await storePatchNote(
@@ -422,6 +446,46 @@ describe('storePatchNote: feed and paste on one row', () => {
         recorder().context,
       )
       expect(result.outcome).toBe('updated')
+    })
+  })
+
+  test('V20: a plain paste over a pinned paste keeps the pin', async () => {
+    await withRollback(db, async tx => {
+      await storePatchNote(
+        tx,
+        paste('0.5.5h Patch Notes', { pinned: true }),
+        recorder().context,
+      )
+      await storePatchNote(
+        tx,
+        paste('0.5.5h Patch Notes', { body: '<p>Second.</p>' }),
+        recorder().context,
+      )
+      expect((await stored(tx))?.meta).toMatchObject({
+        via: 'paste',
+        pinned: true,
+      })
+    })
+  })
+
+  test('V21: a pasted note protects its converted text; a feed note does not', async () => {
+    await withRollback(db, async tx => {
+      const pasted = recorder()
+      await storePatchNote(
+        tx,
+        paste('0.5.5h Patch Notes', {
+          body: '<p>Pasted <b>bold</b> text.</p>',
+        }),
+        pasted.context,
+      )
+      expect(pasted.protectedTexts).toContain('Pasted **bold** text.')
+      const fed = recorder()
+      await storePatchNote(
+        tx,
+        note('0.5.5h Patch Notes', { threadId: 4016604 }),
+        fed.context,
+      )
+      expect(fed.protectedTexts).toEqual([])
     })
   })
 

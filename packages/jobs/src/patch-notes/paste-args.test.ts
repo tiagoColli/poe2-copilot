@@ -212,7 +212,7 @@ describe('parsePasteArgs', () => {
     )
   })
 
-  test('A22: a link to a file over 2 MB is refused', async () => {
+  test('A22: a link to a file over 1 MB is refused', async () => {
     await writeFile(
       join(dir, 'big.bin'),
       Buffer.alloc(MAX_PASTE_BYTES + 1, 'a'),
@@ -223,7 +223,7 @@ describe('parsePasteArgs', () => {
     )
   })
 
-  test('A16: a file over 2 MB is refused', async () => {
+  test('A16: a file over 1 MB is refused', async () => {
     await writeFile(
       join(dir, 'big.html'),
       Buffer.alloc(MAX_PASTE_BYTES + 1, 'a'),

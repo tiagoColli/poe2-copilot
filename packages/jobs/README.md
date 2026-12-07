@@ -223,13 +223,14 @@ pnpm patch-note:add --url https://www.pathofexile.com/forum/view-thread/<id> \
 
 - `--url` is the thread URL (not a `view-post` URL): the note shares its row
   with the feed's. `--file` is `.html` (as copied from the page) or `.md`, at
-  most 2 MB; a relative path starts where you ran `pnpm`.
+  most 1 MB; a relative path starts where you ran `pnpm`.
 - `--date` with a time confirms a release date like the feed; a date alone
   (`2026-12-11`) gives an estimated one, which the feed's post time confirms
   later.
 - A note the feed already stored is refused unless you pass `--replace`; the
-  feed then leaves your text alone. Without `--replace` the feed replaces a
-  pasted note with its own text when it sees the thread.
+  feed then leaves your text alone, and a later paste of the thread keeps
+  that pin. Without `--replace` the feed replaces a pasted note with its own
+  text when it sees the thread.
 - It runs in this process, against `DATABASE_URL` and the raw store under
   `RAW_STORE_PATH`, with no worker, no queue and no network request. The run
   is logged as job `patch-notes-paste` with trigger `cli`.

@@ -2,12 +2,9 @@ import { open } from 'node:fs/promises'
 import { extname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
-import { ACCEPTED_HOSTS, matchPatchNoteTitle } from './rules.ts'
+import { ACCEPTED_HOSTS, isNoteTime, matchPatchNoteTitle } from './rules.ts'
 
-export const MAX_PASTE_BYTES = 2 * 1024 * 1024
-
-const EARLIEST_DATE = new Date('2024-12-01T00:00:00Z')
-const DAY_MS = 24 * 60 * 60 * 1000
+export const MAX_PASTE_BYTES = 1_000_000
 
 export const PASTE_USAGE =
   'usage: pnpm patch-note:add --url https://www.pathofexile.com/forum/view-thread/<id> --title "<thread title>" --date <YYYY-MM-DD | ISO time with offset> --file <note.html | note.md> [--replace]'
@@ -77,8 +74,7 @@ function parseDate(raw: string): { date: Date; dateOnly: boolean } {
 
 function readDate(raw: string, now: Date): { date: Date; dateOnly: boolean } {
   const parsed = parseDate(raw)
-  const time = parsed.date.getTime()
-  if (time < EARLIEST_DATE.getTime() || time > now.getTime() + DAY_MS) {
+  if (!isNoteTime(parsed.date, now)) {
     throw new PasteArgsError(
       `--date must be between 2024-12-01 and a day from now, not ${raw}`,
     )

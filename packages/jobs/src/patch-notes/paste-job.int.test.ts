@@ -8,7 +8,7 @@ import {
   RawObjectMissingError,
   sha256Hex,
 } from '@poe2/core'
-import { createRawStore, docs, type Db } from '@poe2/db'
+import { createRawStore, docs, gameVersions, type Db } from '@poe2/db'
 import { createTestDb, withRollback } from '@poe2/db/testing'
 import { rawRegistry } from '@poe2/sources'
 import { eq } from 'drizzle-orm'
@@ -164,6 +164,28 @@ describe('patch-notes-paste job', () => {
       expect((await stored(tx))?.meta).toMatchObject({
         via: 'paste',
         pinned: true,
+      })
+    })
+  })
+
+  test('K6: a date-only paste of a release gives an estimated version date', async () => {
+    await withRollback(db, async tx => {
+      const hash = await put(tx, '<h3>0.9.0 Patch Notes</h3><p>Pasted.</p>')
+      await storePastedNote(
+        data(hash, {
+          title: '0.9.0 Patch Notes',
+          date: '2026-12-11T00:00:00Z',
+          dateOnly: true,
+        }),
+        context(tx).ctx,
+      )
+      const [row] = await tx
+        .select()
+        .from(gameVersions)
+        .where(eq(gameVersions.version, '0.9.0'))
+      expect(row).toMatchObject({
+        releasedAt: new Date('2026-12-11T00:00:00Z'),
+        releasedAtEstimated: true,
       })
     })
   })
