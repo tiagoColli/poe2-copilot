@@ -2,24 +2,60 @@ import { describe, expect, test } from 'vitest'
 import { parseGameVersion } from '../game-version.ts'
 import { parseItemText } from './parse.ts'
 import { listFixtures, readExpected, type Fixture } from './test-fixtures.ts'
+import type { ParsedItem } from './types.ts'
 
 const fixtures = listFixtures()
 const SYNTHETIC = 'synthetic'
 const LABEL_PART = ' · '
 
-const AC6_CATEGORIES: readonly (readonly [string, string])[] = [
-  ['rare weapon', '0.5.5/rare-bow-unmet.advanced'],
-  ['rare armour', '0.5.5/rare-body-armour.advanced'],
-  ['rare jewellery', '0.5.5/rare-ring-crafted.advanced'],
-  ['unique', '0.5.5/unique-helmet.advanced'],
-  ['unique, plain', '0.5.5/unique-mace.plain'],
-  ['magic', '0.5.5/charm-no-quality.advanced'],
-  ['normal', '0.1/normal-ring.plain'],
-  ['unidentified', 'ee2/unidentified-base.either'],
-  ['corrupted', '0.5.5/rare-gloves-desecrated-corrupted.advanced'],
-  ['stackable currency', '0.5.5/currency-stack.either'],
-  ['gem', 'ee2/meta-skill-gem.either'],
-  ['cannot use', 'synthetic/cannot-use-rare-item.advanced'],
+const WEAPONS = new Set(['Bows', 'Crossbows', 'Wands', 'Two Hand Maces'])
+const ARMOUR = new Set(['Body Armours', 'Helmets', 'Gloves', 'Boots'])
+const JEWELLERY = new Set(['Rings', 'Amulets', 'Belts'])
+
+type Kind = (item: ParsedItem) => boolean
+
+const isRareOf =
+  (classes: ReadonlySet<string>): Kind =>
+  item =>
+    item.rarity === 'rare' && classes.has(item.itemClass ?? '')
+
+const REQUIRED_CATEGORIES: readonly (readonly [string, string, Kind])[] = [
+  ['rare weapon', '0.5.5/rare-bow-unmet.advanced', isRareOf(WEAPONS)],
+  ['rare armour', '0.5.5/rare-body-armour.advanced', isRareOf(ARMOUR)],
+  ['rare jewellery', '0.5.5/rare-ring-crafted.advanced', isRareOf(JEWELLERY)],
+  ['unique', '0.5.5/unique-helmet.advanced', item => item.rarity === 'unique'],
+  [
+    'unique, plain',
+    '0.5.5/unique-mace.plain',
+    item => item.rarity === 'unique' && item.format === 'plain',
+  ],
+  ['magic', '0.5.5/charm-no-quality.advanced', item => item.rarity === 'magic'],
+  ['normal', '0.1/normal-ring.plain', item => item.rarity === 'normal'],
+  [
+    'unidentified',
+    'ee2/unidentified-base.either',
+    item => item.flags.unidentified,
+  ],
+  [
+    'corrupted',
+    '0.5.5/rare-gloves-desecrated-corrupted.advanced',
+    item => item.flags.corrupted,
+  ],
+  [
+    'stackable currency',
+    '0.5.5/currency-stack.either',
+    item => item.rarity === 'currency' && item.stack !== undefined,
+  ],
+  [
+    'gem',
+    'ee2/meta-skill-gem.either',
+    item => item.rarity === 'gem' && item.gem !== undefined,
+  ],
+  [
+    'cannot use',
+    'synthetic/cannot-use-rare-item.advanced',
+    item => item.flags.cannotUse,
+  ],
 ]
 
 function withCrlfAndTrailingSpaces(text: string): string {
@@ -74,10 +110,14 @@ describe('item text fixtures', () => {
     },
   )
 
-  test('FX4: every AC6 category and both copy formats have a fixture', () => {
-    const names = new Set(fixtures.map(fixture => fixture.name))
-    const missing = AC6_CATEGORIES.filter(([, name]) => !names.has(name))
-    expect(missing).toEqual([])
+  test('FX4: every required category has a fixture of that kind, and both copy formats have one', () => {
+    const wrong = REQUIRED_CATEGORIES.filter(([, name, isKind]) => {
+      const fixture = fixtures.find(candidate => candidate.name === name)
+      if (fixture === undefined) return true
+      const result = parseItemText(fixture.text, optionsOf(fixture))
+      return !result.ok || !isKind(result.item)
+    }).map(([category, name]) => `${category}: ${name}`)
+    expect(wrong).toEqual([])
     const formats = new Set(fixtures.map(fixture => fixture.format))
     expect(formats.has('plain')).toBe(true)
     expect(formats.has('advanced')).toBe(true)
