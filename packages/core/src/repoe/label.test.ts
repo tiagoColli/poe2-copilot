@@ -38,6 +38,18 @@ describe('findRepoeLabel', () => {
     })
   })
 
+  test.each([
+    ['PoE2 version 0.5.5.10.</title>', '0.5.5.10.'],
+    ['PoE2 version 0.5.5.10)</title>', '0.5.5.10)'],
+    ['PoE2 version 0.5.5.10&nbsp;x</title>', '0.5.5.10&nbsp;x'],
+    ['PoE2 version 1.0-beta</title>', '1.0-beta'],
+  ])('%j is refused as an unreadable label', (html, raw) => {
+    expect(findRepoeLabel(html)).toEqual({
+      ok: false,
+      reason: `unreadable version label: ${raw}`,
+    })
+  })
+
   test('two different labels are refused', () => {
     expect(
       findRepoeLabel(
