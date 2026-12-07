@@ -1,13 +1,24 @@
-import type { Logger } from '@poe2/core'
+import type { HttpClient, Logger } from '@poe2/core'
+import type { Db } from '@poe2/db'
+import type { SourceName, Sources } from '@poe2/sources'
 import type { QueueOptions } from 'pg-boss'
 import type { z } from 'zod'
 
+/**
+ * What a handler gets from the worker. `http`, `sources` and `db` are shared
+ * by every job of the process; a job never builds a client or a pool.
+ */
 export type JobContext = {
   logger: Logger
   jobId: string
   retryCount: number
   signal: AbortSignal
+  http: HttpClient<SourceName>
+  sources: Sources<SourceName>
+  db: Db
 }
+
+export type JobRuntime = Pick<JobContext, 'http' | 'sources' | 'db'>
 
 export type RetryOptions = Pick<
   QueueOptions,

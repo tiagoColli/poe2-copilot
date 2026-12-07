@@ -12,10 +12,16 @@ import {
 import { cachedGet } from './cache.ts'
 import { fetchedAtFrom } from './cache-policy.ts'
 import type { HttpCacheStore } from './cache-store.ts'
-import { HttpAuthError, HttpRequestError, HttpStatusError } from './errors.ts'
+import {
+  HttpAuthError,
+  HttpOriginError,
+  HttpRequestError,
+  HttpStatusError,
+} from './errors.ts'
 import { rateLimitInterceptor } from './interceptors/rate-limit.ts'
 import { userAgentInterceptor } from './interceptors/user-agent.ts'
 import { createLimiter } from './limiter.ts'
+import { toNetworkError } from './network-error.ts'
 import { createRetryCallback, MAX_RETRIES } from './retry-policy.ts'
 import {
   defaultSources,
@@ -113,11 +119,18 @@ function resolveTarget(
   if (!Object.hasOwn(sources, source)) {
     throw new HttpRequestError(source, `${source}: unknown HTTP source`)
   }
-  try {
-    return new URL(url)
-  } catch {
+  const target = URL.parse(url)
+  if (target === null) {
     throw new HttpRequestError(source, `${source}: invalid URL`)
   }
+  const origin = sources[source]?.origin
+  if (
+    origin !== undefined &&
+    (target.origin !== origin || !origin.startsWith(`${target.protocol}//`))
+  ) {
+    throw new HttpOriginError(source, origin)
+  }
+  return target
 }
 
 export function userAgent(version: string, contact: string): string {
@@ -145,12 +158,11 @@ export function createHttpClient<S extends string = DefaultSource>({
     }),
   )
 
-  async function request(
+  async function send(
     source: S,
-    url: string | URL,
-    init: HttpRequestInit = {},
+    target: URL,
+    init: HttpRequestInit,
   ): Promise<HttpResponse> {
-    const target = resolveTarget(sources, source, url)
     const method = init.method ?? 'GET'
     const scrubbed = scrubUrl(target)
     const log = AsyncResource.bind(
@@ -168,6 +180,7 @@ export function createHttpClient<S extends string = DefaultSource>({
       waitedMs: 0,
       attempt: 0,
       log,
+      ...(init.signal === undefined ? {} : { signal: init.signal }),
     }
     const options: Dispatcher.RequestOptions & { poe2: CallContext } = {
       origin: target.origin,
@@ -202,6 +215,19 @@ export function createHttpClient<S extends string = DefaultSource>({
       throw new HttpAuthError(source, response.statusCode, scrubbed)
     }
     return Object.assign(response, { fetchedAt })
+  }
+
+  async function request(
+    source: S,
+    url: string | URL,
+    init: HttpRequestInit = {},
+  ): Promise<HttpResponse> {
+    const target = resolveTarget(sources, source, url)
+    try {
+      return await send(source, target, init)
+    } catch (error) {
+      throw toNetworkError(error, source, target)
+    }
   }
 
   const cacheDeps = {

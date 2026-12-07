@@ -14,7 +14,7 @@ export const MAX_BLOCK_MS = 24 * 60 * 60 * 1000
 
 export type Window = { hits: number; periodMs: number }
 
-type Hit = { t: number; id?: number }
+type Hit = { t: number; id?: number; onItsWay?: boolean }
 
 type KeyState = {
   policy: string | undefined
@@ -52,6 +52,8 @@ export type Limiter = {
   ): Reserved
   stillValid(reserved: Reserved): boolean
   release(reserved: Reserved): void
+  /** Stamps a reserved hit with the time its request was really sent. */
+  sent(reserved: Reserved, nowMs: number): void
   observe(
     source: string,
     endpoint: string,
@@ -76,21 +78,25 @@ function longest(windows: readonly Window[]): number {
   return windows.reduce((max, w) => Math.max(max, w.periodMs), 0)
 }
 
-function countIn(hits: readonly Hit[], from: number, to: number): number {
+function countIn(times: readonly number[], from: number, to: number): number {
   let n = 0
-  for (const hit of hits) if (hit.t > from && hit.t <= to) n++
+  for (const t of times) if (t > from && t <= to) n++
   return n
 }
 
-function freeAt(state: KeyState, start: number): number {
+function timeOf(hit: Hit, now: number): number {
+  return hit.onItsWay === true ? Math.max(hit.t, now) : hit.t
+}
+
+function freeAt(state: KeyState, start: number, now: number): number {
+  const times = state.hits.map(hit => timeOf(hit, now))
   let t = start
   for (;;) {
     let next = t
     for (const w of state.windows) {
       if (w.hits <= 0) continue
-      const inWindow = state.hits
-        .filter(hit => hit.t > t - w.periodMs && hit.t <= t)
-        .map(hit => hit.t)
+      const inWindow = times
+        .filter(time => time > t - w.periodMs && time <= t)
         .sort((a, b) => a - b)
       const excess = inWindow.length - w.hits
       if (excess >= 0) {
@@ -140,7 +146,9 @@ export function createLimiter({
 
   function prune(state: KeyState, now: number) {
     const horizon = now - longest(state.windows)
-    state.hits = state.hits.filter(hit => hit.t > horizon)
+    state.hits = state.hits.filter(
+      hit => hit.onItsWay === true || hit.t > horizon,
+    )
   }
 
   function block(state: KeyState, now: number, ms: number) {
@@ -156,14 +164,17 @@ export function createLimiter({
       const state = stateOf(source, key)
       const now = clock.now()
       prune(state, now)
-      const latest = state.hits.reduce((max, hit) => Math.max(max, hit.t), now)
-      const t = freeAt(state, Math.max(now, state.blockedUntil, latest))
+      const latest = state.hits.reduce(
+        (max, hit) => Math.max(max, timeOf(hit, now)),
+        now,
+      )
+      const t = freeAt(state, Math.max(state.blockedUntil, latest), now)
       const delayMs = t - now
       if (delayMs > remainingMs) {
         throw new RateLimitWaitError(source, state.policy, delayMs, maxWaitMs)
       }
       const id = nextId++
-      state.hits.push({ t, id })
+      state.hits.push({ t, id, onItsWay: true })
       return { id, key, policy: state.policy, delayMs }
     },
 
@@ -172,7 +183,10 @@ export function createLimiter({
       if (state === undefined) return false
       const now = clock.now()
       if (state.blockedUntil > now) return false
-      const others = state.hits.filter(hit => hit.id !== id && hit.t <= now)
+      const others = state.hits
+        .filter(hit => hit.id !== id)
+        .map(hit => timeOf(hit, now))
+        .filter(time => time <= now)
       return state.windows.every(
         w => w.hits <= 0 || countIn(others, now - w.periodMs, now) < w.hits,
       )
@@ -181,6 +195,16 @@ export function createLimiter({
     release({ id }) {
       for (const state of states.values()) {
         state.hits = state.hits.filter(hit => hit.id !== id)
+      }
+    },
+
+    sent({ id }, nowMs) {
+      for (const state of states.values()) {
+        for (const hit of state.hits) {
+          if (hit.id !== id || hit.onItsWay !== true) continue
+          hit.t = nowMs
+          hit.onItsWay = false
+        }
       }
     },
 
@@ -211,7 +235,10 @@ export function createLimiter({
           const cap = Math.max(...rule.limits.map(l => l.hits))
           for (const s of rule.state ?? []) {
             const periodMs = s.periodS * 1000 + HEADER_PADDING_MS
-            const past = state.hits.filter(hit => hit.t <= nowMs)
+            const past = state.hits
+              .filter(hit => hit.onItsWay !== true)
+              .map(hit => hit.t)
+              .filter(time => time <= nowMs)
             const counted = countIn(past, nowMs - periodMs, nowMs)
             const missing = Math.min(s.hits, cap) - counted
             for (let i = 0; i < missing; i++) state.hits.push({ t: nowMs })

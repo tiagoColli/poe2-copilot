@@ -1,4 +1,4 @@
-import { MockAgent } from 'undici'
+import { Dispatcher, MockAgent } from 'undici'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { withLogContext } from '../log-context.ts'
 import { createLogger } from '../logger.ts'
@@ -6,10 +6,13 @@ import { capture, type Capture } from '../test-capture.ts'
 import { createHttpClient, type HttpClient } from './client.ts'
 import {
   HttpAuthError,
+  HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
 } from './errors.ts'
+import { DelegatingHandler } from './interceptors/delegating-handler.ts'
 import type { SourceSettings } from './sources.ts'
 
 const ORIGIN = 'https://h.test'
@@ -21,6 +24,10 @@ const sources = {
   ninja: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   tight: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }], maxWaitMs: 2000 },
   pair: { rules: [{ hits: 2, periodS: 8, restrictS: 0 }] },
+  pinned: {
+    rules: [{ hits: 1, periodS: 2, restrictS: 0 }],
+    origin: 'https://s.test',
+  },
 } satisfies Record<string, SourceSettings>
 
 type Source = keyof typeof sources
@@ -98,11 +105,16 @@ function reply(
     .times(times)
 }
 
-function replyError(path: string, code: string, times = 1) {
+function replyError(
+  path: string,
+  code: string,
+  times = 1,
+  { method = 'GET', message = `network ${code}` } = {},
+) {
   agent
     .get(ORIGIN)
-    .intercept({ path, method: 'GET' })
-    .replyWithError(Object.assign(new Error(`network ${code}`), { code }))
+    .intercept({ path, method })
+    .replyWithError(Object.assign(new Error(message), { code }))
     .times(times)
 }
 
@@ -126,6 +138,43 @@ async function failure(promise: Promise<unknown>, ms = 0): Promise<unknown> {
   const result = await settle(promise, ms)
   if (result.ok) throw new Error('expected the request to fail')
   return result.error
+}
+
+type Dispatch = Dispatcher['dispatch']
+
+class Wrapped extends Dispatcher {
+  readonly #dispatch: Dispatch
+
+  constructor(dispatch: Dispatch) {
+    super()
+    this.#dispatch = dispatch
+  }
+
+  override dispatch(
+    options: Dispatcher.DispatchOptions,
+    handler: Dispatcher.DispatchHandler,
+  ): boolean {
+    return this.#dispatch(options, handler)
+  }
+}
+
+class WithoutRequestStart extends DelegatingHandler {
+  override onRequestStart(): void {
+    return undefined
+  }
+}
+
+function clientOn(dispatch: Dispatch): HttpClient<Source> {
+  return createHttpClient<Source>({
+    config: { HTTP_CONTACT: CONTACT, HTTP_MAX_WAIT_MS: 30000 },
+    logger: createLogger(
+      { level: 'trace', nodeEnv: 'test', secrets: {} },
+      out.stream,
+    ),
+    sources,
+    dispatcher: new Wrapped(dispatch),
+    version: '9.9.9',
+  })
 }
 
 function lines() {
@@ -285,7 +334,13 @@ describe('responses and logging', () => {
   test('logs a network error', async () => {
     replyError('/a', 'ECONNRESET', 3)
     const error = await failure(client.get('fast', `${ORIGIN}/a`), 1500)
-    expect(error).toMatchObject({ code: 'ECONNRESET' })
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({
+      code: 'POE2_HTTP_NETWORK',
+      networkCode: 'ECONNRESET',
+      source: 'fast',
+      cause: { code: 'ECONNRESET' },
+    })
     expect(seen).toHaveLength(0)
     expect(lines()).toHaveLength(3)
     for (const line of lines()) {
@@ -296,6 +351,54 @@ describe('responses and logging', () => {
       })
     }
     expect(lines().map(l => l.attempt)).toEqual([1, 2, 3])
+  })
+})
+
+describe('network failures', () => {
+  test('a POST that cannot connect is an HttpNetworkError after one attempt', async () => {
+    replyError('/a', 'ECONNREFUSED', 3, { method: 'POST' })
+    const error = await failure(
+      client.request('fast', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+    )
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ networkCode: 'ECONNREFUSED', source: 'fast' })
+    expect(lines()).toHaveLength(1)
+  })
+
+  test('a host that does not resolve is named by its code, not by the message', async () => {
+    replyError('/a?key=tok-q-1', 'ENOTFOUND', 1, {
+      message: 'getaddrinfo ENOTFOUND secret-host-9.example',
+    })
+    const error = await failure(client.get('fast', `${ORIGIN}/a?key=tok-q-1`))
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    const err = error as HttpNetworkError
+    expect(err.message).toBe(
+      `fast: network error (ENOTFOUND) for ${ORIGIN}/a?key=[REDACTED]`,
+    )
+    expect(err.url).toBe(`${ORIGIN}/a?key=[REDACTED]`)
+    expect((err.cause as Error).message).toContain('secret-host-9')
+    expect(lines()).toHaveLength(1)
+  })
+
+  test('an error with no network code is rethrown as it is', async () => {
+    replyError('/a', 'EWHATEVER')
+    const error = await failure(client.get('fast', `${ORIGIN}/a`))
+    expect(error).not.toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ code: 'EWHATEVER' })
+  })
+
+  test('status, auth, request and rate-limit errors keep their class', async () => {
+    reply('/s', 503, {}, { times: 3 })
+    reply('/d', 401)
+    reply('/w', 429, { 'retry-after': '60' })
+    const status = await failure(client.get('fast', `${ORIGIN}/s`), 1500)
+    const auth = await failure(client.get('fast', `${ORIGIN}/d`))
+    const unknown = await failure(client.get('nope' as Source, `${ORIGIN}/a`))
+    const wait = await failure(client.get('fast', `${ORIGIN}/w`))
+    expect(status).toBeInstanceOf(HttpStatusError)
+    expect(auth).toBeInstanceOf(HttpAuthError)
+    expect(unknown).toBeInstanceOf(HttpRequestError)
+    expect(wait).toBeInstanceOf(RateLimitWaitError)
   })
 })
 
@@ -554,5 +657,241 @@ describe('secrets', () => {
       )
     }
     expectClean(auth, status)
+  })
+})
+
+describe('send time', () => {
+  const withoutRequestStart: Dispatch = (options, handler) =>
+    agent.dispatch(options, new WithoutRequestStart(handler))
+
+  const rateHeaders = {
+    'x-rate-limit-policy': 'P',
+    'x-rate-limit-rules': 'Ip',
+    'x-rate-limit-ip': '5:10:60',
+    'x-rate-limit-ip-state': '1:10:0',
+  }
+
+  test('two answered requests are dispatched one period apart', async () => {
+    reply('/a', 200, {}, { times: 2 })
+    const first = client.get('ninja', `${ORIGIN}/a`)
+    const second = client.get('ninja', `${ORIGIN}/a`)
+    await ok(first)
+    await ok(second, 2000)
+    expect(seen.map(s => s.at)).toEqual([0, 2000])
+  })
+
+  test('a request that fails with no response still counts from its failure', async () => {
+    replyError('/a', 'ECONNREFUSED', 1, { method: 'POST' })
+    reply('/a', 200)
+    const error = await failure(
+      client.request('ninja', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+      700,
+    )
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    await ok(client.get('ninja', `${ORIGIN}/a`), 1300)
+    expect(seen.map(s => s.at)).toEqual([2000])
+  })
+
+  test('a dispatch that throws still counts from its failure', async () => {
+    let calls = 0
+    const http = clientOn((options, handler) => {
+      calls += 1
+      if (calls === 1) throw new Error('dispatch failed')
+      return agent.dispatch(options, handler)
+    })
+    reply('/a', 200)
+    const error = await failure(
+      http.request('ninja', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+    )
+    expect(error).toMatchObject({ message: 'dispatch failed' })
+    await ok(http.get('ninja', `${ORIGIN}/a`), 2000)
+    expect(seen.map(s => s.at)).toEqual([2000])
+  })
+
+  test('without a request start the hit is stamped when the response starts', async () => {
+    const http = clientOn(withoutRequestStart)
+    reply('/a', 200, {}, { times: 2 })
+    await ok(http.get('ninja', `${ORIGIN}/a`))
+    await ok(http.get('ninja', `${ORIGIN}/a`), 2000)
+    expect(seen.map(s => s.at)).toEqual([0, 2000])
+  })
+
+  test('a call refused for its budget leaves no hit behind a request on its way', async () => {
+    const heldBack: (() => void)[] = []
+    const http = clientOn((options, handler) => {
+      heldBack.push(() => agent.dispatch(options, handler))
+      return true
+    })
+    reply('/a', 200, {}, { times: 2 })
+    const first = http.get('ninja', `${ORIGIN}/a`)
+    await vi.advanceTimersByTimeAsync(500)
+    const refused = await failure(
+      http.get('ninja', `${ORIGIN}/a`, { maxWaitMs: 1000 }),
+    )
+    expect(refused).toBeInstanceOf(RateLimitWaitError)
+    expect(refused).toMatchObject({ neededMs: 2000 })
+
+    await vi.advanceTimersByTimeAsync(500)
+    for (const dispatch of heldBack.splice(0)) dispatch()
+    await ok(first)
+    const next = http.get('ninja', `${ORIGIN}/a`)
+    await vi.advanceTimersByTimeAsync(2000)
+    for (const dispatch of heldBack.splice(0)) dispatch()
+    await ok(next)
+    expect(seen.map(s => s.at)).toEqual([1000, 3000])
+  })
+
+  test('each attempt of a retried request is its own hit', async () => {
+    reply('/a', 503)
+    reply('/a', 200, {}, { times: 2 })
+    await ok(client.get('ninja', `${ORIGIN}/a`), 2000)
+    await ok(client.get('ninja', `${ORIGIN}/a`), 2000)
+    expect(seen.map(s => s.at)).toEqual([0, 2000, 4000])
+  })
+
+  test("State padding counts the request's own hit as sent", async () => {
+    const http = clientOn(withoutRequestStart)
+    reply('/a', 200, rateHeaders)
+    reply('/a', 200, {}, { times: 4 })
+    await ok(http.get('fast', `${ORIGIN}/a`))
+    const more = [1, 2, 3, 4].map(() => http.get('fast', `${ORIGIN}/a`))
+    await Promise.all(more.slice(0, 3).map(pending => ok(pending)))
+    expect(seen.map(s => s.at)).toEqual([0, 0, 0, 0])
+    await ok(more[3] ?? Promise.reject(new Error('no fourth call')), 11000)
+    expect(seen.map(s => s.at)).toEqual([0, 0, 0, 0, 11000])
+  })
+})
+
+describe('origin pin', () => {
+  const PINNED = 'https://s.test'
+  let dispatched: { origin: string; path: string; at: number }[]
+  let http: HttpClient<Source>
+
+  beforeEach(() => {
+    dispatched = []
+    http = clientOn((options, handler) => {
+      dispatched.push({
+        origin: String(options.origin),
+        path: options.path,
+        at: Date.now(),
+      })
+      return agent.dispatch(options, handler)
+    })
+  })
+
+  function answer(origin: string, path: string, method = 'GET') {
+    agent.get(origin).intercept({ path, method }).reply(200, 'ok')
+  }
+
+  test.each([
+    ['https://s.test/list?x=1', '/list?x=1'],
+    ['https://S.TEST:443/list', '/list'],
+    ['https://s.test\\@evil.test/list', '/@evil.test/list'],
+    ['https://s.test#@evil.test/', '/'],
+  ])('%s is sent to the pinned origin', async (url, path) => {
+    answer(PINNED, path)
+    await ok(http.get('pinned', url))
+    expect(dispatched).toEqual([{ origin: PINNED, path, at: 0 }])
+  })
+
+  test.each([
+    ['another scheme', 'http://s.test/list'],
+    ['another port', 'https://s.test:8443/list'],
+    ['a subdomain', 'https://api.s.test/list'],
+    [
+      'a host that starts with the pinned name',
+      'https://s.test.evil.test/list',
+    ],
+    ['an encoded dot in the host', 'https://s.test%2eevil.test/x'],
+    ['the pinned name as userinfo', 'https://s.test@evil.test/list'],
+    ['a blob URL on the pinned origin', 'blob:https://s.test/list'],
+    ['a trailing dot', 'https://s.test./list'],
+  ])(
+    '%s is refused with HttpOriginError and nothing is dispatched',
+    async (_name, url) => {
+      const error = await failure(http.get('pinned', url))
+      expect(error).toBeInstanceOf(HttpOriginError)
+      expect(dispatched).toEqual([])
+    },
+  )
+
+  test('a URL object on another origin is refused', async () => {
+    const error = await failure(
+      http.get('pinned', new URL('https://evil.test/list')),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(dispatched).toEqual([])
+  })
+
+  test('a POST to another origin is refused', async () => {
+    const error = await failure(
+      http.request('pinned', 'https://evil.test/list', {
+        method: 'POST',
+        body: '{}',
+      }),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(dispatched).toEqual([])
+  })
+
+  test('the error names the source and the pinned origin', async () => {
+    const error = await failure(http.get('pinned', 'http://s.test/list'))
+    expect(error).toMatchObject({
+      name: 'HttpOriginError',
+      code: 'POE2_HTTP_ORIGIN',
+      source: 'pinned',
+      origin: PINNED,
+    })
+  })
+
+  test('no part of the refused URL is in the error', async () => {
+    const error = await failure(
+      http.get(
+        'pinned',
+        'https://tok-u:tok-p@evil.test/tok-path?k=tok-q#tok-f',
+      ),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    const err = error as Error
+    const dump = [
+      err.message,
+      err.stack,
+      JSON.stringify(err),
+      JSON.stringify(Object.entries(err)),
+      String(err.cause),
+    ].join(' ')
+    expect(dump).not.toContain('tok-')
+    expect(dump).not.toContain('evil.test')
+    expect(err).not.toHaveProperty('url')
+  })
+
+  test('a source without an origin is not pinned', async () => {
+    answer('https://one.test', '/a')
+    answer('https://two.test', '/a')
+    await ok(http.get('fast', 'https://one.test/a'))
+    await ok(http.get('fast', 'https://two.test/a'))
+    expect(dispatched.map(d => d.origin)).toEqual([
+      'https://one.test',
+      'https://two.test',
+    ])
+  })
+
+  test('a refusal reserves no rate-limit slot', async () => {
+    answer(PINNED, '/list')
+    const refused = await failure(http.get('pinned', 'https://evil.test/list'))
+    expect(refused).toBeInstanceOf(HttpOriginError)
+    await ok(http.get('pinned', `${PINNED}/list`))
+    expect(dispatched).toEqual([{ origin: PINNED, path: '/list', at: 0 }])
+  })
+
+  test('an unknown source and a URL that does not parse are still request errors', async () => {
+    const unknown = await failure(
+      http.get('nope' as Source, 'https://evil.test/list'),
+    )
+    expect(unknown).toBeInstanceOf(HttpRequestError)
+    expect((unknown as Error).message).toBe('nope: unknown HTTP source')
+    const invalid = await failure(http.get('pinned', 'not a url'))
+    expect(invalid).toBeInstanceOf(HttpRequestError)
+    expect((invalid as Error).message).toBe('pinned: invalid URL')
   })
 })

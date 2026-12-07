@@ -17,12 +17,19 @@ export {
 } from './client.ts'
 export { defaultClock, type Clock } from './context.ts'
 export {
+  createMemoryHttpCacheStore,
+  DEFAULT_MEMORY_CACHE_BYTES,
+} from './memory-cache-store.ts'
+export {
   HttpAuthError,
   HttpClientError,
+  HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
 } from './errors.ts'
+export { readBody } from './network-error.ts'
 export {
   parseRateLimitHeaders,
   parseRetryAfter,

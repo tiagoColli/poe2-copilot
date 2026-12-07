@@ -1,11 +1,10 @@
-import type { Logger } from '@poe2/core'
 import type { Registry, RegisteredTool } from '@poe2/tools'
 import {
   McpServer,
   type CallToolResult,
   type StandardSchemaWithJSON,
 } from '@modelcontextprotocol/server'
-import { runTool, type Outcome, type Transport } from './run-tool.ts'
+import { runTool, type Outcome, type RunToolOptions } from './run-tool.ts'
 
 function passthrough(tool: RegisteredTool): StandardSchemaWithJSON {
   const schema = tool.jsonSchema
@@ -57,7 +56,7 @@ export function toCallToolResult(outcome: Outcome): CallToolResult {
 
 export function toMcpServer(
   registry: Registry,
-  { logger, transport }: { logger: Logger; transport: Transport },
+  options: RunToolOptions,
 ): McpServer {
   const server = new McpServer({ name: 'poe2', version: '0.0.0' })
   for (const tool of registry.list()) {
@@ -65,9 +64,7 @@ export function toMcpServer(
       tool.name,
       { description: tool.description, inputSchema: passthrough(tool) },
       async (args: unknown) =>
-        toCallToolResult(
-          await runTool(registry, tool.name, args, { logger, transport }),
-        ),
+        toCallToolResult(await runTool(registry, tool.name, args, options)),
     )
   }
   return server

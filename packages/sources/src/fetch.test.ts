@@ -2,10 +2,14 @@ import {
   createHttpClient,
   createLogger,
   HttpAuthError,
+  HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
+  type HttpCacheStore,
   type HttpClient,
+  type HttpResponse,
 } from '@poe2/core'
 import { createMemoryHttpCacheStore } from '@poe2/core/http-cache-testing'
 import { capture } from '@poe2/core/testing'
@@ -22,7 +26,8 @@ import {
 import { z } from 'zod'
 import { defineEndpoint, defineSource, sourceSettings } from './define.ts'
 import { SourceResponseError, SourceSchemaError } from './errors.ts'
-import { fetchSource } from './fetch.ts'
+import { fetchSource, type SourceHttp } from './fetch.ts'
+import { createSources } from './sources.ts'
 
 const ORIGIN = 'https://s.test'
 const MINUTE = 60_000
@@ -42,23 +47,47 @@ function endpoints() {
       response: row,
       cacheTtlMs: 60 * MINUTE,
     }),
+    search: defineEndpoint({
+      method: 'POST',
+      params: z.object({ q: z.string() }),
+      url: () => `${ORIGIN}/search`,
+      body: params => ({ query: params.q }),
+      response: z.object({ ids: z.array(z.string()) }),
+    }),
+    shout: defineEndpoint({
+      method: 'POST',
+      params: z.object({ q: z.string().transform(q => q.toUpperCase()) }),
+      url: params => `${ORIGIN}/shout/${encodeURIComponent(params.q)}`,
+      body: params => ({ query: params.q }),
+      response: z.object({ ids: z.array(z.string()) }),
+    }),
+    unsendable: defineEndpoint({
+      method: 'POST',
+      params: z.object({}),
+      url: () => `${ORIGIN}/search`,
+      body: () => undefined,
+      response: z.unknown(),
+    }),
   }
 }
 
 const demo = defineSource({
   name: 'demo',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
   cacheTtlMs: 5 * MINUTE,
   endpoints: endpoints(),
 })
 const slow = defineSource({
   name: 'slow',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   cacheTtlMs: 5 * MINUTE,
   endpoints: endpoints(),
 })
 const tight = defineSource({
   name: 'tight',
+  origin: ORIGIN,
   rateLimit: {
     rules: [{ hits: 1, periodS: 10, restrictS: 0 }],
     maxWaitMs: 2000,
@@ -68,17 +97,50 @@ const tight = defineSource({
 })
 const other = defineSource({
   name: 'other',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
   cacheTtlMs: 5 * MINUTE,
   endpoints: endpoints(),
 })
 
-const sources = sourceSettings([demo, slow, tight])
+const LOCAL = 'http://127.0.0.1:8080'
+const local = defineSource({
+  name: 'local',
+  origin: LOCAL,
+  rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
+  cacheTtlMs: 0,
+  endpoints: {
+    list: defineEndpoint({
+      params: z.object({}),
+      url: () => `${LOCAL}/list`,
+      response: z.array(row),
+    }),
+  },
+})
+
+const sources = sourceSettings([demo, slow, tight, local])
 type Source = keyof typeof sources
 
 let agent: MockAgent
 let http: HttpClient<Source>
 let dispatched: { path: string; at: number }[]
+let storeCalls: string[]
+let posted: { contentType: string; body: string }[]
+
+function countingStore() {
+  const inner = createMemoryHttpCacheStore()
+  const store: HttpCacheStore = {
+    get(key, now) {
+      storeCalls.push('get')
+      return inner.get(key, now)
+    },
+    put(key, entry) {
+      storeCalls.push('put')
+      return inner.put(key, entry)
+    },
+  }
+  return store
+}
 
 function makeClient(cached = true): HttpClient<Source> {
   return createHttpClient<Source>({
@@ -90,7 +152,7 @@ function makeClient(cached = true): HttpClient<Source> {
     sources,
     dispatcher: agent,
     version: '9.9.9',
-    ...(cached ? { cache: { store: createMemoryHttpCacheStore() } } : {}),
+    ...(cached ? { cache: { store: countingStore() } } : {}),
   })
 }
 
@@ -99,6 +161,8 @@ beforeEach(() => {
   agent = new MockAgent()
   agent.disableNetConnect()
   dispatched = []
+  storeCalls = []
+  posted = []
   http = makeClient()
 })
 
@@ -127,6 +191,35 @@ function reply(
       },
       { headers },
     )
+    .times(times)
+}
+
+function header(headers: unknown, name: string): string {
+  const pairs: unknown[] = Array.isArray(headers)
+    ? headers
+    : Object.entries(headers ?? {}).flat()
+  const at = pairs.findIndex(
+    (each, index) => index % 2 === 0 && String(each).toLowerCase() === name,
+  )
+  return at === -1 ? '' : String(pairs[at + 1])
+}
+
+function replyPost(
+  status: number,
+  body: unknown = { ids: ['a'] },
+  { times = 1, path = '/search' }: { times?: number; path?: string } = {},
+) {
+  agent
+    .get(ORIGIN)
+    .intercept({ path, method: 'POST' })
+    .reply(status, opts => {
+      dispatched.push({ path, at: Date.now() })
+      posted.push({
+        contentType: header(opts.headers, 'content-type'),
+        body: typeof opts.body === 'string' ? opts.body : '',
+      })
+      return typeof body === 'string' ? body : JSON.stringify(body)
+    })
     .times(times)
 }
 
@@ -460,22 +553,262 @@ describe('fetchSource: caller mistakes', () => {
   })
 
   test('plain http is accepted for a server on this machine', async () => {
-    const local = defineSource({
-      ...demo,
-      endpoints: {
-        list: defineEndpoint({
-          params: z.object({}),
-          url: () => 'http://127.0.0.1:8080/list',
-          response: z.array(row),
-        }),
-      },
-    })
     agent
-      .get('http://127.0.0.1:8080')
+      .get(LOCAL)
       .intercept({ path: '/list', method: 'GET' })
       .reply(200, JSON.stringify(GOOD))
     const result = await settle(fetchSource(http, local, 'list', {}))
     expect(result).toMatchObject({ ok: true, value: { data: GOOD } })
+  })
+})
+
+describe('fetchSource: the origin pin', () => {
+  function elsewhere(origin: string) {
+    const pool = agent.get(origin)
+    pool.intercept({ path: () => true, method: () => true }).reply(200, '[]')
+    return pool
+  }
+
+  function aimedAt(url: string) {
+    return defineSource({
+      ...demo,
+      endpoints: {
+        list: defineEndpoint({
+          params: z.object({}),
+          url: () => url,
+          response: z.array(row),
+        }),
+      },
+    })
+  }
+
+  test('a param that moves the host is refused before any request', async () => {
+    const tailed = defineSource({
+      ...demo,
+      endpoints: {
+        tail: defineEndpoint({
+          params: z.object({ tail: z.string() }),
+          url: params => `${ORIGIN}${params.tail}`,
+          response: z.array(row),
+        }),
+      },
+    })
+    reply('/x', 200)
+    elsewhere('https://s.test.evil.test')
+    const sent = await settle(fetchSource(http, tailed, 'tail', { tail: '/x' }))
+    expect(sent).toMatchObject({ ok: true, value: { data: GOOD } })
+    const error = await failure(
+      fetchSource(http, tailed, 'tail', { tail: '.evil.test/x' }),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(dispatched).toHaveLength(1)
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test("an adapter object aimed at another origin is refused by the client's own pin", async () => {
+    elsewhere('https://evil.test')
+    const moved = defineSource({
+      ...aimedAt('https://evil.test/list'),
+      origin: 'https://evil.test',
+    })
+    const direct = await failure(fetchSource(http, moved, 'list', {}))
+    const bound = await failure(createSources(http).fetch(moved, 'list', {}))
+    for (const error of [direct, bound]) {
+      expect(error).toBeInstanceOf(HttpOriginError)
+      expect(error).toMatchObject({ source: 'demo', origin: ORIGIN })
+    }
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test('a redirect to another origin is not followed', async () => {
+    elsewhere('https://evil.test')
+    reply('/list', 302, '', { headers: { location: 'https://evil.test/' } })
+    const error = await failure(fetchSource(http, demo, 'list', {}))
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 302 })
+    expect(dispatched).toHaveLength(1)
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+
+  test('a pinned https adapter cannot reach plain http on this machine', async () => {
+    elsewhere(LOCAL)
+    const error = await failure(
+      fetchSource(http, aimedAt(`${LOCAL}/list`), 'list', {}),
+    )
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+})
+
+describe('fetchSource: POST', () => {
+  test('a POST sends the JSON body and returns typed data with cache bypass', async () => {
+    vi.setSystemTime(100_000)
+    replyPost(200)
+    const result = await fetchSource(http, demo, 'search', { q: 'x' })
+    expect(result).toEqual({
+      data: { ids: ['a'] },
+      fetchedAt: new Date(100_000),
+      cache: 'bypass',
+    })
+    expect(posted).toEqual([
+      { contentType: 'application/json', body: '{"query":"x"}' },
+    ])
+    expect(storeCalls).toEqual([])
+  })
+
+  test('url() and body() of a POST get the parsed params', async () => {
+    replyPost(200, { ids: ['a'] }, { path: '/shout/X' })
+    await fetchSource(http, demo, 'shout', { q: 'x' })
+    expect(dispatched.map(each => each.path)).toEqual(['/shout/X'])
+    expect(posted.map(each => each.body)).toEqual(['{"query":"X"}'])
+  })
+
+  test('a POST body cut while it is read is an HttpNetworkError with a scrubbed URL', async () => {
+    const seen: { source: string; url: string; endpoint: string }[] = []
+    const cut: SourceHttp<'demo'> = {
+      getCached: () => Promise.reject(new Error('not a GET')),
+      request: (source, url, init) => {
+        seen.push({ source, url, endpoint: init.endpoint })
+        return Promise.resolve({
+          statusCode: 200,
+          fetchedAt: new Date(100_000),
+          body: {
+            bytes: () =>
+              Promise.reject(
+                Object.assign(new Error('other side closed tok-c-41'), {
+                  code: 'UND_ERR_SOCKET',
+                }),
+              ),
+          },
+        } as unknown as HttpResponse)
+      },
+    }
+    const error = await failure(fetchSource(cut, demo, 'shout', { q: 'x' }))
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({
+      source: 'demo',
+      networkCode: 'UND_ERR_SOCKET',
+      url: `${ORIGIN}/shout/X`,
+    })
+    expect((error as Error).message).not.toContain('tok-c-41')
+    expect(seen).toEqual([
+      { source: 'demo', url: `${ORIGIN}/shout/X`, endpoint: 'shout' },
+    ])
+  })
+
+  test('the same POST twice is sent twice, on a source with a TTL', async () => {
+    replyPost(200, { ids: ['a'] }, { times: 2 })
+    const first = await fetchSource(http, demo, 'search', { q: 'x' })
+    const second = await fetchSource(http, demo, 'search', { q: 'x' })
+    expect([first.cache, second.cache]).toEqual(['bypass', 'bypass'])
+    expect(dispatched).toHaveLength(2)
+    expect(storeCalls).toEqual([])
+  })
+
+  test.each([400, 404, 500])(
+    'a POST answered %i throws SourceResponseError, whatever the body',
+    async status => {
+      replyPost(status)
+      const error = await failure(fetchSource(http, demo, 'search', { q: 'x' }))
+      expect(error).toBeInstanceOf(SourceResponseError)
+      expect(error).toMatchObject({
+        status,
+        source: 'demo',
+        endpoint: 'search',
+        url: `${ORIGIN}/search`,
+      })
+    },
+  )
+
+  test('a POST response of the wrong shape throws SourceSchemaError', async () => {
+    replyPost(200, { ids: 'a' })
+    const error = schemaError(
+      await failure(fetchSource(http, demo, 'search', { q: 'x' })),
+    )
+    expect(error.issues.map(issue => issue.path)).toEqual([['ids']])
+    expect(error.cache).toBe('bypass')
+  })
+
+  test('a POST answered with HTML throws SourceSchemaError', async () => {
+    replyPost(200, '<html>down</html>')
+    const error = schemaError(
+      await failure(fetchSource(http, demo, 'search', { q: 'x' })),
+    )
+    expect(error.issues).toEqual([
+      { path: [], message: 'body is not valid JSON' },
+    ])
+  })
+
+  test('bad POST params throw a ZodError before any request', async () => {
+    replyPost(200)
+    const error = await failure(
+      fetchSource(http, demo, 'search', { q: 1 } as unknown as { q: string }),
+    )
+    expect(error).toBeInstanceOf(z.ZodError)
+    expect(dispatched).toHaveLength(0)
+  })
+
+  test.each([503, 429])('a POST answered %i is sent once', async status => {
+    replyPost(status, 'down', { times: 3 })
+    const error = await failure(fetchSource(http, demo, 'search', { q: 'x' }))
+    expect(error).toBeInstanceOf(HttpStatusError)
+    expect(error).toMatchObject({ status, attempts: 1 })
+    expect(dispatched).toHaveLength(1)
+  })
+
+  test('two POSTs on a 1 / 2 s adapter are 2 s apart, and share the limiter with a GET', async () => {
+    replyPost(200, { ids: [] }, { times: 2 })
+    reply('/list', 200)
+    const calls = Promise.all([
+      fetchSource(http, slow, 'search', { q: 'x' }),
+      fetchSource(http, slow, 'search', { q: 'y' }),
+      fetchSource(http, slow, 'list', {}),
+    ])
+    await vi.advanceTimersByTimeAsync(4000)
+    await calls
+    expect(dispatched).toEqual([
+      { path: '/search', at: 0 },
+      { path: '/search', at: 2000 },
+      { path: '/list', at: 4000 },
+    ])
+  })
+
+  test('a body that is not JSON throws before any request', async () => {
+    replyPost(200)
+    const error = await failure(fetchSource(http, demo, 'unsendable', {}))
+    expect((error as Error).message).toBe('demo unsendable: body is not JSON')
+    expect(dispatched).toHaveLength(0)
+  })
+
+  test('a value sent in the POST body never reaches a schema error', async () => {
+    replyPost(200, { ids: 1 })
+    const error = schemaError(
+      await failure(fetchSource(http, demo, 'search', { q: 'tok-b-31' })),
+    )
+    expect(posted[0]?.body).toContain('tok-b-31')
+    expect(everyTextOf(error)).not.toContain('tok-b-31')
+    expect(JSON.stringify(error.issues)).not.toContain('tok-b-31')
+  })
+
+  test('a POST answered 401 throws HttpAuthError', async () => {
+    replyPost(401)
+    expect(
+      await failure(fetchSource(http, demo, 'search', { q: 'x' })),
+    ).toBeInstanceOf(HttpAuthError)
+  })
+
+  test('a POST that cannot connect is an HttpNetworkError after one attempt', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({ path: '/search', method: 'POST' })
+      .replyWithError(
+        Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }),
+      )
+    replyPost(200)
+    const error = await failure(fetchSource(http, demo, 'search', { q: 'x' }))
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ networkCode: 'ECONNREFUSED', source: 'demo' })
+    expect(dispatched).toHaveLength(0)
   })
 })
 

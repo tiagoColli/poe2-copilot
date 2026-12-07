@@ -62,6 +62,39 @@ export class HttpStatusError extends HttpClientError {
   }
 }
 
+export class HttpNetworkError extends HttpClientError {
+  override name = 'HttpNetworkError'
+  readonly code = 'POE2_HTTP_NETWORK'
+  /** The code of the underlying error, such as `ECONNREFUSED`. */
+  readonly networkCode: string
+  /** Query values are redacted. */
+  readonly url: string
+
+  constructor(
+    source: string,
+    networkCode: string,
+    url: string,
+    cause: unknown,
+  ) {
+    super(source, `${source}: network error (${networkCode}) for ${url}`)
+    this.networkCode = networkCode
+    this.url = url
+    this.cause = cause
+  }
+}
+
+export class HttpOriginError extends HttpClientError {
+  override name = 'HttpOriginError'
+  readonly code = 'POE2_HTTP_ORIGIN'
+  /** The origin the source is pinned to. The refused URL is not kept. */
+  readonly origin: string
+
+  constructor(source: string, origin: string) {
+    super(source, `${source}: request refused, the URL is not on ${origin}`)
+    this.origin = origin
+  }
+}
+
 export class HttpRequestError extends HttpClientError {
   override name = 'HttpRequestError'
   readonly code = 'POE2_HTTP_REQUEST'

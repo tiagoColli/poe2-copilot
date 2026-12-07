@@ -10,6 +10,7 @@ import { createLogger } from '../logger.ts'
 import { capture } from '../test-capture.ts'
 import { createHttpClient } from './client.ts'
 import type { Clock } from './context.ts'
+import { HttpNetworkError } from './errors.ts'
 import {
   createPlaybackAgent,
   createSnapshotRecorder,
@@ -23,7 +24,7 @@ import {
   type SnapshotResponse,
 } from './snapshots.ts'
 import type { SourceSettings } from './sources.ts'
-import { createMemoryHttpCacheStore } from './test-cache-store.ts'
+import { createMemoryHttpCacheStore } from './memory-cache-store.ts'
 
 const BODY = Buffer.from('[{"id":"a"}]').toString('base64')
 
@@ -178,6 +179,21 @@ describe('snapshotFileProblems', () => {
     expect(snapshotFileProblems(file(entry()))).toEqual([])
   })
 
+  test('a POST with a request body is allowed', () => {
+    expect(
+      snapshotFileProblems(
+        file(entry(undefined, { method: 'POST', body: '{"q":1}' })),
+      ),
+    ).toEqual([])
+  })
+
+  test.each([[{ body: '' }], [{}]])(
+    'a GET with an empty or missing request body is allowed (%j)',
+    request => {
+      expect(snapshotFileProblems(file(entry(undefined, request)))).toEqual([])
+    },
+  )
+
   test('an accept request header is allowed', () => {
     expect(
       snapshotFileProblems(
@@ -272,9 +288,66 @@ describe('snapshotFileProblems', () => {
       ['response header not allowed: accept'],
     ],
     [
-      'a request body',
-      file(entry(undefined, { body: '{"q":"tok-b-1"}' })),
-      ['request body not allowed'],
+      'a GET with a request body',
+      file(entry(undefined, { body: '{"q":1}' })),
+      ['GET request with a body'],
+    ],
+    [
+      'a POST without a body key',
+      file(entry(undefined, { method: 'POST' })),
+      ['POST request without a body'],
+    ],
+    [
+      'a POST with an empty body',
+      file(entry(undefined, { method: 'POST', body: '' })),
+      ['POST request without a body'],
+    ],
+    ...['PUT', 'DELETE', 'HEAD', 'post'].map(
+      method =>
+        [
+          `a ${method}`,
+          file(entry(undefined, { method, body: '{"q":1}' })),
+          [`method ${method}`],
+        ] as [string, unknown, string[]],
+    ),
+    [
+      'a POST with a content-type request header',
+      file(
+        entry(undefined, {
+          method: 'POST',
+          body: '{"q":1}',
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+      ['request header not allowed: content-type'],
+    ],
+    [
+      'a request body that is not a string',
+      [
+        {
+          hash: 'h',
+          snapshot: {
+            ...entry(),
+            request: { ...entry().request, method: 'POST', body: { q: 1 } },
+          },
+        },
+      ],
+      [
+        'not a snapshot list: 0.snapshot.request.body: Invalid input: expected string, received object',
+      ],
+    ],
+    [
+      'three faults in one POST file',
+      file(
+        entry([response({ headers: { 'cf-ray': 'r' } }), response()], {
+          method: 'POST',
+        }),
+      ),
+      [
+        'POST request without a body',
+        'expected 1 response, found 2',
+        'response header not allowed: cf-ray',
+      ],
     ],
     [
       'credentials in the request URL',
@@ -316,7 +389,6 @@ describe('snapshotFileProblems', () => {
       file(entry([response({ body: 'QUJD=' })])),
       ['body is not base64'],
     ],
-    ['a POST', file(entry(undefined, { method: 'POST' })), ['method POST']],
     [
       'hand-edited header casing',
       file(entry([response({ headers: { ETag: '"v"', 'Set-Cookie': 'a' } })])),
@@ -383,7 +455,18 @@ beforeEach(async () => {
     seen.push({ url, headers: req.headers })
     const hit = (hits.get(url) ?? 0) + 1
     hits.set(url, hit)
-    if (url === '/flaky' && hit === 1) {
+    if (url === '/search' || url === '/search-down') {
+      let sent = ''
+      req.setEncoding('utf8')
+      req.on('data', (chunk: string) => {
+        sent += chunk
+      })
+      req.on('end', () => {
+        res.statusCode = url === '/search' ? 200 : 503
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify({ sent }))
+      })
+    } else if (url === '/flaky' && hit === 1) {
       res.statusCode = 503
       res.end('down')
     } else if (url === '/missing') {
@@ -534,9 +617,9 @@ describe('record and replay through the client', () => {
   test('an unrecorded request fails with No snapshot found and no retry', async () => {
     const target = await record('/a', 'a.json')
     const http = client(await playback(target))
-    await expect(http.getCached('local', `${base}/nope`)).rejects.toThrow(
-      /No snapshot found for GET \/nope/,
-    )
+    const failed = http.getCached('local', `${base}/nope`)
+    await expect(failed).rejects.toThrow(/No snapshot found for GET \/nope/)
+    await expect(failed).rejects.not.toBeInstanceOf(HttpNetworkError)
     expect(seen.map(request => request.url)).toEqual(['/a'])
     expect(sleeps).toEqual([])
   })
@@ -631,6 +714,80 @@ describe('record and replay through the client', () => {
   })
 })
 
+describe('POST record and replay through the client', () => {
+  const JSON_HEADERS = { 'content-type': 'application/json' }
+
+  async function post(dispatcher: Dispatcher, body: string, path = '/search') {
+    const response = await client(dispatcher, { cached: false }).request(
+      'local',
+      `${base}${path}`,
+      { method: 'POST', headers: JSON_HEADERS, body },
+    )
+    return { status: response.statusCode, text: await response.body.text() }
+  }
+
+  async function recordPost(name: string): Promise<string> {
+    const target = join(dir, name)
+    await post(recorder.dispatcher, '{"q":1}')
+    expect(await recorder.save(target)).toEqual({ saved: true })
+    return target
+  }
+
+  test('a recorded POST replays through the client with no request', async () => {
+    const target = join(dir, 'search.json')
+    await client(recorder.dispatcher, {
+      cached: false,
+      contact: 'leak-check@example.com',
+    }).request('local', `${base}/search`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: '{"q":1}',
+    })
+    expect(await recorder.save(target)).toEqual({ saved: true })
+
+    const saved = await stored(target)
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.snapshot.request).toMatchObject({
+      method: 'POST',
+      url: `${base}/search`,
+      body: '{"q":1}',
+      headers: {},
+    })
+    expect(await readFile(target, 'utf8')).not.toContain('leak-check')
+    expect(snapshotFileProblems(saved)).toEqual([])
+
+    const replayed = await post(await playback(target), '{"q":1}')
+    expect(replayed).toEqual({ status: 200, text: '{"sent":"{\\"q\\":1}"}' })
+    expect(seen).toHaveLength(1)
+  })
+
+  test.each([
+    ['another body', '{"q":2}'],
+    ['the same JSON in other bytes', '{ "q": 1 }'],
+  ])('%s finds no snapshot', async (_name, body) => {
+    const agent = await playback(await recordPost('search.json'))
+    const failed = post(agent, body)
+    await expect(failed).rejects.toThrow(/No snapshot found for POST/)
+    await expect(failed).rejects.not.toBeInstanceOf(HttpNetworkError)
+    expect(seen).toHaveLength(1)
+  })
+
+  test('a POST answered 503 is sent once, saves nothing and keeps the old file', async () => {
+    const target = join(dir, 'old.json')
+    await writeFile(target, 'old file\n')
+    await expect(
+      post(recorder.dispatcher, '{"q":1}', '/search-down'),
+    ).rejects.toMatchObject({ name: 'HttpStatusError', status: 503 })
+    expect(await recorder.save(target)).toEqual({
+      saved: false,
+      reason: 'status 503',
+    })
+    expect(await readFile(target, 'utf8')).toBe('old file\n')
+    expect(seen).toHaveLength(1)
+    expect(sleeps).toEqual([])
+  })
+})
+
 describe('what the recorder refuses to save', () => {
   const OLD = 'old file\n'
 
@@ -710,7 +867,36 @@ describe('what the recorder refuses to save', () => {
     )
   })
 
-  test('a POST recorded below the client is not saved', async () => {
+  test.each([
+    ['as it is', JSON.stringify({ contact: LEAK })],
+    ['JSON-escaped', `{"contact":"${LEAK.replaceAll('/', '\\/')}"}`],
+    ['percent-encoded', JSON.stringify({ q: encodeURIComponent(LEAK) })],
+    ['in another letter case', JSON.stringify({ contact: LEAK.toUpperCase() })],
+  ])(
+    'a forbidden value %s in a POST request body saves nothing and keeps the old file',
+    async (_name, body) => {
+      await recorder.close()
+      recorder = createSnapshotRecorder({ forbidden: ['', LEAK] })
+      const target = join(dir, 'old.json')
+      await writeFile(target, OLD)
+      const response = await client(recorder.dispatcher, {
+        cached: false,
+      }).request('local', `${base}/search`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      })
+      await response.body.dump()
+      expect(await recorder.save(target)).toEqual({
+        saved: false,
+        reason:
+          'the recorded request body holds a value that must not be stored',
+      })
+      expect(await readFile(target, 'utf8')).toBe(OLD)
+    },
+  )
+
+  test('a POST without a body recorded below the client is not saved', async () => {
     const target = join(dir, 'old.json')
     await writeFile(target, OLD)
     const { body } = await request(`${base}/a`, {
@@ -720,7 +906,7 @@ describe('what the recorder refuses to save', () => {
     await body.dump()
     expect(await recorder.save(target)).toEqual({
       saved: false,
-      reason: 'method POST',
+      reason: 'POST request without a body',
     })
     expect(await readFile(target, 'utf8')).toBe(OLD)
   })

@@ -133,6 +133,7 @@ describe('poe.ninja leagues', () => {
   test('poe-ninja settings are 1 request per 2 s and a 5 min TTL', () => {
     expect(sourceSettings([poeNinja])).toEqual({
       'poe-ninja': {
+        origin: 'https://poe.ninja',
         rules: [{ hits: 1, periodS: 2, restrictS: 0 }],
         cacheTtlMs: FIVE_MINUTES,
       },

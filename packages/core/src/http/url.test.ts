@@ -16,8 +16,15 @@ describe('scrubUrl', () => {
     expect(scrubUrl('https://h.test/p#frag-s4')).toBe('https://h.test/p')
   })
 
-  test('keeps a key without a value as it is', () => {
-    expect(scrubUrl('https://h.test/p?flag')).toBe('https://h.test/p?flag')
+  test.each([
+    ['https://h.test/p?SECRETTOKEN', 'https://h.test/p?[REDACTED]'],
+    ['https://h.test/p?a%3Dtoken-s6', 'https://h.test/p?[REDACTED]'],
+    [
+      'https://h.test/p?league=Standard&bare-s7',
+      'https://h.test/p?league=[REDACTED]&[REDACTED]',
+    ],
+  ])('redacts a query part without an equals sign: %s', (url, scrubbed) => {
+    expect(scrubUrl(url)).toBe(scrubbed)
   })
 
   test('never returns an unparsable URL', () => {

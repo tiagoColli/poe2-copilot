@@ -8,6 +8,14 @@ import {
   scrubEnvSecrets,
 } from '@poe2/core'
 import { jobs as defaultJobs, startJobRunner, type JobList } from '@poe2/jobs'
+import {
+  closeAll,
+  closeOnFailure,
+  createRuntime as defaultCreateRuntime,
+} from './runtime.ts'
+
+/** How long one statement of a job may run before Postgres cancels it. */
+export const JOB_DB_STATEMENT_TIMEOUT_MS = 60_000
 
 export type WorkerOptions = {
   env: Record<string, string | undefined>
@@ -16,6 +24,8 @@ export type WorkerOptions = {
   stderr?: (message: string) => void
   jobs?: JobList
   schema?: string
+  /** Builds the HTTP client, the sources and the database handle. */
+  createRuntime?: typeof defaultCreateRuntime
 }
 
 export type WorkerResult = { code: 1 } | { code: 0; close: () => Promise<void> }
@@ -31,6 +41,7 @@ export async function startWorker({
   stderr = console.error,
   jobs = defaultJobs,
   schema,
+  createRuntime = defaultCreateRuntime,
 }: WorkerOptions): Promise<WorkerResult> {
   try {
     const envFile = loadEnvFile(env, root) ?? null
@@ -40,23 +51,42 @@ export async function startWorker({
       throw new ConfigError('DATABASE_URL is required to run the job worker')
     }
     const logger = createLogger(loggerSettings(config), destination)
-    const runner = await startJobRunner({
-      url,
-      jobs,
-      disabledSchedules: config.JOBS_DISABLED_SCHEDULES,
+    const runtime = createRuntime({
+      config,
       logger,
-      ...(schema === undefined ? {} : { schema }),
+      dbStatementTimeoutMs: JOB_DB_STATEMENT_TIMEOUT_MS,
     })
-    try {
-      logger.info(
-        { envFile, jobs: jobs.list().map(job => job.name) },
-        'worker started',
-      )
-    } catch (error) {
-      await runner.stop()
-      throw error
-    }
-    return { code: 0, close: runner.stop }
+    return await closeOnFailure(runtime, async () => {
+      const { http, sources, db } = runtime
+      if (db === undefined) {
+        throw new Error('the worker runtime was built without a database')
+      }
+      const runner = await startJobRunner({
+        url,
+        jobs,
+        disabledSchedules: config.JOBS_DISABLED_SCHEDULES,
+        logger,
+        runtime: { http, sources, db },
+        ...(schema === undefined ? {} : { schema }),
+      })
+      try {
+        logger.info(
+          {
+            envFile,
+            jobs: jobs.list().map(job => job.name),
+            cache: runtime.cacheStore,
+          },
+          'worker started',
+        )
+      } catch (error) {
+        await runner.stop()
+        throw error
+      }
+      let closing: Promise<void> | undefined
+      const close = () =>
+        (closing ??= closeAll([() => runner.stop(), () => runtime.close()]))
+      return { code: 0 as const, close }
+    })
   } catch (error) {
     stderr(
       error instanceof ConfigError

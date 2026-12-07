@@ -1,9 +1,36 @@
-import type { Dispatcher } from 'undici'
+import { errors, type Dispatcher } from 'undici'
 import { callContext, type CallContext, type Clock } from '../context.ts'
 import type { Limiter, Reserved } from '../limiter.ts'
 import { DelegatingHandler, type Headers } from './delegating-handler.ts'
 
 type Controller = Dispatcher.DispatchController
+
+function abortReason(signal: AbortSignal): Error {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new errors.RequestAbortedError()
+}
+
+async function sleep(
+  clock: Clock,
+  ms: number,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (signal === undefined) return clock.sleep(ms)
+  if (signal.aborted) throw abortReason(signal)
+  let onAbort = () => {}
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => {
+      reject(abortReason(signal))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  try {
+    await Promise.race([clock.sleep(ms), aborted])
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}
 
 async function acquire(
   limiter: Limiter,
@@ -18,7 +45,12 @@ async function acquire(
       ctx.maxWaitMs,
     )
     if (reserved.delayMs <= 0) return reserved
-    await clock.sleep(reserved.delayMs)
+    try {
+      await sleep(clock, reserved.delayMs, ctx.signal)
+    } catch (error) {
+      limiter.release(reserved)
+      throw error
+    }
     ctx.waitedMs += reserved.delayMs
     if (limiter.stillValid(reserved)) return reserved
     limiter.release(reserved)
@@ -34,17 +66,25 @@ type Attempt = {
   ctx: CallContext
   limiter: Limiter
   clock: Clock
-  policy: string | undefined
+  reserved: Reserved
   startedAt: number
 }
 
 class ObservingHandler extends DelegatingHandler {
   #done = false
+  #sent = false
   readonly #attempt: Attempt
 
   constructor(inner: Dispatcher.DispatchHandler, attempt: Attempt) {
     super(inner)
     this.#attempt = attempt
+  }
+
+  #markSent() {
+    if (this.#sent) return
+    this.#sent = true
+    const { limiter, clock, reserved } = this.#attempt
+    limiter.sent(reserved, clock.now())
   }
 
   #log(status: number | null, policy: string | undefined, extra = {}) {
@@ -64,12 +104,18 @@ class ObservingHandler extends DelegatingHandler {
     })
   }
 
+  override onRequestStart(controller: Controller, context: unknown): void {
+    this.#markSent()
+    super.onRequestStart(controller, context)
+  }
+
   override onResponseStart(
     controller: Controller,
     statusCode: number,
     headers: Headers,
     statusMessage?: string,
   ): void {
+    this.#markSent()
     if (statusCode >= 200 && !this.#done) {
       const { ctx, limiter, clock } = this.#attempt
       const policy = limiter.observe(ctx.source, ctx.endpoint, {
@@ -77,14 +123,15 @@ class ObservingHandler extends DelegatingHandler {
         headers,
         nowMs: clock.now(),
       })
-      this.#log(statusCode, policy ?? this.#attempt.policy)
+      this.#log(statusCode, policy ?? this.#attempt.reserved.policy)
     }
     super.onResponseStart(controller, statusCode, headers, statusMessage)
   }
 
   override onResponseError(controller: Controller, error: Error): void {
+    this.#markSent()
     if (!this.#done) {
-      this.#log(null, this.#attempt.policy, {
+      this.#log(null, this.#attempt.reserved.policy, {
         errorCode: errorCode(error),
       })
     }
@@ -111,7 +158,7 @@ export function rateLimitInterceptor({
             ctx,
             limiter,
             clock,
-            policy: reserved.policy,
+            reserved,
             startedAt: clock.now(),
           })
           try {

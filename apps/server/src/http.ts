@@ -12,11 +12,11 @@ import {
   NodeStreamableHTTPServerTransport,
 } from '@modelcontextprotocol/node'
 import { toMcpServer } from './mcp.ts'
-import { runTool, type Outcome } from './run-tool.ts'
+import { runTool, type Outcome, type ToolRuntime } from './run-tool.ts'
 
 export const MAX_BODY_BYTES = 1024 * 1024
 
-type Deps = { registry: Registry; logger: Logger }
+type Deps = { registry: Registry; logger: Logger; runtime: ToolRuntime }
 type Handler = (
   deps: Deps,
   req: IncomingMessage,
@@ -95,7 +95,7 @@ function outcomeBody(outcome: Outcome): unknown {
 }
 
 function callTool(name: string): Handler {
-  return async ({ registry, logger }, req, res) => {
+  return async ({ registry, logger, runtime }, req, res) => {
     const read = await readJsonInput(req)
     if (!('input' in read)) {
       sendJson(res, read.status, { error: read.error })
@@ -104,6 +104,7 @@ function callTool(name: string): Handler {
     const outcome = await runTool(registry, name, read.input, {
       logger,
       transport: 'http',
+      runtime,
     })
     sendJson(res, STATUS[outcome.kind], outcomeBody(outcome))
   }
@@ -118,8 +119,12 @@ const listTools: Handler = ({ registry }, _req, res) => {
   sendJson(res, 200, tools)
 }
 
-const handleMcp: Handler = async ({ registry, logger }, req, res) => {
-  const server = toMcpServer(registry, { logger, transport: 'mcp-http' })
+const handleMcp: Handler = async ({ registry, logger, runtime }, req, res) => {
+  const server = toMcpServer(registry, {
+    logger,
+    transport: 'mcp-http',
+    runtime,
+  })
   const transport = new NodeStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     maxRequestBodySize: MAX_BODY_BYTES,

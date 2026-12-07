@@ -1,7 +1,10 @@
+export { adapters, type SourceName } from './adapters.ts'
 export {
   defineEndpoint,
   defineSource,
   sourceSettings,
+  type GetEndpoint,
+  type PostEndpoint,
   type SourceAdapter,
   type SourceEndpoint,
   type SourceEndpoints,
@@ -15,3 +18,4 @@ export {
 } from './errors.ts'
 export { fetchSource, type SourceHttp, type SourceResult } from './fetch.ts'
 export { poeNinja } from './poe-ninja.ts'
+export { createSources, type Sources } from './sources.ts'

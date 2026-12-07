@@ -1,8 +1,28 @@
 import { createLogger, type Logger } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { runTool, type Transport } from './run-tool.ts'
-import { SECRET_DETAIL, testRegistry } from './test-tools.ts'
+import type { Db } from '@poe2/db'
+import {
+  createRegistry,
+  defineTool,
+  type Registry,
+  type ToolContext,
+} from '@poe2/tools'
+import { testToolContext } from '@poe2/tools/testing'
+import { z } from 'zod'
+import { runTool, type ToolRuntime, type Transport } from './run-tool.ts'
+import {
+  SECRET_DETAIL,
+  SOURCE_FAILURES,
+  SOURCE_TOKENS,
+  testRegistry,
+  type SourceFailure,
+} from './test-tools.ts'
+
+const noRuntime: ToolRuntime = {
+  sources: testToolContext().sources,
+  db: undefined,
+}
 
 let out: Capture
 let logger: Logger
@@ -15,8 +35,14 @@ beforeEach(() => {
   )
 })
 
-function run(name: string, input: unknown, transport: Transport = 'http') {
-  return runTool(testRegistry, name, input, { logger, transport })
+function run(
+  name: string,
+  input: unknown,
+  transport: Transport = 'http',
+  registry: Registry = testRegistry,
+  runtime: ToolRuntime = noRuntime,
+) {
+  return runTool(registry, name, input, { logger, transport, runtime })
 }
 
 const CALL_KEYS = [
@@ -143,5 +169,119 @@ describe('runTool', () => {
         .map(line => line.requestId)
         .sort(),
     ).toEqual([a.requestId, b.requestId].sort())
+  })
+})
+
+describe('runTool: the context a handler gets', () => {
+  test('a handler receives the runtime’s sources and database', async () => {
+    const received: ToolContext[] = []
+    const registry = createRegistry([
+      defineTool({
+        name: 'captures',
+        description: 'Keeps its context.',
+        input: z.object({}),
+        handler: (_input, ctx) => {
+          received.push(ctx)
+          return null
+        },
+      }),
+    ])
+    const runtime: ToolRuntime = {
+      sources: { fetch: () => Promise.reject(new Error('unused')) },
+      db: Symbol('db') as unknown as Db,
+    }
+    const outcome = await run('captures', {}, 'http', registry, runtime)
+    expect(outcome.kind).toBe('ok')
+    expect(received).toHaveLength(1)
+    expect(received[0]?.sources).toBe(runtime.sources)
+    expect(received[0]?.db).toBe(runtime.db)
+    expect(received[0]?.requestId).toBe(outcome.requestId)
+    expect(Object.keys(received[0] ?? {}).sort()).toEqual([
+      'db',
+      'logger',
+      'requestId',
+      'sources',
+    ])
+  })
+})
+
+describe('runTool: source failures', () => {
+  const kinds = Object.keys(SOURCE_FAILURES) as SourceFailure[]
+
+  test.each(kinds)(
+    'a %s failure becomes a tool_error with the table’s message',
+    async kind => {
+      const outcome = await run('throws-source', { kind })
+      expect(outcome).toEqual({
+        requestId: outcome.requestId,
+        kind: 'tool_error',
+        message: SOURCE_FAILURES[kind].message,
+      })
+      const warnings = out
+        .lines()
+        .filter(line => line.msg === 'tool source error')
+      expect(warnings).toEqual([
+        expect.objectContaining({
+          level: 40,
+          code: SOURCE_FAILURES[kind].code,
+          source: 'demo',
+          tool: 'throws-source',
+        }),
+      ])
+      expect(warnings[0]).not.toHaveProperty('err')
+      expect(out.lines().filter(line => line.level === 50)).toEqual([])
+      const everything = `${JSON.stringify(outcome)} ${out.text()}`
+      for (const token of SOURCE_TOKENS) expect(everything).not.toContain(token)
+      expectOneCallLine(false)
+    },
+  )
+
+  test('a status and an endpoint are logged when the error has them', async () => {
+    await run('throws-source', { kind: 'response' })
+    expect(
+      out.lines().find(line => line.msg === 'tool source error'),
+    ).toMatchObject({ status: 404, endpoint: 'list' })
+  })
+
+  test('a network code and a needed wait are logged when the error has them', async () => {
+    await run('throws-source', { kind: 'network' })
+    await run('throws-source', { kind: 'rate-limit' })
+    expect(
+      out.lines().filter(line => line.msg === 'tool source error'),
+    ).toMatchObject([{ networkCode: 'ENOTFOUND' }, { neededMs: 61_500 }])
+  })
+
+  test('a handler’s own ToolError wins', async () => {
+    const outcome = await run('catches-source', {})
+    expect(outcome).toMatchObject({
+      kind: 'tool_error',
+      message: 'try again in a minute',
+    })
+    expect(out.text()).not.toContain('tool source error')
+  })
+
+  test.each(['request', 'params', 'error'])(
+    'a %s error stays failed, with the stack logged',
+    async kind => {
+      const outcome = await run('throws-source', { kind })
+      expect(outcome).toEqual({ requestId: outcome.requestId, kind: 'failed' })
+      expect(out.lines()).toContainEqual(
+        expect.objectContaining({
+          level: 50,
+          msg: 'tool failed',
+          err: expect.objectContaining({
+            stack: expect.any(String) as string,
+          }) as object,
+        }),
+      )
+      expect(out.text()).not.toContain('tool source error')
+    },
+  )
+
+  test('the next call after a source failure succeeds', async () => {
+    expect((await run('throws-source', { kind: 'network' })).kind).toBe(
+      'tool_error',
+    )
+    expect((await run('ping', {})).kind).toBe('ok')
   })
 })

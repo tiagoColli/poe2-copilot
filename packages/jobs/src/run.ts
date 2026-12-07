@@ -1,11 +1,16 @@
 import { performance } from 'node:perf_hooks'
 import { withLogContext, type Logger } from '@poe2/core'
 import type { Job as PgJob } from 'pg-boss'
-import type { Job } from './define.ts'
+import type { Job, JobRuntime } from './define.ts'
 
 export type Outcome = 'completed' | 'failed'
 
-function runOne(job: Job, log: Logger, pgJob: PgJob<unknown>): Promise<void> {
+function runOne(
+  job: Job,
+  log: Logger,
+  { http, sources, db }: JobRuntime,
+  pgJob: PgJob<unknown>,
+): Promise<void> {
   return withLogContext({ jobId: pgJob.id }, async () => {
     const { retryCount } = pgJob
     const startedAt = performance.now()
@@ -17,6 +22,9 @@ function runOne(job: Job, log: Logger, pgJob: PgJob<unknown>): Promise<void> {
         jobId: pgJob.id,
         retryCount,
         signal: pgJob.signal,
+        http,
+        sources,
+        db,
       })
       outcome = 'completed'
     } catch (error) {
@@ -33,9 +41,10 @@ function runOne(job: Job, log: Logger, pgJob: PgJob<unknown>): Promise<void> {
 export function wrap(
   job: Job,
   logger: Logger,
+  runtime: JobRuntime,
 ): (jobs: PgJob<unknown>[]) => Promise<void> {
   const log = logger.child({ job: job.name })
   return async jobs => {
-    for (const pgJob of jobs) await runOne(job, log, pgJob)
+    for (const pgJob of jobs) await runOne(job, log, runtime, pgJob)
   }
 }

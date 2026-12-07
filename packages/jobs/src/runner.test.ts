@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { defineJob } from './define.ts'
 import { createJobList } from './list.ts'
 import { startJobRunner } from './runner.ts'
+import { testJobContext } from './test-context.ts'
 
 const unreachable = 'postgres://u:p@127.0.0.1:1/x_test'
 const logger = createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} })
@@ -30,6 +31,7 @@ function start(disabledSchedules: string[]) {
     jobs: list,
     disabledSchedules,
     logger,
+    runtime: testJobContext(),
   })
 }
 

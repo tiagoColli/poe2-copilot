@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   HttpAuthError,
   HttpClientError,
+  HttpOriginError,
   HttpStatusError,
   RateLimitWaitError,
 } from './errors.ts'
@@ -41,6 +42,21 @@ describe('HTTP client errors', () => {
       url: 'https://h.test/p',
     })
     expect(error.message).toBe('ggg: HTTP 401 for https://h.test/p')
+  })
+
+  test('HttpOriginError carries the source and the pinned origin, and no URL', () => {
+    const error = new HttpOriginError('poe-ninja', 'https://poe.ninja')
+    expect(error).toBeInstanceOf(HttpClientError)
+    expect(error).toMatchObject({
+      name: 'HttpOriginError',
+      code: 'POE2_HTTP_ORIGIN',
+      source: 'poe-ninja',
+      origin: 'https://poe.ninja',
+    })
+    expect(error.message).toBe(
+      'poe-ninja: request refused, the URL is not on https://poe.ninja',
+    )
+    expect(error).not.toHaveProperty('url')
   })
 
   test('HttpStatusError carries status and attempts', () => {

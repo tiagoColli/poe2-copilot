@@ -18,6 +18,7 @@ import type {
   HttpCacheStore,
 } from './cache-store.ts'
 import type { Clock } from './context.ts'
+import { readBody } from './network-error.ts'
 import type { SourceSettings } from './sources.ts'
 import { scrubUrl } from './url.ts'
 
@@ -52,10 +53,6 @@ type Lookup = {
 const TIMED_OUT = Symbol('timed out')
 
 const MAX_KEY_URL_BYTES = 2048
-
-function toBuffer(bytes: Uint8Array): Buffer {
-  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-}
 
 function errorCode(error: unknown, depth = 0): string | number | null {
   if (depth > 3 || error === null || typeof error !== 'object') return null
@@ -120,7 +117,7 @@ async function bypass<S extends string>(
     ...init,
     method: 'GET',
   })
-  const body = toBuffer(await response.body.bytes())
+  const body = await readBody(response, { source, url: target })
   return {
     statusCode: response.statusCode,
     headers: response.headers,
@@ -184,7 +181,7 @@ async function missed(
   response: HttpResponse,
 ): Promise<CachedResponse> {
   const receivedAtMs = deps.clock.now()
-  const body = toBuffer(await response.body.bytes())
+  const body = await readBody(response, fields)
   const fresh = entryFromResponse({
     statusCode: response.statusCode,
     headers: response.headers,

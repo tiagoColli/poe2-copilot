@@ -12,7 +12,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
 import { recordEntry, type RecordEntry } from './fixtures.ts'
+import { fetchSource } from './fetch.ts'
 import { errorText, runRecord } from './record.ts'
+import { replayClient } from './test-replay.ts'
 
 const CONTACT = 'leak-check@example.com'
 const ROWS = '[{"id":"x"}]'
@@ -90,6 +92,7 @@ afterEach(async () => {
 function source(name: string, endpointNames: string[]) {
   return defineSource({
     name,
+    origin: base,
     rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
     cacheTtlMs: 300_000,
     endpoints: Object.fromEntries(
@@ -352,6 +355,7 @@ describe('runRecord', () => {
     await new Promise(resolve => closed.close(resolve))
     const adapter = defineSource({
       name: 's',
+      origin: `http://127.0.0.1:${String(port)}`,
       rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
       cacheTtlMs: 0,
       endpoints: {
@@ -446,5 +450,80 @@ describe('runRecord', () => {
     expect(errors[0]).toContain(
       's a (s/a.json): not saved: recorded no request: invalid params (key:',
     )
+  })
+})
+
+describe('runRecord: a POST endpoint', () => {
+  function searchAdapter() {
+    return defineSource({
+      name: 'finder',
+      origin: base,
+      rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
+      cacheTtlMs: 300_000,
+      endpoints: {
+        search: defineEndpoint({
+          method: 'POST',
+          params: z.object({ q: z.string() }),
+          url: () => `${base}/finder/search`,
+          body: params => ({ query: params.q }),
+          response: z.array(z.object({ id: z.string() })).min(1),
+        }),
+      },
+    })
+  }
+
+  async function recorded() {
+    const adapter = searchAdapter()
+    const code = await run([
+      recordEntry(adapter, 'search', { q: 'x' }, 'finder/search.json'),
+    ])
+    return { adapter, code }
+  }
+
+  test('a POST entry is recorded with its request body and no request header', async () => {
+    const { code } = await recorded()
+    expect(errors).toEqual([])
+    expect(code).toBe(0)
+    const file = await parsed('finder/search.json')
+    expect(file).toHaveLength(1)
+    expect(file[0]).toMatchObject({
+      snapshot: {
+        request: {
+          method: 'POST',
+          url: `${base}/finder/search`,
+          body: '{"query":"x"}',
+          headers: {},
+        },
+      },
+    })
+    expect(snapshotFileProblems(file)).toEqual([])
+    expect(await readFile(at('finder/search.json'), 'utf8')).not.toContain(
+      'leak-check',
+    )
+    expect(seen).toHaveLength(1)
+  })
+
+  test('the recorded POST replays through replayClient and fetchSource', async () => {
+    const { adapter } = await recorded()
+    const replay = await replayClient(at('finder/search.json'), {
+      adapters: [adapter],
+    })
+    const result = await fetchSource(replay.http, adapter, 'search', { q: 'x' })
+    expect(result.data).toEqual([{ id: 'x' }])
+    expect(result.cache).toBe('bypass')
+    expect(seen).toHaveLength(1)
+    await replay.close()
+  })
+
+  test('other params find no snapshot and make no request', async () => {
+    const { adapter } = await recorded()
+    const replay = await replayClient(at('finder/search.json'), {
+      adapters: [adapter],
+    })
+    await expect(
+      fetchSource(replay.http, adapter, 'search', { q: 'y' }),
+    ).rejects.toThrow(/No snapshot found for POST/)
+    expect(seen).toHaveLength(1)
+    await replay.close()
   })
 })

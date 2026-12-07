@@ -2,6 +2,8 @@ import type { RuleTuple } from './rate-limit-headers.ts'
 
 export type SourceSettings = {
   rules: RuleTuple[]
+  /** Scheme, host and port, as `URL.origin` prints them. Any other origin is refused. */
+  origin?: string
   maxWaitMs?: number
   cacheTtlMs?: number
   endpointCacheTtlMs?: Record<string, number>

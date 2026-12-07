@@ -17,12 +17,14 @@ import {
 import type { Clock } from './context.ts'
 import {
   HttpAuthError,
+  HttpNetworkError,
+  HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
 } from './errors.ts'
 import type { SourceSettings } from './sources.ts'
-import { createMemoryHttpCacheStore } from './test-cache-store.ts'
+import { createMemoryHttpCacheStore } from './memory-cache-store.ts'
 
 const ORIGIN = 'https://h.test'
 const TTL = 300_000
@@ -39,6 +41,7 @@ const sources = {
     endpointCacheTtlMs: { leagues: HOUR },
   },
   nottl: { rules: RULES },
+  pinned: { rules: RULES, cacheTtlMs: TTL, origin: 'https://s.test' },
 } satisfies Record<string, SourceSettings>
 
 type Source = keyof typeof sources
@@ -450,6 +453,20 @@ describe('what is not stored', () => {
     expect(puts()).toEqual([])
   })
 
+  test('a network failure is an HttpNetworkError and leaves nothing cached', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({ path: '/a', method: 'GET' })
+      .replyWithError(Object.assign(new Error('reset'), { code: 'ECONNRESET' }))
+      .times(3)
+    reply('/a', 200)
+    const error = await failure(client.getCached('fast', U), 1500)
+    expect(error).toBeInstanceOf(HttpNetworkError)
+    expect(error).toMatchObject({ networkCode: 'ECONNRESET', source: 'fast' })
+    expect(puts()).toEqual([])
+    expect((await ok(client.getCached('fast', U))).cache).toBe('miss')
+  })
+
   test('a body larger than maxEntryBytes is served and not stored', async () => {
     client = makeClient({ maxEntryBytes: 10 })
     reply('/a', 200, { body: 'x'.repeat(11) })
@@ -784,6 +801,18 @@ describe('keys, context and secrets', () => {
     expect(error).toBeInstanceOf(HttpRequestError)
     expect((error as Error).message).toBe('nope: unknown HTTP source')
     expect(store.calls).toEqual([])
+  })
+
+  test('getCached refuses another origin with no store call', async () => {
+    reply('/list', 200)
+    const error: unknown = await client
+      .getCached('pinned', `${ORIGIN}/list`)
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(HttpOriginError)
+    expect(store.calls).toEqual([])
+    expect(seen).toEqual([])
+    await client.getCached('fast', `${ORIGIN}/list`)
+    expect(seen).toHaveLength(1)
   })
 
   test('an invalid URL throws HttpRequestError without the token', async () => {

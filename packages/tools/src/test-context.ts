@@ -1,0 +1,19 @@
+import { createLogger } from '@poe2/core'
+import type { ToolContext } from './define.ts'
+
+const noSources: ToolContext['sources'] = {
+  fetch: () => Promise.reject(new Error('this test context has no sources')),
+}
+
+/** A tool context for tests. Pass `sources` or `db` when the tool uses them. */
+export function testToolContext(
+  overrides: Partial<ToolContext> = {},
+): ToolContext {
+  return {
+    logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
+    requestId: 'req-test',
+    sources: noSources,
+    db: undefined,
+    ...overrides,
+  }
+}

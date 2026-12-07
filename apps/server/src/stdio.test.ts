@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import {
   mkdtempSync,
   readFileSync,
@@ -13,6 +13,7 @@ import { Client, LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { closed, collect, waitForLine } from './test-process.ts'
+import { startSourceServer, type SourceServer } from './test-source-server.ts'
 
 type ServerEntry = { command: string; args: string[] }
 
@@ -30,14 +31,26 @@ const entry = mcpJson.mcpServers.poe2
 
 let dir: string
 let envFile: string
+let children: ChildProcess[]
+
+function tracked<C extends ChildProcess>(child: C): C {
+  children.push(child)
+  return child
+}
 
 beforeEach(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'poe2-stdio-')))
   envFile = join(dir, 'test.env')
   writeFileSync(envFile, '')
+  children = []
 })
 
 afterEach(() => {
+  for (const child of children) {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL')
+    }
+  }
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -46,6 +59,8 @@ function childEnv(extra: Record<string, string> = {}): Record<string, string> {
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) env[key] = value
   }
+  delete env.DATABASE_URL
+  delete env.TEST_DATABASE_URL
   return {
     ...env,
     NODE_ENV: 'test',
@@ -151,11 +166,13 @@ describe('stdio server', { timeout: 30_000 }, () => {
   })
 
   test('with NODE_ENV=development and LOG_LEVEL=debug every stdout line is JSON-RPC and logs reach stderr', async () => {
-    const child = spawn(entry.command, entry.args, {
-      cwd: repoRoot,
-      env: childEnv({ NODE_ENV: 'development', LOG_LEVEL: 'debug' }),
-      stdio: ['pipe', 'pipe', 'pipe'],
-    })
+    const child = tracked(
+      spawn(entry.command, entry.args, {
+        cwd: repoRoot,
+        env: childEnv({ NODE_ENV: 'development', LOG_LEVEL: 'debug' }),
+        stdio: ['pipe', 'pipe', 'pipe'],
+      }),
+    )
     const stdout = collect(child.stdout)
     const stderr = collect(child.stderr)
     const exit = closed(child, 10_000)
@@ -185,11 +202,13 @@ describe('stdio server', { timeout: 30_000 }, () => {
   })
 
   test('exits 0 when stdin closes', async () => {
-    const child = spawn(entry.command, entry.args, {
-      cwd: repoRoot,
-      env: childEnv(),
-      stdio: ['pipe', 'pipe', 'ignore'],
-    })
+    const child = tracked(
+      spawn(entry.command, entry.args, {
+        cwd: repoRoot,
+        env: childEnv(),
+        stdio: ['pipe', 'pipe', 'ignore'],
+      }),
+    )
     const stdout = collect(child.stdout)
     const exit = closed(child, 10_000)
     child.stdin.write(
@@ -219,5 +238,118 @@ describe('stdio server', { timeout: 30_000 }, () => {
     expect(result.stderr).toContain('LOG_LEVEL: ')
     expect(result.stderr).not.toContain('nope-q4')
     expect(result.stdout).toBe('')
+  })
+})
+
+describe('stdio server with the test tools', { timeout: 30_000 }, () => {
+  const testEntry = join(repoRoot, 'apps', 'server', 'src', 'test-stdio.ts')
+  let source: SourceServer
+
+  beforeEach(async () => {
+    source = await startSourceServer()
+  })
+
+  afterEach(async () => {
+    await source.close()
+  })
+
+  const originArgs = () => [`--demo=${source.base}`, `--demo2=${source.base}`]
+
+  function spawnTestServer(args: string[] = []) {
+    const child = tracked(
+      spawn(process.execPath, [testEntry, ...originArgs(), ...args], {
+        cwd: repoRoot,
+        env: childEnv({ LOG_LEVEL: 'info' }),
+        stdio: ['pipe', 'pipe', 'pipe'],
+      }),
+    )
+    return {
+      child,
+      stdout: collect(child.stdout),
+      stderr: collect(child.stderr),
+      exit: closed(child, 10_000),
+    }
+  }
+
+  const initialize =
+    rpc(1, 'initialize', {
+      protocolVersion: LATEST_PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: { name: 'raw', version: '0' },
+    }) + rpc(undefined, 'notifications/initialized')
+
+  function logged(lines: string[], msg: string) {
+    return lines
+      .filter(line => line.startsWith('{'))
+      .map(line => JSON.parse(line) as Record<string, unknown>)
+      .filter(line => line.msg === msg)
+  }
+
+  function answer(lines: string[], id: number) {
+    const found = lines
+      .map(line => JSON.parse(line) as { id?: number; result?: unknown })
+      .find(message => message.id === id)
+    return found?.result as { structuredContent?: unknown; isError?: boolean }
+  }
+
+  test('a tool reaches the source over stdio, with the User-Agent', async () => {
+    const { child, stdout, exit } = spawnTestServer()
+    child.stdin.write(
+      initialize +
+        rpc(2, 'tools/call', {
+          name: 'fetch-demo',
+          arguments: { base: source.base },
+        }),
+    )
+    await waitForLine(child, stdout, line => line.includes('"id":2'))
+    child.stdin.end()
+    await exit
+    expect(answer(stdout.lines(), 2).structuredContent).toEqual({
+      data: [{ id: 'a' }],
+      cache: 'miss',
+    })
+    expect(source.seen).toHaveLength(1)
+    expect(source.seen[0]?.userAgent).toMatch(
+      /^poe2-copilot\/\S+ \(contact: dev@example\.com\)$/,
+    )
+  })
+
+  test('closes the runtime once and exits 0 when stdin closes after a source call', async () => {
+    const { child, stdout, stderr, exit } = spawnTestServer()
+    child.stdin.write(
+      initialize +
+        rpc(2, 'tools/call', {
+          name: 'fetch-demo',
+          arguments: { base: source.base },
+        }),
+    )
+    await waitForLine(child, stdout, line => line.includes('"id":2'))
+    expect(stderr.text()).not.toContain('runtime closed')
+    child.stdin.end()
+    expect(await exit).toBe(0)
+    expect(answer(stdout.lines(), 2).isError).toBeFalsy()
+    expect(
+      stderr.lines().filter(line => line === 'runtime closed'),
+    ).toHaveLength(1)
+    expect(stderr.text()).not.toContain('runtime close failed')
+    expect(logged(stderr.lines(), 'started')).toEqual([
+      expect.objectContaining({ cache: 'memory' }),
+    ])
+  })
+
+  test('a runtime close that fails when stdin closes is logged, and the server still exits 0', async () => {
+    const { child, stdout, stderr, exit } = spawnTestServer(['--close-fails'])
+    child.stdin.write(initialize)
+    await waitForLine(child, stdout, line => line.includes('"id":1'))
+    child.stdin.end()
+    expect(await exit).toBe(0)
+    expect(logged(stderr.lines(), 'runtime close failed')).toEqual([
+      expect.objectContaining({
+        level: 50,
+        err: expect.objectContaining({
+          message: 'close failed on request',
+        }) as object,
+      }),
+    ])
   })
 })

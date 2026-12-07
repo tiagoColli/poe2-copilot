@@ -4,14 +4,19 @@ import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import type { JobList } from '@poe2/jobs'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { createRuntime } from './runtime.ts'
 import { startWorker } from './worker.ts'
 
 const DUMMY_URL = 'postgres://u:secret-pw-91@127.0.0.1:1/x_test'
 
 let root: string
+let built: number
+let closed: number
 
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'poe2-worker-')))
+  built = 0
+  closed = 0
 })
 
 afterEach(() => {
@@ -37,6 +42,17 @@ async function run(
       errors.push(message)
     },
     ...(jobs === undefined ? {} : { jobs }),
+    createRuntime: options => {
+      built += 1
+      const runtime = createRuntime(options)
+      return {
+        ...runtime,
+        close: async () => {
+          closed += 1
+          await runtime.close()
+        },
+      }
+    },
   })
   if (result.code === 0) await result.close()
   return { code: result.code, out, err: errors.join('\n') }
@@ -47,6 +63,16 @@ describe('startWorker', () => {
     const { code, err } = await run({})
     expect(code).toBe(1)
     expect(err).toMatch(/^DATABASE_URL is required/)
+    expect([built, closed]).toEqual([0, 0])
+  })
+
+  test('a worker that fails after the runtime is built closes it once', async () => {
+    const { code } = await run({
+      DATABASE_URL: DUMMY_URL,
+      JOBS_DISABLED_SCHEDULES: 'nope-x7',
+    })
+    expect(code).toBe(1)
+    expect([built, closed]).toEqual([1, 1])
   })
 
   test('an unknown name in JOBS_DISABLED_SCHEDULES fails start with a ConfigError', async () => {

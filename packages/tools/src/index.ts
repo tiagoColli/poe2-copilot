@@ -3,6 +3,7 @@ import { createRegistry } from './registry.ts'
 
 export {
   defineTool,
+  requireDb,
   ToolError,
   toolJsonSchema,
   type Tool,
@@ -15,6 +16,8 @@ export {
   type RegisteredTool,
   type Registry,
 } from './registry.ts'
+
+export { sourceToolError } from './source-errors.ts'
 
 // Adding a tool: one file in this folder and one entry in this list.
 export const registry = createRegistry([ping])

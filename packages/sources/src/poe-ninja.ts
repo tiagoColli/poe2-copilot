@@ -3,6 +3,7 @@ import { defineEndpoint, defineSource } from './define.ts'
 
 export const poeNinja = defineSource({
   name: 'poe-ninja',
+  origin: 'https://poe.ninja',
   rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   cacheTtlMs: 300_000,
   endpoints: {

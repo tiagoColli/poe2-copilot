@@ -1,16 +1,36 @@
-import type { RuleTuple, SourceSettings } from '@poe2/core'
+import { isSecureUrl, type RuleTuple, type SourceSettings } from '@poe2/core'
 import type { z } from 'zod'
+
+type EndpointBase<P extends z.ZodType, R extends z.ZodType> = {
+  params: P
+  url(params: z.output<P>): string
+  response: R
+}
+
+export type GetEndpoint<
+  P extends z.ZodType = z.ZodType,
+  R extends z.ZodType = z.ZodType,
+> = EndpointBase<P, R> & {
+  method?: 'GET'
+  /** Overrides the source TTL for this endpoint. 0 means "not cached". */
+  cacheTtlMs?: number
+  body?: never
+}
+
+/** A POST sends `body(params)` as JSON. It is never cached and never retried. */
+export type PostEndpoint<
+  P extends z.ZodType = z.ZodType,
+  R extends z.ZodType = z.ZodType,
+> = EndpointBase<P, R> & {
+  method: 'POST'
+  body(params: z.output<P>): unknown
+  cacheTtlMs?: never
+}
 
 export type SourceEndpoint<
   P extends z.ZodType = z.ZodType,
   R extends z.ZodType = z.ZodType,
-> = {
-  params: P
-  url(params: z.output<P>): string
-  response: R
-  /** Overrides the source TTL for this endpoint. 0 means "not cached". */
-  cacheTtlMs?: number
-}
+> = GetEndpoint<P, R> | PostEndpoint<P, R>
 
 export type SourceEndpoints = Record<string, SourceEndpoint>
 
@@ -19,6 +39,11 @@ export type SourceAdapter<
   E extends SourceEndpoints = SourceEndpoints,
 > = {
   name: N
+  /**
+   * Scheme, host and port of the source, such as `https://example.com`. The
+   * client refuses a request of this source to any other origin.
+   */
+  origin: string
   rateLimit: { rules: RuleTuple[]; maxWaitMs?: number }
   /** 0 means "not cached". */
   cacheTtlMs: number
@@ -70,7 +95,18 @@ function checkRateLimit({ name, rateLimit }: SourceAdapter): void {
   }
 }
 
+function checkOrigin({ name, origin }: SourceAdapter): string {
+  const parsed = typeof origin === 'string' ? URL.parse(origin) : null
+  if (parsed === null || parsed.origin !== origin || !isSecureUrl(origin)) {
+    throw new Error(
+      `${name}: origin must be an origin such as https://example.com`,
+    )
+  }
+  return origin
+}
+
 function settingsOf(adapter: SourceAdapter): SourceSettings {
+  const origin = checkOrigin(adapter)
   checkRateLimit(adapter)
   checkTtl(adapter.name, adapter.cacheTtlMs)
   const endpointCacheTtlMs: Record<string, number> = {}
@@ -82,6 +118,7 @@ function settingsOf(adapter: SourceAdapter): SourceSettings {
   }
   const { rules, maxWaitMs } = adapter.rateLimit
   return {
+    origin,
     rules,
     ...(maxWaitMs === undefined ? {} : { maxWaitMs }),
     cacheTtlMs: adapter.cacheTtlMs,
