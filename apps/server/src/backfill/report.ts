@@ -57,7 +57,6 @@ function printable(text: string, max: number): string {
   return safe.length > max ? `${safe.slice(0, max - 1)}…` : safe
 }
 
-/** Counts per source, league and type, failures in the order they happened. */
 function decoded(text: string): string {
   try {
     return decodeURIComponent(text)
@@ -75,10 +74,16 @@ function secretsOf(env: Env): string[] {
   })
 }
 
-export function createTally(env: Env): Tally {
+/** Removes every secret of `env`, the bare database passwords included. */
+export function envScrubber(env: Env): (text: string) => string {
   const scrubber = scrubSecrets(secretsOf(env))
-  const scrub = (text: string) =>
-    printable(scrubber ? scrubber(text) : text, TEXT_MAX)
+  return text => (scrubber ? scrubber(text) : text)
+}
+
+/** Counts per source, league and type, failures in the order they happened. */
+export function createTally(env: Env): Tally {
+  const scrubber = envScrubber(env)
+  const scrub = (text: string) => printable(scrubber(text), TEXT_MAX)
   const rows = new Map<string, ReportRow>()
   const failures: ReportFailure[] = []
   const warnings: string[] = []

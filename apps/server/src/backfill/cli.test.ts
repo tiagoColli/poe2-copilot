@@ -164,6 +164,27 @@ describe('runBackfillCli', () => {
     expect(closed).toBe(1)
   })
 
+  test('a run that throws with the bare database password is scrubbed', async () => {
+    const run: Run = () =>
+      Promise.reject(new Error('password secret-pw-91 was refused'))
+    const { code, err } = await cli({ run })
+    expect(code).toBe(1)
+    expect(err).toMatch(/^backfill failed: password/)
+    expect(err).not.toContain('secret-pw-91')
+  })
+
+  test('a password read from the .env file is scrubbed too', async () => {
+    writeFileSync(
+      join(root, '.env'),
+      'DATABASE_URL=postgres://u:file-pw-55@127.0.0.1:1/x_test\n',
+    )
+    const run: Run = () =>
+      Promise.reject(new Error('password file-pw-55 was refused'))
+    const { code, err } = await cli({ run, env: { DATABASE_URL: undefined } })
+    expect(code).toBe(1)
+    expect(err).not.toContain('file-pw-55')
+  })
+
   test('each source is fetched through the runtime client from its own origin', async () => {
     const asked: { source: string; url: string; endpoint: string }[] = []
     const http = {

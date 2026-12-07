@@ -61,7 +61,7 @@ type Job = {
   page?: number
 }
 
-type Outcome =
+type JobOutcome =
   | { status: 'stored' | 'already'; value: unknown }
   | { status: 'failed'; reason: string }
 
@@ -87,6 +87,10 @@ function listed(names: readonly string[]): string {
   const shown = names.slice(0, KNOWN_SHOWN).join(', ')
   const rest = names.length - KNOWN_SHOWN
   return rest > 0 ? `${shown} and ${String(rest)} more` : shown
+}
+
+function keyLabel(key: DatasetKey): string {
+  return Object.values(key).map(String).join(':')
 }
 
 function leaguesJob(source: BackfillSourceName): Job {
@@ -189,7 +193,7 @@ export async function runBackfill({
   async function stored(
     job: Job,
     dataset: string,
-  ): Promise<Outcome | undefined> {
+  ): Promise<JobOutcome | undefined> {
     const latest = await storeCall(() => store.latest(job.source, dataset))
     if (latest === undefined) return undefined
     let bytes: Buffer
@@ -208,7 +212,7 @@ export async function runBackfill({
     return read.ok ? { status: 'already', value: read.value } : undefined
   }
 
-  async function fetched(job: Job, dataset: string): Promise<Outcome> {
+  async function fetched(job: Job, dataset: string): Promise<JobOutcome> {
     const { source, key } = job
     if (key.kind === 'unique-history') {
       const wait = midnightPauseMs(clock.now())
@@ -249,12 +253,12 @@ export async function runBackfill({
       : { status: 'failed', reason: read.reason }
   }
 
-  async function obtain(job: Job, dataset: string): Promise<Outcome> {
+  async function obtain(job: Job, dataset: string): Promise<JobOutcome> {
     if (halted) throw new Halted()
     return (await stored(job, dataset)) ?? (await fetched(job, dataset))
   }
 
-  function record(job: Job, dataset: string, outcome: Outcome): void {
+  function record(job: Job, dataset: string, outcome: JobOutcome): void {
     const item = {
       source: job.source,
       league: job.league,
@@ -293,7 +297,7 @@ export async function runBackfill({
     return [...wanted]
   }
 
-  function namesOf(source: BackfillSourceName, outcome: Outcome): string[] {
+  function namesOf(source: BackfillSourceName, outcome: JobOutcome): string[] {
     if (outcome.status === 'failed') return []
     const children = childIds(source, 'leagues', outcome.value)
     return children.ok ? children.ids.map(({ id }) => id) : []
@@ -309,7 +313,7 @@ export async function runBackfill({
     let failures = 0
     let inARow = 0
 
-    const finish = (job: Job, status: Outcome['status']) => {
+    const finish = (job: Job, status: JobOutcome['status']) => {
       done += 1
       if (status === 'failed') {
         failures += 1
@@ -329,6 +333,14 @@ export async function runBackfill({
         log.info(
           { source, league, type, stored, already, failed },
           'backfill overview done',
+        )
+      }
+    }
+
+    const stopAfterTooManyFailures = () => {
+      if (inARow >= MAX_FAILURES_IN_A_ROW) {
+        throw new SourceStop(
+          `${String(MAX_FAILURES_IN_A_ROW)} failures in a row`,
         )
       }
     }
@@ -354,16 +366,15 @@ export async function runBackfill({
         try {
           dataset = datasetName(job.key)
         } catch (error) {
-          const reason = errorText(error)
-          tally.record(
-            { source, league: job.league, type: job.type, dataset: '-' },
-            'failed',
-            reason,
-          )
+          record(job, keyLabel(job.key), {
+            status: 'failed',
+            reason: errorText(error),
+          })
           finish(job, 'failed')
+          stopAfterTooManyFailures()
           continue
         }
-        let outcome: Outcome
+        let outcome: JobOutcome
         try {
           outcome = await obtain(job, dataset)
         } catch (error) {
@@ -426,11 +437,7 @@ export async function runBackfill({
           )
         }
         finish(job, outcome.status)
-        if (inARow >= MAX_FAILURES_IN_A_ROW) {
-          throw new SourceStop(
-            `${String(MAX_FAILURES_IN_A_ROW)} failures in a row`,
-          )
-        }
+        stopAfterTooManyFailures()
       }
     } catch (error) {
       if (error instanceof StoreFailure || error instanceof Halted) {

@@ -152,7 +152,6 @@ function fakeFetch(clockOf: () => number, world: World = {}) {
         body: Buffer.from(body),
         contentType: 'application/json',
         fetchedAt: new Date(reply.fetchedAt ?? clockOf()),
-        url: '',
       }
       return response
     } finally {
@@ -884,6 +883,22 @@ describe('runBackfill: more failure and stop paths', () => {
       stored: 3,
       failed: 1,
     })
+  })
+
+  test('ids that cannot name a dataset count toward 20 failures in a row', async () => {
+    const ids = Array.from({ length: 25 }, (_, i) => `x:${String(i)}`)
+    const t = setup({
+      answers: {
+        [`poe-ninja|exchange-overview|${RoA}|Currency`]: exchange(ids),
+      },
+    })
+    const summary = await t.run({ ninja: [RoA] })
+    expect(summary.stops).toEqual([
+      { source: 'poe-ninja', reason: '20 failures in a row' },
+    ])
+    expect(summary.failures[0]?.dataset).toBe(
+      `exchange-details:${RoA}:Currency:x:0`,
+    )
   })
 
   test('a store failure while reading the leagues list stops both sources', async () => {

@@ -8,7 +8,6 @@ import {
   loadEnvFile,
   loggerSettings,
   resolveRawStoreRoot,
-  scrubEnvSecrets,
   type Clock,
 } from '@poe2/core'
 import { createRawStore, SHARED_ENV_FILE } from '@poe2/db'
@@ -26,7 +25,7 @@ import {
 } from '@poe2/sources/backfill'
 import { createRuntime as defaultCreateRuntime } from '../runtime.ts'
 import { checkLocalDatabase, parseBackfillArgs, USAGE } from './args.ts'
-import { formatReport } from './report.ts'
+import { envScrubber, formatReport } from './report.ts'
 import { runBackfill as defaultRunBackfill } from './run.ts'
 
 export type BackfillCliOptions = {
@@ -50,7 +49,7 @@ const adapterOf: Record<BackfillSourceName, SourceAdapter> = {
 export async function runBackfillCli({
   env,
   argv,
-  root = findRepoRoot(),
+  root,
   stdout = console.log,
   stderr = console.error,
   destination,
@@ -58,6 +57,7 @@ export async function runBackfillCli({
   createRuntime = defaultCreateRuntime,
   runBackfill = defaultRunBackfill,
 }: BackfillCliOptions): Promise<number> {
+  const scrub = (text: string) => envScrubber(env)(text)
   const args = parseBackfillArgs(argv)
   if (!args.ok) {
     stderr(`${args.error}\n\n${USAGE}`)
@@ -71,7 +71,8 @@ export async function runBackfillCli({
   }
   let runtime: ReturnType<typeof defaultCreateRuntime> | undefined
   try {
-    loadEnvFile(env, root)
+    const repoRoot = root ?? findRepoRoot()
+    loadEnvFile(env, repoRoot)
     const config = loadConfig(env)
     const local = checkLocalDatabase(config.DATABASE_URL)
     if (!local.ok) {
@@ -79,7 +80,7 @@ export async function runBackfillCli({
       return 1
     }
     const rawRoot = resolveRawStoreRoot(config.RAW_STORE_PATH, {
-      repoRoot: root,
+      repoRoot,
     })
     const logger = createLogger(loggerSettings(config), destination)
     runtime = createRuntime({ config, logger, adapters: backfillAdapters })
@@ -102,11 +103,11 @@ export async function runBackfillCli({
     stdout(formatReport(summary))
     return summary.exitCode
   } catch (error) {
-    stderr(scrubEnvSecrets(env, `backfill failed: ${errorText(error)}`))
+    stderr(scrub(`backfill failed: ${errorText(error)}`))
     return 1
   } finally {
     await runtime?.close().catch((error: unknown) => {
-      stderr(scrubEnvSecrets(env, `closing failed: ${errorText(error)}`))
+      stderr(scrub(`closing failed: ${errorText(error)}`))
     })
   }
 }
