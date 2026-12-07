@@ -901,4 +901,31 @@ describe('runJobOnce', () => {
     await expect(runJobOnce(job, runtime, { logger })).rejects.toThrow('broken')
     expect(store.runs()[0]?.status).toBe('failed')
   })
+
+  test('runJobOnce gives the handler its signal and runs as the first attempt', async () => {
+    const controller = new AbortController()
+    const job = probe((_data, ctx) => {
+      controller.abort()
+      return ctx.signal.aborted
+    })
+    const value = await runJobOnce(job, runtime, {
+      logger,
+      data: { n: 1 },
+      signal: controller.signal,
+    })
+    expect(value).toBe(true)
+    expect(store.runs()[0]).toMatchObject({ attempt: 1 })
+  })
+
+  test('runJobOnce returns the value of a job that keeps no run log', async () => {
+    const job = defineJob({
+      name: 'quiet',
+      description: 'quiet',
+      data: z.object({}),
+      runLog: false,
+      handler: () => 'done',
+    })
+    expect(await runJobOnce(job, runtime, { logger })).toBe('done')
+    expect(store.runs()).toEqual([])
+  })
 })
