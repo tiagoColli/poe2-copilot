@@ -12,7 +12,11 @@ import {
   type BackfillSourceName,
 } from '@poe2/sources/backfill'
 import { describe, expect, test } from 'vitest'
-import { runBackfill, type BackfillFetch } from './run.ts'
+import {
+  MAX_DAILY_HISTORY_PAGES,
+  runBackfill,
+  type BackfillFetch,
+} from './run.ts'
 import { createMemoryRawStore, type MemoryRawStore } from './test-raw-store.ts'
 
 const RoA = 'Runes of Aldur'
@@ -272,6 +276,36 @@ describe('runBackfill: what it fetches', () => {
       `daily-history:${RoA}:currency:291:before-2026-10-01`,
     ])
     expect(summary.exitCode).toBe(0)
+  })
+
+  test('daily history stops following pages after the page cap', async () => {
+    const t = setup({
+      answers: {
+        'poe2scout|items': scoutItems([291]),
+        'poe2scout|daily-history': (call: Call) => {
+          const endDate =
+            typeof call.params.endDate === 'string'
+              ? call.params.endDate
+              : '2026-11-01'
+          const end = Date.parse(`${endDate}T00:00:00Z`)
+          const day = new Date(end - 86_400_000).toISOString().slice(0, 10)
+          return {
+            DailyStats: [{ Time: `${day}T00:00:00` }],
+            HasMore: true,
+          }
+        },
+      },
+    })
+    const summary = await t.run({ scout: [RoA] })
+    expect(requested(t.calls, 'daily-history')).toHaveLength(
+      MAX_DAILY_HISTORY_PAGES,
+    )
+    expect(summary.failures).toEqual([
+      expect.objectContaining({
+        reason: `more than ${String(MAX_DAILY_HISTORY_PAGES)} pages`,
+      }),
+    ])
+    expect(summary.exitCode).toBe(1)
   })
 })
 

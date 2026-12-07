@@ -37,6 +37,7 @@ export type RunBackfillOptions = {
 }
 
 export const MAX_FAILURES_IN_A_ROW = 20
+export const MAX_DAILY_HISTORY_PAGES = 10
 const KNOWN_SHOWN = 10
 const PROGRESS_EVERY = 100
 
@@ -57,6 +58,7 @@ type Job = {
   league: string
   type: string
   overview?: Overview
+  page?: number
 }
 
 type Outcome =
@@ -161,6 +163,7 @@ function childJob(job: Job, child: Child, overview: Overview): Job {
         key: { ...key, before: child.id },
         params: { ...job.params, endDate: child.id },
         overview,
+        page: (job.page ?? 1) + 1,
       }
     default:
       throw new Error(`backfill: ${key.kind} has no children`)
@@ -386,9 +389,23 @@ export async function runBackfill({
               )
         if (children !== undefined && !children.ok) {
           outcome = { status: 'failed', reason: children.reason }
+        } else if (
+          job.key.kind === 'daily-history' &&
+          children?.ok === true &&
+          children.ids.length > 0 &&
+          (job.page ?? 1) >= MAX_DAILY_HISTORY_PAGES
+        ) {
+          outcome = {
+            status: 'failed',
+            reason: `more than ${String(MAX_DAILY_HISTORY_PAGES)} pages`,
+          }
         }
         record(job, dataset, outcome)
-        if (children?.ok === true && children.ids.length > 0) {
+        if (
+          outcome.status !== 'failed' &&
+          children?.ok === true &&
+          children.ids.length > 0
+        ) {
           const overview: Overview = job.overview ?? {
             source,
             league: job.league,
