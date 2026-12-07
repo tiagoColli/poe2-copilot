@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/test-context.ts"
+    "./testing": "./src/test-context.ts",
+    "./command": "./src/job-command.ts"
   },
   "scripts": {
     "patch-note:add": "node src/patch-notes/paste-cli.ts",

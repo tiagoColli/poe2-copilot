@@ -58,7 +58,13 @@ const TOOL_PATHS = [
   { name: 'drizzle-orm/node-postgres' },
   { name: '@poe2/sources/testing' },
   { name: '@poe2/db/testing' },
+  { name: '@poe2/jobs', allowTypeImports: true },
 ].map(path => ({ ...path, message: TOOL_MESSAGE }))
+const TOOL_JOBS_PATTERN = {
+  group: ['@poe2/jobs/*', '**/jobs/src/**'],
+  allowTypeImports: true,
+  message: TOOL_MESSAGE,
+}
 
 const BACKFILL_MESSAGE =
   'Only the hand-run backfill script may use the backfill adapters.'
@@ -135,6 +141,7 @@ export default defineConfig(
           patterns: [
             ...NETWORK_PATTERNS,
             { group: ['pg/*'], message: TOOL_MESSAGE },
+            TOOL_JOBS_PATTERN,
             BACKFILL_PATTERN,
           ],
         },

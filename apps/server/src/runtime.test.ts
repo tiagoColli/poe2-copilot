@@ -11,9 +11,11 @@ import {
   type Logger,
 } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
+import { createJobList, defineJob } from '@poe2/jobs'
 import { createSources, SourceRefusedError, type Sources } from '@poe2/sources'
 import pg from 'pg'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { z } from 'zod'
 import {
   closeAll,
   closeOnFailure,
@@ -66,7 +68,7 @@ function runtime(
   adapters = testAdapters({ demo: source.base }),
   timeouts: Pick<
     RuntimeOptions,
-    'dbConnectTimeoutMs' | 'dbCloseTimeoutMs'
+    'dbConnectTimeoutMs' | 'dbCloseTimeoutMs' | 'jobs'
   > = {},
 ): Runtime {
   const built = createRuntime({
@@ -277,6 +279,39 @@ describe('createRuntime', () => {
     const [client] = closeHttp.mock.invocationCallOrder
     const [database] = endPool.mock.invocationCallOrder
     expect(client).toBeLessThan(database ?? 0)
+  })
+
+  test('the runtime builds a chat-scoped tool-trigger job control when DATABASE_URL is set, none without', async () => {
+    const job = (name: string, chat: boolean) =>
+      defineJob({
+        name,
+        description: name,
+        data: z.object({}),
+        ...(chat ? { chat: true as const } : {}),
+        handler: () => null,
+      })
+    const jobs = createJobList([job('plain', false), job('chatty', true)])
+
+    expect(runtime(undefined, undefined, { jobs }).jobs).toBeUndefined()
+    const built = runtime(await closedDatabaseUrl(), undefined, { jobs })
+    expect(built.jobs?.list().map(j => j.name)).toEqual(['chatty'])
+    expect(await built.jobs?.start('plain', {}, null)).toEqual({
+      refused: 'unknown_job',
+      message: 'unknown job: plain',
+    })
+  })
+
+  test('close stops the job control before the pool', async () => {
+    const built = runtime(await closedDatabaseUrl())
+    const pool = (built.db as unknown as { $client: pg.Pool }).$client
+    const control = built.jobs
+    if (control === undefined) throw new Error('no job control')
+    const closeJobs = vi.spyOn(control, 'close')
+    const endPool = vi.spyOn(pool, 'end')
+    await built.close()
+    const [jobs] = closeJobs.mock.invocationCallOrder
+    const [database] = endPool.mock.invocationCallOrder
+    expect(jobs).toBeLessThan(database ?? 0)
   })
 
   test('two adapters with one name throw before a pool is created', async () => {

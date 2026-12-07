@@ -143,13 +143,17 @@ export const leagues = defineTool({
   `DATABASE_URL`. `requireDb(ctx)` returns it, or answers the caller "This
   tool needs the database, and this server has none (DATABASE_URL is not
   set)".
+- `ctx.jobs` starts and reads jobs marked `chat: true` (trigger `tool`), or is
+  `undefined` without `DATABASE_URL`; `requireJobs(ctx)` returns it or answers
+  the same message. A tool may import `@poe2/jobs` for types only: lint
+  rejects a value import of it, by package or by path.
 - **A tool never builds a client or a pool.** Lint rejects, in
   `packages/tools/src/`, `createHttpClient`, `createDb`, `createPool`,
   `installJobSchema`, `migrateDatabase`, `pg`, `pg-pool`, `pg-boss`,
   `drizzle-orm/node-postgres`, `node:module`, any `import()` and the test
   helpers of `@poe2/sources` and `@poe2/db`, on top of the network modules.
   Test files are exempt.
-- In a tool's test, build the context with `testToolContext({ sources, db })`
+- In a tool's test, build the context with `testToolContext({ sources, db, jobs })`
   from `@poe2/tools/testing`.
 
 **Source failures.** A handler does not need to catch a source error. The
@@ -196,6 +200,12 @@ error, a database error included, is still "Tool failed" with a request id.
   forms match only through stemming (`freezing` finds `freeze`, `frozen` does
   not), and there are no synonyms: how documents are scored is in
   [`packages/db/README.md`](packages/db/README.md#searching-documents).
+- `list_jobs` lists the chat jobs with their params as JSON Schema;
+  `run_job { job, params? }` starts one and answers `{ runId, started }` at
+  once (`started: false` when the same job and input is already queued or
+  running); `job_run_status { runId }` answers its status, counts, error, last
+  50 events (`eventCount` says how many there are) and dataset runs. See
+  [packages/jobs](packages/jobs/README.md#running-a-job-on-demand).
 - Each tool call writes one `tool call` log line with `tool`, `transport`,
   `durationMs`, `ok` and `requestId`, never the input or the result. In stdio
   mode logs go to stderr, since stdout carries the protocol.

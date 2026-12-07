@@ -11,7 +11,7 @@ const noSources: ToolContext['sources'] = {
   },
 }
 
-/** A tool context for tests. Pass `sources` or `db` when the tool uses them. */
+/** A tool context for tests. Pass `sources`, `db` or `jobs` when the tool uses them. */
 export function testToolContext(
   overrides: Partial<ToolContext> = {},
 ): ToolContext {
@@ -20,6 +20,7 @@ export function testToolContext(
     requestId: 'req-test',
     sources: noSources,
     db: undefined,
+    jobs: undefined,
     ...overrides,
   }
 }
