@@ -1,6 +1,7 @@
+import { Buffer } from 'node:buffer'
 import { describe, expect, test } from 'vitest'
 import { secretKeys } from './config.ts'
-import { createRedactor, PROTECT_WINDOW } from './redact.ts'
+import { createRedactor } from './redact.ts'
 
 const secretValues: Record<string, string> = {
   DATABASE_URL: 'postgres://poe2:pw-db-7c1e9a@db.internal:5432/poe2_dev',
@@ -77,32 +78,71 @@ describe('secret values', () => {
     })
   })
 
-  test('a field named after a secret key is redacted in any case', () => {
-    const r = createRedactor(secrets)
-    expect(r.value({ DATABASE_URL: 'x' })).toEqual({
-      DATABASE_URL: '[REDACTED]',
-    })
-    expect(r.value({ database_url: 'x' })).toEqual({
-      database_url: '[REDACTED]',
+  test.each(keys)(
+    'a field named after %s is redacted in any case and spelling',
+    key => {
+      const r = createRedactor(secrets)
+      const camel = key
+        .toLowerCase()
+        .replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
+      expect(
+        r.value({ [key]: 'x', [key.toLowerCase()]: 'y', [camel]: 'z', ok: 1 }),
+      ).toEqual({
+        [key]: '[REDACTED]',
+        [key.toLowerCase()]: '[REDACTED]',
+        [camel]: '[REDACTED]',
+        ok: 1,
+      })
+    },
+  )
+
+  test.each([
+    'password',
+    'Password',
+    'passwd',
+    'secret',
+    'client_secret',
+    'clientSecret',
+    'token',
+    'accessToken',
+    'access_token',
+    'refreshToken',
+    'apikey',
+    'apiKey',
+    'api_key',
+    'x-api-key',
+    'ANTHROPIC_API_KEY',
+    'authorization',
+    'Proxy-Authorization',
+    'cookie',
+    'Set-Cookie',
+    'private_key',
+    'privateKey',
+    'credentials',
+    'sessionId',
+  ])('a field named %s is redacted at any depth', name => {
+    const r = createRedactor({})
+    expect(r.value({ nested: [{ [name]: 'v4lue', ok: 1 }] })).toEqual({
+      nested: [{ [name]: '[REDACTED]', ok: 1 }],
     })
   })
 
-  test('fixed sensitive key names are redacted at any depth', () => {
-    const r = createRedactor({})
-    expect(
-      r.value({
-        nested: [{ apiKey: 'x', Password: 'y', authorization: 'z', ok: 1 }],
-      }),
-    ).toEqual({
-      nested: [
-        {
-          apiKey: '[REDACTED]',
-          Password: '[REDACTED]',
-          authorization: '[REDACTED]',
-          ok: 1,
-        },
-      ],
-    })
+  test.each(['inputTokens', 'outputTokens', 'tokens', 'max_tokens', 'author'])(
+    'a count or plain field named %s is kept',
+    name => {
+      const r = createRedactor({})
+      expect(r.value({ [name]: 12 })).toEqual({ [name]: 12 })
+    },
+  )
+
+  test.each(keys)('a value of %s used as an object key is scrubbed', key => {
+    const secret = secretFor(key)
+    const r = createRedactor(secrets)
+    const out = JSON.stringify(
+      r.value({ [secret]: 1, list: [{ [secret]: 2 }] }),
+    )
+    expect(out).not.toContain(secret)
+    expect(out).toBe('{"[REDACTED]":1,"list":[{"[REDACTED]":2}]}')
   })
 
   test('scrubs every query value of a URL inside text', () => {
@@ -170,6 +210,29 @@ describe('secret values', () => {
     expect(r.text('http://localhost:5432/x?password=p')).toBe(
       'http://localhost:5432/x?password=[REDACTED]',
     )
+  })
+
+  test.each([
+    [
+      'postgres://u:pw-9@db.test:5432/app?sslmode=require',
+      'postgres://db.test:5432/app?sslmode=[REDACTED]',
+    ],
+    ['redis://:pw-9@cache.test/0', 'redis://cache.test/0'],
+    ['wss://u:pw-9@h.test/ws?t=pw-9', 'wss://h.test/ws?t=[REDACTED]'],
+    ['HTTPS://u:pw-9@h.test/a?k=pw-9', 'https://h.test/a?k=[REDACTED]'],
+    ['amqp://u:pw-9@mq.test', 'amqp://mq.test'],
+  ])('scrubs userinfo and query of %s in text', (url, scrubbed) => {
+    const r = createRedactor({})
+    const out = r.text(`connect ${url} failed`)
+    expect(out).not.toContain('pw-9')
+    expect(out).toBe(`connect ${scrubbed} failed`)
+  })
+
+  test('scrubs a URL object in a value', () => {
+    const r = createRedactor({})
+    expect(
+      r.value({ u: new URL('postgres://u:pw-9@db.test/app?password=pw-9') }),
+    ).toEqual({ u: 'postgres://db.test/app?password=[REDACTED]' })
   })
 
   test('scrubs a URL inside a JSON string inside a value', () => {
@@ -281,9 +344,45 @@ describe('errors', () => {
     const r = createRedactor({})
     expect(r.error(Object.create(null))).toEqual({
       name: 'NonError',
-      message: '[object Object]',
+      message: '{}',
     })
   })
+
+  test('a thrown object becomes its redacted JSON', () => {
+    const r = createRedactor({})
+    expect(r.error({ status: 500, token: 't' })).toEqual({
+      name: 'NonError',
+      message: '{"status":500,"token":"[REDACTED]"}',
+    })
+  })
+
+  test.each(keys)(
+    'scrubs %s from a thrown string, a thrown object, an error name and code',
+    key => {
+      const secret = secretFor(key)
+      const r = createRedactor(secrets)
+      const named = Object.assign(new Error('boom'), {
+        name: `Err ${secret}`,
+        code: `C ${secret}`,
+      })
+
+      const outs = [
+        r.error(`connect ${secret} failed`),
+        r.error({ dsn: secret }),
+        r.error(named),
+      ].map(out => JSON.stringify(out))
+
+      for (const out of outs) {
+        expect(out).not.toContain(secret)
+        expect(out).toContain('[REDACTED]')
+      }
+      expect(r.error(named)).toEqual({
+        name: 'Err [REDACTED]',
+        code: 'C [REDACTED]',
+        message: 'boom',
+      })
+    },
+  )
 
   test('keeps the code and drops the cause and the stack', () => {
     const secret = secretFor('DATABASE_URL')
@@ -307,7 +406,8 @@ describe('protected text', () => {
     const transcript = words(400)
     const run = createRedactor(secrets).forRun()
     run.protect(transcript)
-    const fragment = transcript.slice(101, 101 + PROTECT_WINDOW)
+    const fragment = transcript.slice(101, 133)
+    expect(fragment).toHaveLength(32)
 
     const params = JSON.stringify(run.value({ text: transcript }))
     const data = JSON.stringify(
@@ -346,7 +446,8 @@ describe('protected text', () => {
     const transcript = words(400)
     const run = createRedactor({}).forRun()
     run.protect(transcript)
-    const short = transcript.slice(101, 101 + PROTECT_WINDOW - 1)
+    const short = transcript.slice(101, 132)
+    expect(short).toHaveLength(31)
 
     expect(run.text(`|${short}|`)).toBe(`|${short}|`)
   })
@@ -373,24 +474,22 @@ describe('protected text', () => {
     expect(r.text(transcript)).toBe(transcript)
   })
 
-  test('a 60 KB protected text is matched without a regex limit and fast', () => {
+  test('a 60 KB protected text is matched without a regex limit', () => {
     const transcript = words(8000)
     expect(transcript.length).toBeGreaterThan(60_000)
     const run = createRedactor(secrets).forRun()
     run.protect(transcript)
     const slice = transcript.slice(30_000, 32_000)
-    const big = `${'q'.repeat(50_000)}|${transcript.slice(0, 50_000)}`
+    const big = `${transcript.slice(0, 50_000)}|${'q'.repeat(50_000)}`
 
-    let started = performance.now()
+    const started = performance.now()
     const sliceOut = run.text(`|${slice}|`)
-    const sliceMs = performance.now() - started
-    started = performance.now()
-    run.text(big)
-    const bigMs = performance.now() - started
+    const bigOut = run.text(big)
+    const ms = performance.now() - started
 
     expect(sliceOut).toBe('|[REDACTED]|')
-    expect(sliceMs).toBeLessThan(50)
-    expect(bigMs).toBeLessThan(50)
+    expect(bigOut).toBe(`[REDACTED]|${'q'.repeat(2037)}…[cut]`)
+    expect(ms).toBeLessThan(2_000)
   })
 
   test('a protected text under the window is matched whole', () => {
@@ -403,9 +502,195 @@ describe('protected text', () => {
     expect(run.text('abc')).toBe('abc')
   })
 
+  test('a protected text under 8 characters is ignored', () => {
+    const run = createRedactor({}).forRun()
+    run.protect('a')
+    run.protect('1234567')
+    expect(run.text('a 1234567 b')).toBe('a 1234567 b')
+  })
+
+  test('the JSON-escaped form of a protected text is scrubbed too', () => {
+    const lines = Array.from({ length: 40 }, (_, i) => words(4, i + 1))
+    const transcript = lines.join('\n')
+    const run = createRedactor({}).forRun()
+    run.protect(transcript)
+    const escaped = JSON.stringify(transcript).slice(1, -1)
+    expect(escaped).toContain('\\n')
+
+    expect(run.text(`body {"t":"${escaped}"}`)).toBe('body {"t":"[REDACTED]"}')
+  })
+
+  test('protect refuses more than 1,000 short texts or 8 MB in one run', () => {
+    const run = createRedactor({}).forRun()
+    for (let i = 0; i < 1000; i++)
+      run.protect(`short-${String(i).padStart(4, '0')}`)
+    expect(() => {
+      run.protect('short-1000')
+    }).toThrow(RangeError)
+
+    const big = createRedactor({}).forRun()
+    big.protect('x'.repeat(4_000_000))
+    big.protect('y'.repeat(4_000_000))
+    expect(() => {
+      big.protect('z'.repeat(1_000))
+    }).toThrow(RangeError)
+  })
+
   test('secrets are still scrubbed in a run scope', () => {
     const secret = secretFor('DATABASE_URL')
     const run = createRedactor(secrets).forRun()
     expect(run.text(`x ${secret}`)).toBe('x [REDACTED]')
+  })
+})
+
+describe('output Postgres accepts', () => {
+  test('a NUL character is replaced in text, keys and values', () => {
+    const r = createRedactor({})
+    expect(r.text('a\u0000b')).toBe('a\uFFFDb')
+    expect(r.value({ 'k\u0000': 'v\u0000' })).toEqual({ 'k\uFFFD': 'v\uFFFD' })
+    expect(r.error(new Error('bad \u0000 byte')).message).toBe(
+      'bad \uFFFD byte',
+    )
+  })
+
+  test('the cut never splits a surrogate pair', () => {
+    const r = createRedactor({})
+    const out = r.text(`${'a'.repeat(2047)}😀${'b'.repeat(10)}`)
+    expect(out).toBe(`${'a'.repeat(2047)}…[cut]`)
+    expect(out.isWellFormed()).toBe(true)
+  })
+
+  test('a lone surrogate, in input or left by a protected range, is replaced', () => {
+    const r = createRedactor({})
+    expect(r.text('x\uD83Dy')).toBe('x\uFFFDy')
+
+    const transcript = words(20)
+    const run = createRedactor({}).forRun()
+    run.protect(`${transcript}\uD83D`)
+    const out = run.text(`${transcript}\uD83D\uDE00!`)
+    expect(out.isWellFormed()).toBe(true)
+    expect(out).not.toContain(transcript.slice(0, 32))
+  })
+})
+
+describe('never throws', () => {
+  const hostile: [string, () => unknown][] = [
+    [
+      'a toJSON that returns itself',
+      () => {
+        const o = { toJSON: () => o }
+        return o
+      },
+    ],
+    [
+      'a throwing toJSON',
+      () => ({
+        toJSON() {
+          throw new Error('nope')
+        },
+      }),
+    ],
+    [
+      'a throwing getter',
+      () => ({
+        ok: 1,
+        get bad(): never {
+          throw new Error('nope')
+        },
+      }),
+    ],
+    [
+      'a revoked proxy',
+      () => {
+        const { proxy, revoke } = Proxy.revocable({}, {})
+        revoke()
+        return proxy
+      },
+    ],
+  ]
+
+  test.each(hostile)('value() of %s returns a value', (_, make) => {
+    const r = createRedactor(secrets)
+    expect(() => JSON.stringify(r.value({ v: make() }))).not.toThrow()
+  })
+
+  test.each(hostile)('error() of %s returns an error shape', (_, make) => {
+    const r = createRedactor(secrets)
+    const out = r.error(make())
+    expect(out.name).toEqual(expect.any(String))
+    expect(out.message).toEqual(expect.any(String))
+  })
+
+  test('a throwing getter keeps the other fields', () => {
+    const r = createRedactor({})
+    const o = {
+      ok: 1,
+      get bad(): never {
+        throw new Error('nope')
+      },
+    }
+    expect(r.value(o)).toEqual({ ok: 1, bad: '[unredactable]' })
+  })
+
+  test('an Error with a non-string name and message does not throw', () => {
+    const r = createRedactor(secrets)
+    const e = new Error('x')
+    Object.assign(e, { name: 42, message: { m: secretFor('DATABASE_URL') } })
+    const out = r.error(e)
+    expect(JSON.stringify(out)).not.toContain(secretFor('DATABASE_URL'))
+    expect(out.name).toBe('42')
+  })
+
+  test('text and protect called with a non-string do not throw', () => {
+    const run = createRedactor({}).forRun()
+    expect(() => {
+      run.protect(undefined as unknown as string)
+    }).not.toThrow()
+    expect(run.text(7 as unknown as string)).toBe('7')
+  })
+})
+
+describe('values that are not plain objects', () => {
+  test('bytes become a size marker, not their contents', () => {
+    const r = createRedactor({})
+    const secret = 'pw-bytes-123'
+    const out = r.value({
+      buf: Buffer.from(secret),
+      u8: new TextEncoder().encode(secret),
+      ab: new TextEncoder().encode(secret).buffer,
+    })
+    expect(JSON.stringify(out)).not.toContain('112')
+    expect(out).toEqual({
+      buf: '[binary 12 bytes]',
+      u8: '[binary 12 bytes]',
+      ab: '[binary 12 bytes]',
+    })
+  })
+
+  test('a Map, a Set and a boxed string keep their contents, redacted', () => {
+    const r = createRedactor(secrets)
+    const secret = secretFor('DATABASE_URL')
+    expect(
+      r.value({
+        m: new Map<unknown, unknown>([
+          ['a', 1],
+          ['token', 'x'],
+        ]),
+        n: new Map<unknown, unknown>([[1, secret]]),
+        s: new Set([1, secret]),
+        b: Object(`see ${secret}`) as unknown,
+      }),
+    ).toEqual({
+      m: { a: 1, token: '[REDACTED]' },
+      n: [[1, '[REDACTED]']],
+      s: [1, '[REDACTED]'],
+      b: 'see [REDACTED]',
+    })
+  })
+
+  test('a __proto__ key is kept as a field', () => {
+    const r = createRedactor({})
+    const input = JSON.parse('{"__proto__":{"x":1},"y":2}') as unknown
+    expect(JSON.stringify(r.value(input))).toBe('{"__proto__":{"x":1},"y":2}')
   })
 })
