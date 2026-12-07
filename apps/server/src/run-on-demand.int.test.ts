@@ -70,8 +70,8 @@ type RunRow = {
 
 async function rows(): Promise<RunRow[]> {
   const { rows: found } = await pool.query<RunRow>(
-    `select id, run_key as key, trigger, status, attempt, started_at
-     from ingest_runs where source = $1 order by run_key`,
+    `select id, params->>'id' as key, trigger, status, attempt, started_at
+     from ingest_runs where source = $1 order by key`,
     [source],
   )
   return found
