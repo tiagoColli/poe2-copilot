@@ -273,7 +273,7 @@ describe('groupMods', () => {
     expect(grouped.mods[0]?.mod.type).toBe('suffix')
   })
 
-  test('M17: a header with no lines under it is unparsed, not an empty mod', () => {
+  test('M18: a header with no lines under it is unparsed, not an empty mod', () => {
     const last = advanced(
       '+1 to Strength',
       '{ Prefix Modifier "Hale" (Tier: 1) }',
