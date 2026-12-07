@@ -1,0 +1,11 @@
+## 0.1 · marconett/poe2-item-canvas-renderer items/normal_ring.txt 3fdf14be 2025-01-18
+Item Class: Rings
+Rarity: Normal
+Breach Ring
+--------
+Requirements:
+Level: 40
+--------
+Item Level: 80
+--------
+Maximum Quality is 50% (implicit)

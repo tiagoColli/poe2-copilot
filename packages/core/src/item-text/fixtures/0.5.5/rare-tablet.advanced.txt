@@ -1,0 +1,22 @@
+## 0.5.5 · Kvan7/Exiled-Exchange-2#1070 2026-10-10
+Item Class: Tablet
+Rarity: Rare
+Interdimensional Directive
+Expedition Tablet
+--------
+Item Level: 78
+--------
+{ Implicit Modifier }
+Adds a Kalguuran Expedition to a Map
+10 uses remaining
+--------
+{ Prefix Modifier "Elevated" (Tier: 1) }
+14(12-18)% increased Experience gain in Map
+{ Prefix Modifier "Abounding" (Tier: 1) }
+Map has 20(15-20)% increased Monster Rarity
+{ Suffix Modifier "of Spirits" (Tier: 1) }
+Map has 71(70-100)% increased chance to contain Azmeri Spirits
+{ Suffix Modifier "of Remnants" (Tier: 1) }
+Expeditions have +30(30-40)% Surpassing chance to contain an additional Verisium Remnant
+--------
+Can be used in a personal Map Device to add modifiers to a Map.

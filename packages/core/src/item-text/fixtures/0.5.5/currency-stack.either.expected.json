@@ -1,0 +1,45 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Stackable Currency",
+      "rarity": "currency",
+      "rarityText": "Currency",
+      "name": "Originator's Exalted Orb",
+      "baseType": {
+        "resolved": true,
+        "name": "Originator's Exalted Orb"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "stack": {
+        "size": 1,
+        "max": 20
+      },
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [
+        "Removes a random Suffix modifier and adds a random",
+        "rare-only modifier to a rare map item",
+        "Right click this item then left click a rare map item to apply it."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

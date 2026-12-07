@@ -1,0 +1,327 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "plain",
+      "itemClass": "Two Hand Maces",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Twisted Empyrean",
+      "baseType": {
+        "resolved": true,
+        "name": "Runemastered Aberrant Sledge"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Physical Damage: 471-983 (augmented)",
+          "name": "Physical Damage",
+          "value": "471-983",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 471,
+              "max": 983
+            }
+          ]
+        },
+        {
+          "text": "Cold Damage: 158-395 (cold)",
+          "name": "Cold Damage",
+          "value": "158-395 (cold)",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 158,
+              "max": 395,
+              "tag": "cold"
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 10.45% (augmented)",
+          "name": "Critical Hit Chance",
+          "value": "10.45%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 10.45,
+              "max": 10.45
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.00",
+          "name": "Attacks per Second",
+          "value": "1.00",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1,
+              "max": 1
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 78,
+        "strength": 163,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 78, 163 Str"
+        ]
+      },
+      "itemLevel": 84,
+      "sockets": [
+        "S",
+        "S",
+        "S"
+      ],
+      "grantedSkills": [
+        "Level 18 Starborn Onslaught"
+      ],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "60% increased Physical Damage (rune)",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 60
+            }
+          ],
+          "lines": [
+            {
+              "text": "60% increased Physical Damage (rune)",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 60
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "Bonded: 60% increased effect of Fully Broken Armour (rune)",
+          "template": "Bonded: #% increased effect of Fully Broken Armour",
+          "values": [
+            {
+              "value": 60
+            }
+          ],
+          "lines": [
+            {
+              "text": "Bonded: 60% increased effect of Fully Broken Armour (rune)",
+              "template": "Bonded: #% increased effect of Fully Broken Armour",
+              "values": [
+                {
+                  "value": 60
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "100% increased Physical Damage",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 100
+            }
+          ],
+          "lines": [
+            {
+              "text": "100% increased Physical Damage",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 100
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "Adds 158 to 395 Cold Damage",
+          "template": "Adds # to # Cold Damage",
+          "values": [
+            {
+              "value": 158
+            },
+            {
+              "value": 395
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 158 to 395 Cold Damage",
+              "template": "Adds # to # Cold Damage",
+              "values": [
+                {
+                  "value": 158
+                },
+                {
+                  "value": 395
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+363 to maximum Mana",
+          "template": "+# to maximum Mana",
+          "values": [
+            {
+              "value": 363
+            }
+          ],
+          "lines": [
+            {
+              "text": "+363 to maximum Mana",
+              "template": "+# to maximum Mana",
+              "values": [
+                {
+                  "value": 363
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+5.45% to Critical Hit Chance",
+          "template": "+#% to Critical Hit Chance",
+          "values": [
+            {
+              "value": 5.45
+            }
+          ],
+          "lines": [
+            {
+              "text": "+5.45% to Critical Hit Chance",
+              "template": "+#% to Critical Hit Chance",
+              "values": [
+                {
+                  "value": 5.45
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "18% of Damage is taken from Mana before Life",
+          "template": "#% of Damage is taken from Mana before Life",
+          "values": [
+            {
+              "value": 18
+            }
+          ],
+          "lines": [
+            {
+              "text": "18% of Damage is taken from Mana before Life",
+              "template": "#% of Damage is taken from Mana before Life",
+              "values": [
+                {
+                  "value": 18
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "Attacks with this Weapon have Added Cold Damage equal to 7% to 11% of maximum Mana",
+          "template": "Attacks with this Weapon have Added Cold Damage equal to #% to #% of maximum Mana",
+          "values": [
+            {
+              "value": 7
+            },
+            {
+              "value": 11
+            }
+          ],
+          "lines": [
+            {
+              "text": "Attacks with this Weapon have Added Cold Damage equal to 7% to 11% of maximum Mana",
+              "template": "Attacks with this Weapon have Added Cold Damage equal to #% to #% of maximum Mana",
+              "values": [
+                {
+                  "value": 7
+                },
+                {
+                  "value": 11
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "Convert 100% of Fire Damage with Mace Skills to Cold Damage",
+          "template": "Convert #% of Fire Damage with Mace Skills to Cold Damage",
+          "values": [
+            {
+              "value": 100
+            }
+          ],
+          "lines": [
+            {
+              "text": "Convert 100% of Fire Damage with Mace Skills to Cold Damage",
+              "template": "Convert #% of Fire Damage with Mace Skills to Cold Damage",
+              "values": [
+                {
+                  "value": 100
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Infinite mutations over endless eons borne upon it in a singular moment."
+      ],
+      "flavourText": [],
+      "note": "~b/o 180 divine",
+      "unparsedLines": []
+    }
+  }
+}

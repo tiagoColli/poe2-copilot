@@ -1,0 +1,225 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Tablet",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Interdimensional Directive",
+      "baseType": {
+        "resolved": true,
+        "name": "Expedition Tablet"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 78,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "Adds a Kalguuran Expedition to a Map\n10 uses remaining",
+          "template": "Adds a Kalguuran Expedition to a Map\n# uses remaining",
+          "values": [
+            {
+              "value": 10
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds a Kalguuran Expedition to a Map",
+              "template": "Adds a Kalguuran Expedition to a Map",
+              "values": []
+            },
+            {
+              "text": "10 uses remaining",
+              "template": "# uses remaining",
+              "values": [
+                {
+                  "value": 10
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Elevated\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Elevated",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "14(12-18)% increased Experience gain in Map",
+          "template": "#% increased Experience gain in Map",
+          "values": [
+            {
+              "value": 14,
+              "range": {
+                "from": 12,
+                "to": 18
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "14(12-18)% increased Experience gain in Map",
+              "template": "#% increased Experience gain in Map",
+              "values": [
+                {
+                  "value": 14,
+                  "range": {
+                    "from": 12,
+                    "to": 18
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Abounding\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Abounding",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Map has 20(15-20)% increased Monster Rarity",
+          "template": "Map has #% increased Monster Rarity",
+          "values": [
+            {
+              "value": 20,
+              "range": {
+                "from": 15,
+                "to": 20
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Map has 20(15-20)% increased Monster Rarity",
+              "template": "Map has #% increased Monster Rarity",
+              "values": [
+                {
+                  "value": 20,
+                  "range": {
+                    "from": 15,
+                    "to": 20
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Spirits\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of Spirits",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Map has 71(70-100)% increased chance to contain Azmeri Spirits",
+          "template": "Map has #% increased chance to contain Azmeri Spirits",
+          "values": [
+            {
+              "value": 71,
+              "range": {
+                "from": 70,
+                "to": 100
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Map has 71(70-100)% increased chance to contain Azmeri Spirits",
+              "template": "Map has #% increased chance to contain Azmeri Spirits",
+              "values": [
+                {
+                  "value": 71,
+                  "range": {
+                    "from": 70,
+                    "to": 100
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Remnants\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of Remnants",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Expeditions have +30(30-40)% Surpassing chance to contain an additional Verisium Remnant",
+          "template": "Expeditions have +#% Surpassing chance to contain an additional Verisium Remnant",
+          "values": [
+            {
+              "value": 30,
+              "range": {
+                "from": 30,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Expeditions have +30(30-40)% Surpassing chance to contain an additional Verisium Remnant",
+              "template": "Expeditions have +#% Surpassing chance to contain an additional Verisium Remnant",
+              "values": [
+                {
+                  "value": 30,
+                  "range": {
+                    "from": 30,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Can be used in a personal Map Device to add modifiers to a Map."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

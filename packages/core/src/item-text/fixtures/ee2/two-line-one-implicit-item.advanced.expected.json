@@ -1,0 +1,224 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Tablet",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Planar Challenge",
+      "baseType": {
+        "resolved": true,
+        "name": "Delirium Precursor Tablet"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 84,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "Adds a Mirror of Delirium to a Map\n17 uses remaining",
+          "template": "Adds a Mirror of Delirium to a Map\n# uses remaining",
+          "values": [
+            {
+              "value": 17
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds a Mirror of Delirium to a Map",
+              "template": "Adds a Mirror of Delirium to a Map",
+              "values": []
+            },
+            {
+              "text": "17 uses remaining",
+              "template": "# uses remaining",
+              "values": [
+                {
+                  "value": 17
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Breeding\" }",
+            "kind": "prefix",
+            "name": "Breeding",
+            "tags": []
+          },
+          "text": "7(4-10)% increased Pack Size in Map",
+          "template": "#% increased Pack Size in Map",
+          "values": [
+            {
+              "value": 7,
+              "range": {
+                "from": 4,
+                "to": 10
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "7(4-10)% increased Pack Size in Map",
+              "template": "#% increased Pack Size in Map",
+              "values": [
+                {
+                  "value": 7,
+                  "range": {
+                    "from": 4,
+                    "to": 10
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Teeming\" }",
+            "kind": "prefix",
+            "name": "Teeming",
+            "tags": []
+          },
+          "text": "Map has 16(25-70)% increased Magic Monsters",
+          "template": "Map has #% increased Magic Monsters",
+          "values": [
+            {
+              "value": 16,
+              "range": {
+                "from": 25,
+                "to": 70
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Map has 16(25-70)% increased Magic Monsters",
+              "template": "Map has #% increased Magic Monsters",
+              "values": [
+                {
+                  "value": 16,
+                  "range": {
+                    "from": 25,
+                    "to": 70
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Simulacrum\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of the Simulacrum",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "6(10-30)% increased Stack size of Simulacrum Splinters found in Map",
+          "template": "#% increased Stack size of Simulacrum Splinters found in Map",
+          "values": [
+            {
+              "value": 6,
+              "range": {
+                "from": 10,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "6(10-30)% increased Stack size of Simulacrum Splinters found in Map",
+              "template": "#% increased Stack size of Simulacrum Splinters found in Map",
+              "values": [
+                {
+                  "value": 6,
+                  "range": {
+                    "from": 10,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Phobia\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of Phobia",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Delirium Encounters in Map are 5(10-30)% more likely to spawn Unique Bosses",
+          "template": "Delirium Encounters in Map are #% more likely to spawn Unique Bosses",
+          "values": [
+            {
+              "value": 5,
+              "range": {
+                "from": 10,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Delirium Encounters in Map are 5(10-30)% more likely to spawn Unique Bosses",
+              "template": "Delirium Encounters in Map are #% more likely to spawn Unique Bosses",
+              "values": [
+                {
+                  "value": 5,
+                  "range": {
+                    "from": 10,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Can be used in a personal Map Device to add modifiers to a Map."
+      ],
+      "flavourText": [],
+      "note": "~b/o 1 exalted",
+      "unparsedLines": []
+    }
+  }
+}

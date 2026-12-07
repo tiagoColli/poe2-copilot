@@ -1,0 +1,27 @@
+## 0.5.5 · Kvan7/Exiled-Exchange-2#1049 2026-09-09
+Item Class: Helmets
+Rarity: Unique
+Mask of the Sanguimancer
+Face Mask
+--------
+Evasion Rating: 52 (augmented)
+Energy Shield: 26 (augmented)
+--------
+Requires: Level 10, 10 Dex, 10 Int
+--------
+Item Level: 79
+--------
+{ Unique Modifier — Attribute }
++14(10-20) to Strength
+{ Unique Modifier — Attribute }
++18(10-20) to Intelligence
+{ Unique Modifier — Caster, Critical }
+29(20-40)% increased Critical Hit Chance for Spells
+{ Unique Modifier — Life, Mana }
+Blood Magic — Unscalable Value
+{ Unique Modifier — Evasion, Energy Shield }
++20(20-25) to Evasion Rating
++10(10-15) to maximum Energy Shield
+--------
+A terror of ancient times, his identity
+remains lost... but his power does not.

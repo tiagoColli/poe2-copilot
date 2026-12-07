@@ -1,0 +1,412 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Boots",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Bramble March",
+      "baseType": {
+        "resolved": true,
+        "name": "Sekhema Sandals"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Energy Shield: 322 (augmented)",
+          "name": "Energy Shield",
+          "value": "322",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 322,
+              "max": 322
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 80,
+        "intelligence": 108,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 80, 108 Int"
+        ]
+      },
+      "itemLevel": 82,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": true,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "+1 Suffix Modifier allowed (rune)",
+          "template": "+# Suffix Modifier allowed",
+          "values": [
+            {
+              "value": 1
+            }
+          ],
+          "lines": [
+            {
+              "text": "+1 Suffix Modifier allowed (rune)",
+              "template": "+# Suffix Modifier allowed",
+              "values": [
+                {
+                  "value": 1
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "Can roll Chronomancy modifiers (rune)",
+          "template": "Can roll Chronomancy modifiers",
+          "values": [],
+          "lines": [
+            {
+              "text": "Can roll Chronomancy modifiers (rune)",
+              "template": "Can roll Chronomancy modifiers",
+              "values": [],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Unassailable\" (Tier: 1) — Energy Shield }",
+            "kind": "prefix",
+            "name": "Unassailable",
+            "tier": 1,
+            "tags": [
+              "Energy Shield"
+            ]
+          },
+          "text": "100(92-100)% increased Energy Shield",
+          "template": "#% increased Energy Shield",
+          "values": [
+            {
+              "value": 100,
+              "range": {
+                "from": 92,
+                "to": 100
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "100(92-100)% increased Energy Shield",
+              "template": "#% increased Energy Shield",
+              "values": [
+                {
+                  "value": 100,
+                  "range": {
+                    "from": 92,
+                    "to": 100
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Uhtred's\" (Tier: 1) — Speed }",
+            "kind": "prefix",
+            "name": "Uhtred's",
+            "tier": 1,
+            "tags": [
+              "Speed"
+            ]
+          },
+          "text": "30(30-32)% increased Movement Speed\n24(25-21)% reduced Slowing Potency of Debuffs on You",
+          "template": "#% increased Movement Speed\n#% reduced Slowing Potency of Debuffs on You",
+          "values": [
+            {
+              "value": 30,
+              "range": {
+                "from": 30,
+                "to": 32
+              }
+            },
+            {
+              "value": 24,
+              "range": {
+                "from": 25,
+                "to": 21
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "30(30-32)% increased Movement Speed",
+              "template": "#% increased Movement Speed",
+              "values": [
+                {
+                  "value": 30,
+                  "range": {
+                    "from": 30,
+                    "to": 32
+                  }
+                }
+              ]
+            },
+            {
+              "text": "24(25-21)% reduced Slowing Potency of Debuffs on You",
+              "template": "#% reduced Slowing Potency of Debuffs on You",
+              "values": [
+                {
+                  "value": 24,
+                  "range": {
+                    "from": 25,
+                    "to": 21
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Blazing\" (Tier: 1) — Energy Shield }",
+            "kind": "prefix",
+            "name": "Blazing",
+            "tier": 1,
+            "tags": [
+              "Energy Shield"
+            ]
+          },
+          "text": "+51(48-60) to maximum Energy Shield",
+          "template": "+# to maximum Energy Shield",
+          "values": [
+            {
+              "value": 51,
+              "range": {
+                "from": 48,
+                "to": 60
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+51(48-60) to maximum Energy Shield",
+              "template": "+# to maximum Energy Shield",
+              "values": [
+                {
+                  "value": 51,
+                  "range": {
+                    "from": 48,
+                    "to": 60
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "fractured",
+          "type": "suffix",
+          "header": {
+            "text": "{ Fractured Suffix Modifier \"of Ephij\" (Tier: 1) — Elemental, Lightning, Resistance }",
+            "kind": "suffix",
+            "sourcePrefix": "fractured",
+            "name": "of Ephij",
+            "tier": 1,
+            "tags": [
+              "Elemental",
+              "Lightning",
+              "Resistance"
+            ]
+          },
+          "text": "+44(41-45)% to Lightning Resistance",
+          "template": "+#% to Lightning Resistance",
+          "values": [
+            {
+              "value": 44,
+              "range": {
+                "from": 41,
+                "to": 45
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+44(41-45)% to Lightning Resistance",
+              "template": "+#% to Lightning Resistance",
+              "values": [
+                {
+                  "value": 44,
+                  "range": {
+                    "from": 41,
+                    "to": 45
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Chronomancy\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of Chronomancy",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "30(24-30)% increased Cooldown Recovery Rate",
+          "template": "#% increased Cooldown Recovery Rate",
+          "values": [
+            {
+              "value": 30,
+              "range": {
+                "from": 24,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "30(24-30)% increased Cooldown Recovery Rate",
+              "template": "#% increased Cooldown Recovery Rate",
+              "values": [
+                {
+                  "value": 30,
+                  "range": {
+                    "from": 24,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "suffix",
+          "header": {
+            "text": "{ Desecrated Suffix Modifier \"of Haast\" (Tier: 1) — Elemental, Cold, Resistance }",
+            "kind": "suffix",
+            "sourcePrefix": "desecrated",
+            "name": "of Haast",
+            "tier": 1,
+            "tags": [
+              "Elemental",
+              "Cold",
+              "Resistance"
+            ]
+          },
+          "text": "+41(41-45)% to Cold Resistance",
+          "template": "+#% to Cold Resistance",
+          "values": [
+            {
+              "value": 41,
+              "range": {
+                "from": 41,
+                "to": 45
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+41(41-45)% to Cold Resistance",
+              "template": "+#% to Cold Resistance",
+              "values": [
+                {
+                  "value": 41,
+                  "range": {
+                    "from": 41,
+                    "to": 45
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "crafted",
+          "type": "suffix",
+          "header": {
+            "text": "{ Crafted Suffix Modifier \"of the Stars\" }",
+            "kind": "suffix",
+            "sourcePrefix": "crafted",
+            "name": "of the Stars",
+            "tags": []
+          },
+          "text": "+12(10-15) to Spirit",
+          "template": "+# to Spirit",
+          "values": [
+            {
+              "value": 12,
+              "range": {
+                "from": 10,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+12(10-15) to Spirit",
+              "template": "+# to Spirit",
+              "values": [
+                {
+                  "value": 12,
+                  "range": {
+                    "from": 10,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

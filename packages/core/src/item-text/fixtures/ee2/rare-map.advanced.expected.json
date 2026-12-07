@@ -1,0 +1,239 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Waystones",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Desolate Route",
+      "baseType": {
+        "resolved": true,
+        "name": "Waystone (Tier 14)"
+      },
+      "properties": [
+        {
+          "text": "Revives Available: 2 (augmented)",
+          "name": "Revives Available",
+          "value": "2",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 2,
+              "max": 2
+            }
+          ]
+        },
+        {
+          "text": "Pack Size: +34% (augmented)",
+          "name": "Pack Size",
+          "value": "+34%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 34,
+              "max": 34
+            }
+          ]
+        },
+        {
+          "text": "Rare Monsters: +28% (augmented)",
+          "name": "Rare Monsters",
+          "value": "+28%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 28,
+              "max": 28
+            }
+          ]
+        },
+        {
+          "text": "Waystone Drop Chance: +75% (augmented)",
+          "name": "Waystone Drop Chance",
+          "value": "+75%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 75,
+              "max": 75
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 80,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Shocking\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Shocking",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Area has patches of Shocked Ground — Unscalable Value",
+          "template": "Area has patches of Shocked Ground",
+          "values": [],
+          "lines": [
+            {
+              "text": "Area has patches of Shocked Ground — Unscalable Value",
+              "template": "Area has patches of Shocked Ground",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Painful\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Painful",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "28(26-30)% increased Monster Damage",
+          "template": "#% increased Monster Damage",
+          "values": [
+            {
+              "value": 28,
+              "range": {
+                "from": 26,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "28(26-30)% increased Monster Damage",
+              "template": "#% increased Monster Damage",
+              "values": [
+                {
+                  "value": 28,
+                  "range": {
+                    "from": 26,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Splitting\" (Tier: 2) }",
+            "kind": "suffix",
+            "name": "of Splitting",
+            "tier": 2,
+            "tags": []
+          },
+          "text": "Monsters fire 2 additional Projectiles",
+          "template": "Monsters fire # additional Projectiles",
+          "values": [
+            {
+              "value": 2
+            }
+          ],
+          "lines": [
+            {
+              "text": "Monsters fire 2 additional Projectiles",
+              "template": "Monsters fire # additional Projectiles",
+              "values": [
+                {
+                  "value": 2
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Destruction\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of Destruction",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Monsters have 293(260-300)% increased Critical Hit Chance\n+26(26-30)% to Monster Critical Damage Bonus",
+          "template": "Monsters have #% increased Critical Hit Chance\n+#% to Monster Critical Damage Bonus",
+          "values": [
+            {
+              "value": 293,
+              "range": {
+                "from": 260,
+                "to": 300
+              }
+            },
+            {
+              "value": 26,
+              "range": {
+                "from": 26,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Monsters have 293(260-300)% increased Critical Hit Chance",
+              "template": "Monsters have #% increased Critical Hit Chance",
+              "values": [
+                {
+                  "value": 293,
+                  "range": {
+                    "from": 260,
+                    "to": 300
+                  }
+                }
+              ]
+            },
+            {
+              "text": "+26(26-30)% to Monster Critical Damage Bonus",
+              "template": "+#% to Monster Critical Damage Bonus",
+              "values": [
+                {
+                  "value": 26,
+                  "range": {
+                    "from": 26,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

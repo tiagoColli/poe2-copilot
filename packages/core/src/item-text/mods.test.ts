@@ -205,6 +205,34 @@ describe('groupMods', () => {
     }
   })
 
+  test('M14: a Veiled header over a Desecrated Prefix or Suffix line is an unrevealed desecrated mod', () => {
+    const grouped = advanced(
+      '{ Prefix Modifier "Veiled" }',
+      'Desecrated Prefix',
+      '{ Suffix Modifier "Veiled" }',
+      'Desecrated Suffix',
+      '{ Suffix Modifier "of the Fox" (Tier: 3) — Attribute }',
+      '+20(18-22) to Dexterity',
+    )
+    expect(grouped.rejected).toEqual([])
+    expect(
+      grouped.mods.map(({ mod }) => [mod.source, mod.type, mod.unrevealed]),
+    ).toEqual([
+      ['desecrated', 'prefix', true],
+      ['desecrated', 'suffix', true],
+      ['explicit', 'suffix', undefined],
+    ])
+    expect(grouped.mods[0]?.mod.text).toBe('Desecrated Prefix')
+    expect(grouped.mods[0]?.mod.header?.name).toBe('Veiled')
+
+    const named = advanced(
+      '{ Prefix Modifier "Veiled" (Tier: 2) — Life }',
+      '+50(40-59) to maximum Life',
+    )
+    expect(named.mods[0]?.mod.source).toBe('explicit')
+    expect(named.mods[0]?.mod.unrevealed).toBeUndefined()
+  })
+
   test('an unknown header is unparsed and the lines after it too', () => {
     const grouped = advanced('{ Weird Thing }', '+1 to Strength')
     expect(grouped.rejected.map(r => r.reason)).toEqual([
@@ -214,7 +242,7 @@ describe('groupMods', () => {
     expect(grouped.mods).toEqual([])
   })
 
-  test('M14: an enchant header makes its lines one enchant mod', () => {
+  test('M15: an enchant header makes its lines one enchant mod', () => {
     const grouped = advanced(
       '{ Corruption Enhancement — Life }',
       '+38(30-40) to maximum Life',
@@ -227,7 +255,7 @@ describe('groupMods', () => {
     expect(grouped.rejected).toEqual([])
   })
 
-  test('M15: an anoint under { Enhancement } is one enchant mod', () => {
+  test('M16: an anoint under { Enhancement } is one enchant mod', () => {
     const grouped = advanced(
       '{ Enhancement }',
       'Allocates Efficient Inscriptions — Unscalable Value',
@@ -236,7 +264,7 @@ describe('groupMods', () => {
     expect(grouped.mods[0]?.mod.lines[0]?.unscalable).toBe(true)
   })
 
-  test('M16: a fractured crafted suffix is a fractured suffix', () => {
+  test('M17: a fractured crafted suffix is a fractured suffix', () => {
     const grouped = advanced(
       '{ Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1) }',
       '15(15-18)% increased Rarity of Items found',

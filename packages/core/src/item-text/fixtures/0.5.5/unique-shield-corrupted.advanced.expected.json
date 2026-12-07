@@ -1,0 +1,302 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Shields",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Prism Guardian",
+      "baseType": {
+        "resolved": true,
+        "name": "Intricate Crest Shield"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Block chance: 25%",
+          "name": "Block chance",
+          "value": "25%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 25,
+              "max": 25
+            }
+          ]
+        },
+        {
+          "text": "Armour: 328 (augmented)",
+          "name": "Armour",
+          "value": "328",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 328,
+              "max": 328
+            }
+          ]
+        },
+        {
+          "text": "Energy Shield: 91 (augmented)",
+          "name": "Energy Shield",
+          "value": "91",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 91,
+              "max": 91
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 65,
+        "strength": 50,
+        "intelligence": 50,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 65, 50 Str, 50 Int"
+        ]
+      },
+      "itemLevel": 81,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [
+        "Raise Shield"
+      ],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "+60 to maximum Life (rune)",
+          "template": "+# to maximum Life",
+          "values": [
+            {
+              "value": 60
+            }
+          ],
+          "lines": [
+            {
+              "text": "+60 to maximum Life (rune)",
+              "template": "+# to maximum Life",
+              "values": [
+                {
+                  "value": 60
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "+18% to Fire Resistance (rune)",
+          "template": "+#% to Fire Resistance",
+          "values": [
+            {
+              "value": 18
+            }
+          ],
+          "lines": [
+            {
+              "text": "+18% to Fire Resistance (rune)",
+              "template": "+#% to Fire Resistance",
+              "values": [
+                {
+                  "value": 18
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Armour, Energy Shield }",
+            "kind": "unique",
+            "tags": [
+              "Armour",
+              "Energy Shield"
+            ]
+          },
+          "text": "144(150-200)% increased Armour and Energy Shield",
+          "template": "#% increased Armour and Energy Shield",
+          "values": [
+            {
+              "value": 144,
+              "range": {
+                "from": 150,
+                "to": 200
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "144(150-200)% increased Armour and Energy Shield",
+              "template": "#% increased Armour and Energy Shield",
+              "values": [
+                {
+                  "value": 144,
+                  "range": {
+                    "from": 150,
+                    "to": 200
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }",
+            "kind": "unique",
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Cold",
+              "Lightning",
+              "Resistance"
+            ]
+          },
+          "text": "+18(10-20)% to all Elemental Resistances",
+          "template": "+#% to all Elemental Resistances",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 10,
+                "to": 20
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+18(10-20)% to all Elemental Resistances",
+              "template": "+#% to all Elemental Resistances",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 10,
+                    "to": 20
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attribute }",
+            "kind": "unique",
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+29(20-30) to Dexterity",
+          "template": "+# to Dexterity",
+          "values": [
+            {
+              "value": 29,
+              "range": {
+                "from": 20,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+29(20-30) to Dexterity",
+              "template": "+# to Dexterity",
+              "values": [
+                {
+                  "value": 29,
+                  "range": {
+                    "from": 20,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "+1 to Maximum Spirit per 25(50) Maximum Life",
+          "template": "+# to Maximum Spirit per #(#) Maximum Life",
+          "values": [
+            {
+              "value": 1
+            },
+            {
+              "value": 25
+            },
+            {
+              "value": 50
+            }
+          ],
+          "lines": [
+            {
+              "text": "+1 to Maximum Spirit per 25(50) Maximum Life",
+              "template": "+# to Maximum Spirit per #(#) Maximum Life",
+              "values": [
+                {
+                  "value": 1
+                },
+                {
+                  "value": 25
+                },
+                {
+                  "value": 50
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [
+        "When blood is paid, the weak think twice."
+      ],
+      "unparsedLines": []
+    }
+  }
+}

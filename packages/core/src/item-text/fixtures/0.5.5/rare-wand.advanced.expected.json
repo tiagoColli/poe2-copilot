@@ -1,0 +1,204 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Wands",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Honour Scratch",
+      "baseType": {
+        "resolved": true,
+        "name": "Withered Wand"
+      },
+      "properties": [],
+      "requirements": {
+        "level": 64,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 64"
+        ]
+      },
+      "itemLevel": 82,
+      "sockets": [
+        "S"
+      ],
+      "grantedSkills": [
+        "Level 19 Chaos Bolt"
+      ],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Stormbound\" (Tier: 1) — Damage, Elemental, Lightning }",
+            "kind": "prefix",
+            "name": "Stormbound",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Lightning"
+            ]
+          },
+          "text": "Gain 30(28-30)% of Damage as Extra Lightning Damage",
+          "template": "Gain #% of Damage as Extra Lightning Damage",
+          "values": [
+            {
+              "value": 30,
+              "range": {
+                "from": 28,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gain 30(28-30)% of Damage as Extra Lightning Damage",
+              "template": "Gain #% of Damage as Extra Lightning Damage",
+              "values": [
+                {
+                  "value": 30,
+                  "range": {
+                    "from": 28,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Clouded\" (Tier: 6) — Damage, Chaos }",
+            "kind": "prefix",
+            "name": "Clouded",
+            "tier": 6,
+            "tags": [
+              "Damage",
+              "Chaos"
+            ]
+          },
+          "text": "50(45-54)% increased Chaos Damage",
+          "template": "#% increased Chaos Damage",
+          "values": [
+            {
+              "value": 50,
+              "range": {
+                "from": 45,
+                "to": 54
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "50(45-54)% increased Chaos Damage",
+              "template": "#% increased Chaos Damage",
+              "values": [
+                {
+                  "value": 50,
+                  "range": {
+                    "from": 45,
+                    "to": 54
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Mazarine\" (Tier: 2) — Mana }",
+            "kind": "prefix",
+            "name": "Mazarine",
+            "tier": 2,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "+146(125-149) to maximum Mana",
+          "template": "+# to maximum Mana",
+          "values": [
+            {
+              "value": 146,
+              "range": {
+                "from": 125,
+                "to": 149
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+146(125-149) to maximum Mana",
+              "template": "+# to maximum Mana",
+              "values": [
+                {
+                  "value": 146,
+                  "range": {
+                    "from": 125,
+                    "to": 149
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Havoc\" (Tier: 2) — Chaos, Caster, Gem }",
+            "kind": "suffix",
+            "name": "of Havoc",
+            "tier": 2,
+            "tags": [
+              "Chaos",
+              "Caster",
+              "Gem"
+            ]
+          },
+          "text": "+4 to Level of all Chaos Spell Skills",
+          "template": "+# to Level of all Chaos Spell Skills",
+          "values": [
+            {
+              "value": 4
+            }
+          ],
+          "lines": [
+            {
+              "text": "+4 to Level of all Chaos Spell Skills",
+              "template": "+# to Level of all Chaos Spell Skills",
+              "values": [
+                {
+                  "value": 4
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

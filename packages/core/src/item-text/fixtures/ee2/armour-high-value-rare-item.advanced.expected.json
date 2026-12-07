@@ -1,0 +1,359 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Body Armours",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Hate Pelt",
+      "baseType": {
+        "resolved": true,
+        "name": "Soldier Cuirass"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Armour: 3075 (augmented)",
+          "name": "Armour",
+          "value": "3075",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 3075,
+              "max": 3075
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 65,
+        "strength": 121,
+        "augmented": [],
+        "unmet": [
+          "strength"
+        ],
+        "other": [],
+        "lines": [
+          "Requires: Level 65, 121 (unmet) Str"
+        ]
+      },
+      "itemLevel": 80,
+      "sockets": [
+        "S",
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "54% increased Armour, Evasion and Energy Shield (rune)",
+          "template": "#% increased Armour, Evasion and Energy Shield",
+          "values": [
+            {
+              "value": 54
+            }
+          ],
+          "lines": [
+            {
+              "text": "54% increased Armour, Evasion and Energy Shield (rune)",
+              "template": "#% increased Armour, Evasion and Energy Shield",
+              "values": [
+                {
+                  "value": 54
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Impenetrable\" (Tier: 1) — Defences }",
+            "kind": "prefix",
+            "name": "Impenetrable",
+            "tier": 1,
+            "tags": [
+              "Defences"
+            ]
+          },
+          "text": "103(101-110)% increased Armour",
+          "template": "#% increased Armour",
+          "values": [
+            {
+              "value": 103,
+              "range": {
+                "from": 101,
+                "to": 110
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "103(101-110)% increased Armour",
+              "template": "#% increased Armour",
+              "values": [
+                {
+                  "value": 103,
+                  "range": {
+                    "from": 101,
+                    "to": 110
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Hardened\" (Tier: 1) — Defences }",
+            "kind": "prefix",
+            "name": "Hardened",
+            "tier": 1,
+            "tags": [
+              "Defences"
+            ]
+          },
+          "text": "+70(70-86) to Armour\n41(39-42)% increased Armour",
+          "template": "+# to Armour\n#% increased Armour",
+          "values": [
+            {
+              "value": 70,
+              "range": {
+                "from": 70,
+                "to": 86
+              }
+            },
+            {
+              "value": 41,
+              "range": {
+                "from": 39,
+                "to": 42
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+70(70-86) to Armour",
+              "template": "+# to Armour",
+              "values": [
+                {
+                  "value": 70,
+                  "range": {
+                    "from": 70,
+                    "to": 86
+                  }
+                }
+              ]
+            },
+            {
+              "text": "41(39-42)% increased Armour",
+              "template": "#% increased Armour",
+              "values": [
+                {
+                  "value": 41,
+                  "range": {
+                    "from": 39,
+                    "to": 42
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Unmoving\" (Tier: 2) — Defences }",
+            "kind": "prefix",
+            "name": "Unmoving",
+            "tier": 2,
+            "tags": [
+              "Defences"
+            ]
+          },
+          "text": "+256(226-256) to Armour (desecrated)",
+          "template": "+# to Armour",
+          "values": [
+            {
+              "value": 256,
+              "range": {
+                "from": 226,
+                "to": 256
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+256(226-256) to Armour (desecrated)",
+              "template": "+# to Armour",
+              "values": [
+                {
+                  "value": 256,
+                  "range": {
+                    "from": 226,
+                    "to": 256
+                  }
+                }
+              ],
+              "suffix": "desecrated"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Titan\" (Tier: 1) — Attribute }",
+            "kind": "suffix",
+            "name": "of the Titan",
+            "tier": 1,
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+32(31-33) to Strength",
+          "template": "+# to Strength",
+          "values": [
+            {
+              "value": 32,
+              "range": {
+                "from": 31,
+                "to": 33
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+32(31-33) to Strength",
+              "template": "+# to Strength",
+              "values": [
+                {
+                  "value": 32,
+                  "range": {
+                    "from": 31,
+                    "to": 33
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Allaying\" (Tier: 3) — Physical, Ailment }",
+            "kind": "suffix",
+            "name": "of Allaying",
+            "tier": 3,
+            "tags": [
+              "Physical",
+              "Ailment"
+            ]
+          },
+          "text": "48(50-46)% reduced Duration of Bleeding on You",
+          "template": "#% reduced Duration of Bleeding on You",
+          "values": [
+            {
+              "value": 48,
+              "range": {
+                "from": 50,
+                "to": 46
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "48(50-46)% reduced Duration of Bleeding on You",
+              "template": "#% reduced Duration of Bleeding on You",
+              "values": [
+                {
+                  "value": 48,
+                  "range": {
+                    "from": 50,
+                    "to": 46
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Essence\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of the Essence",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Hits against you have 44(40-50)% reduced Critical Damage Bonus",
+          "template": "Hits against you have #% reduced Critical Damage Bonus",
+          "values": [
+            {
+              "value": 44,
+              "range": {
+                "from": 40,
+                "to": 50
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Hits against you have 44(40-50)% reduced Critical Damage Bonus",
+              "template": "Hits against you have #% reduced Critical Damage Bonus",
+              "values": [
+                {
+                  "value": 44,
+                  "range": {
+                    "from": 40,
+                    "to": 50
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "note": "~b/o 10 divine",
+      "unparsedLines": []
+    }
+  }
+}

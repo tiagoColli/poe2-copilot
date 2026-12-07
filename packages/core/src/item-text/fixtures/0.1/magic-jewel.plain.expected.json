@@ -1,0 +1,62 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "plain",
+      "itemClass": "Jewels",
+      "rarity": "magic",
+      "rarityText": "Magic",
+      "name": "Sapphire of Success",
+      "baseType": {
+        "resolved": false
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 80,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "text": "Recover 2% of Life on Kill",
+          "template": "Recover #% of Life on Kill",
+          "values": [
+            {
+              "value": 2
+            }
+          ],
+          "lines": [
+            {
+              "text": "Recover 2% of Life on Kill",
+              "template": "Recover #% of Life on Kill",
+              "values": [
+                {
+                  "value": 2
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

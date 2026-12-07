@@ -75,6 +75,7 @@ export interface ModHeader {
   readonly rank?: number
   readonly level?: number
   readonly tags: readonly string[]
+  readonly note?: string
 }
 
 export interface ModValue {
@@ -95,6 +96,7 @@ export interface ItemMod {
   readonly source: ModSource
   readonly type?: 'prefix' | 'suffix'
   readonly header?: ModHeader
+  readonly unrevealed?: true
   readonly text: string
   readonly template: string
   readonly values: readonly ModValue[]

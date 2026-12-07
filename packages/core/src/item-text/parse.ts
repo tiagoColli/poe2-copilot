@@ -84,6 +84,14 @@ function hasSourceSuffix(section: Section): boolean {
   return section.lines.some(line => lineSuffix(line.text) !== undefined)
 }
 
+function startsRequirementsOrItemLevel(section: Section): boolean {
+  const first = section.lines[0]?.text
+  return (
+    first !== undefined &&
+    (isRequirementLine(first) || readItemLevel(first) !== undefined)
+  )
+}
+
 function endsSentences(section: Section): boolean {
   return (
     section.lines.length > 0 &&
@@ -233,7 +241,9 @@ class ItemBuilder {
     if (stack !== undefined) {
       if (this.claimOnce(section, 'stack', this.stack !== undefined)) {
         this.stack = stack
-        this.rejectRest(section, 1)
+        for (const line of section.lines.slice(1)) {
+          this.addProperty(line, readProperty(line.text))
+        }
       }
       return true
     }
@@ -357,10 +367,16 @@ function sortDescriptionAndFlavour(
   for (const section of sentences) builder.addText(section, 'description')
   rest = rest.filter(section => !sentences.includes(section))
 
-  const last = rest.at(-1)
-  if (identifiedUnique && !advanced && rest.length >= 2 && last !== undefined) {
+  const unsuffixed = rest.filter(section => !hasSourceSuffix(section))
+  const last = unsuffixed.at(-1)
+  if (
+    identifiedUnique &&
+    !advanced &&
+    unsuffixed.length >= 2 &&
+    last !== undefined
+  ) {
     builder.addText(last, 'flavour')
-    rest = rest.slice(0, -1)
+    rest = rest.filter(section => section !== last)
   }
   return rest
 }
@@ -397,9 +413,14 @@ function parseText(text: string, options: ParseItemTextOptions): TracedParse {
     builder.readGemSections(left, plate.bodyStart)
     left = []
   }
+  const levelSection = body.find(startsRequirementsOrItemLevel)?.index
   left = left.filter(section => {
     const first = section.index === plate.bodyStart
-    if (!isPropertySection(linesOf(section), first)) return true
+    const beforeItemLevel =
+      levelSection !== undefined && section.index < levelSection
+    if (!isPropertySection(linesOf(section), first, beforeItemLevel)) {
+      return true
+    }
     for (const line of section.lines) {
       builder.addProperty(line, readProperty(line.text))
     }

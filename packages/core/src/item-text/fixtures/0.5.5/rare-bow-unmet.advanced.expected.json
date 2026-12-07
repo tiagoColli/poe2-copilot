@@ -1,0 +1,265 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Bows",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Vortex Song",
+      "baseType": {
+        "resolved": true,
+        "name": "Gemini Bow"
+      },
+      "properties": [
+        {
+          "text": "Physical Damage: 39-72",
+          "name": "Physical Damage",
+          "value": "39-72",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 39,
+              "max": 72
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 5.00%",
+          "name": "Critical Hit Chance",
+          "value": "5.00%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 5,
+              "max": 5
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.15",
+          "name": "Attacks per Second",
+          "value": "1.15",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1.15,
+              "max": 1.15
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 78,
+        "dexterity": 163,
+        "augmented": [],
+        "unmet": [
+          "dexterity"
+        ],
+        "other": [],
+        "lines": [
+          "Requires: Level 78, 163 (unmet) Dex"
+        ]
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier — Attack }",
+            "kind": "implicit",
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "+50% Surpassing chance to fire an additional Arrow",
+          "template": "+#% Surpassing chance to fire an additional Arrow",
+          "values": [
+            {
+              "value": 50
+            }
+          ],
+          "lines": [
+            {
+              "text": "+50% Surpassing chance to fire an additional Arrow",
+              "template": "+#% Surpassing chance to fire an additional Arrow",
+              "values": [
+                {
+                  "value": 50
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Devastating\" (Tier: 1) — Damage, Elemental, Fire, Cold, Lightning }",
+            "kind": "prefix",
+            "name": "Devastating",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Fire",
+              "Cold",
+              "Lightning"
+            ]
+          },
+          "text": "87(87-100)% increased Elemental Damage with Attacks",
+          "template": "#% increased Elemental Damage with Attacks",
+          "values": [
+            {
+              "value": 87,
+              "range": {
+                "from": 87,
+                "to": 100
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "87(87-100)% increased Elemental Damage with Attacks",
+              "template": "#% increased Elemental Damage with Attacks",
+              "values": [
+                {
+                  "value": 87,
+                  "range": {
+                    "from": 87,
+                    "to": 100
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Sniper\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of the Sniper",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "+4 to Level of all Projectile Skills",
+          "template": "+# to Level of all Projectile Skills",
+          "values": [
+            {
+              "value": 4
+            }
+          ],
+          "lines": [
+            {
+              "text": "+4 to Level of all Projectile Skills",
+              "template": "+# to Level of all Projectile Skills",
+              "values": [
+                {
+                  "value": 4
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Falcon\" (Tier: 5) — Attribute }",
+            "kind": "suffix",
+            "name": "of the Falcon",
+            "tier": 5,
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+18(17-20) to Dexterity",
+          "template": "+# to Dexterity",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 17,
+                "to": 20
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+18(17-20) to Dexterity",
+              "template": "+# to Dexterity",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 17,
+                    "to": 20
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Devouring\" (Tier: 2) — Mana }",
+            "kind": "suffix",
+            "name": "of Devouring",
+            "tier": 2,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "Gain 30(28-35) Mana per enemy killed",
+          "template": "Gain # Mana per enemy killed",
+          "values": [
+            {
+              "value": 30,
+              "range": {
+                "from": 28,
+                "to": 35
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gain 30(28-35) Mana per enemy killed",
+              "template": "Gain # Mana per enemy killed",
+              "values": [
+                {
+                  "value": 30,
+                  "range": {
+                    "from": 28,
+                    "to": 35
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

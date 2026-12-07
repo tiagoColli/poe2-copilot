@@ -1,0 +1,98 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "rarity": "gem",
+      "rarityText": "Gem",
+      "name": "Mirage Archer",
+      "baseType": {
+        "resolved": true,
+        "name": "Mirage Archer"
+      },
+      "properties": [
+        {
+          "text": "Reservation: 60 Spirit",
+          "name": "Reservation",
+          "value": "60 Spirit",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 60,
+              "max": 60
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 58,
+        "dexterity": 103,
+        "augmented": [],
+        "unmet": [],
+        "other": [
+          "Spear",
+          "Bow",
+          "Crossbow"
+        ],
+        "lines": [
+          "Requires: Level 58, 103 Dex",
+          "Requires: Spear, Bow, Crossbow"
+        ]
+      },
+      "sockets": [
+        "G",
+        "G",
+        "G",
+        "G"
+      ],
+      "grantedSkills": [],
+      "gem": {
+        "tags": [
+          "Buff",
+          "Persistent",
+          "Trigger",
+          "Duration",
+          "Meta"
+        ],
+        "level": 14,
+        "text": [
+          [
+            "While active, dodge rolling will create a Mirage that uses socketed ranged Attacks for a short duration, then vanish."
+          ],
+          [
+            "Support"
+          ],
+          [
+            "Mirages deal 30% less Damage",
+            "Socketed Skills cannot consume Charges"
+          ],
+          [
+            "Mirage"
+          ],
+          [
+            "Cooldown Time: 10.00s"
+          ],
+          [
+            "Mirage duration is 5.7 seconds"
+          ],
+          [
+            "Place one or more Skill Gems into this Meta Gem's sockets in the Skills Panel. The socketed Skills will be incorporated into the Meta Gem's effect."
+          ]
+        ]
+      },
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

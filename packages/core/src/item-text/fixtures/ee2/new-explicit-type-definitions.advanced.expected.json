@@ -1,0 +1,331 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Amulets",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Brood Locket",
+      "baseType": {
+        "resolved": true,
+        "name": "Gold Amulet"
+      },
+      "properties": [],
+      "requirements": {
+        "level": 60,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 60"
+        ]
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": true,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "enchant",
+          "text": "Allocates Cooked (enchant)",
+          "template": "Allocates Cooked",
+          "values": [],
+          "lines": [
+            {
+              "text": "Allocates Cooked (enchant)",
+              "template": "Allocates Cooked",
+              "values": [],
+              "suffix": "enchant"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "18(12-20)% increased Rarity of Items found",
+          "template": "#% increased Rarity of Items found",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 12,
+                "to": 20
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "18(12-20)% increased Rarity of Items found",
+              "template": "#% increased Rarity of Items found",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 12,
+                    "to": 20
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Lady's\" (Tier: 5) }",
+            "kind": "prefix",
+            "name": "Lady's",
+            "tier": 5,
+            "tags": []
+          },
+          "text": "+30(30-33) to Spirit",
+          "template": "+# to Spirit",
+          "values": [
+            {
+              "value": 30,
+              "range": {
+                "from": 30,
+                "to": 33
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+30(30-33) to Spirit",
+              "template": "+# to Spirit",
+              "values": [
+                {
+                  "value": 30,
+                  "range": {
+                    "from": 30,
+                    "to": 33
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Gentian\" (Tier: 6) — Mana }",
+            "kind": "prefix",
+            "name": "Gentian",
+            "tier": 6,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "+90(90-104) to maximum Mana",
+          "template": "+# to maximum Mana",
+          "values": [
+            {
+              "value": 90,
+              "range": {
+                "from": 90,
+                "to": 104
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+90(90-104) to maximum Mana",
+              "template": "+# to maximum Mana",
+              "values": [
+                {
+                  "value": 90,
+                  "range": {
+                    "from": 90,
+                    "to": 104
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Incanter's\" (Tier: 1) — Damage, Caster }",
+            "kind": "prefix",
+            "name": "Incanter's",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Caster"
+            ]
+          },
+          "text": "29(27-30)% increased Spell Damage",
+          "template": "#% increased Spell Damage",
+          "values": [
+            {
+              "value": 29,
+              "range": {
+                "from": 27,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "29(27-30)% increased Spell Damage",
+              "template": "#% increased Spell Damage",
+              "values": [
+                {
+                  "value": 29,
+                  "range": {
+                    "from": 27,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "fractured",
+          "type": "suffix",
+          "header": {
+            "text": "{ Fractured Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }",
+            "kind": "suffix",
+            "sourcePrefix": "fractured",
+            "name": "of the Ice",
+            "tier": 2,
+            "tags": [
+              "Elemental",
+              "Cold",
+              "Resistance"
+            ]
+          },
+          "text": "+37(36-40)% to Cold Resistance",
+          "template": "+#% to Cold Resistance",
+          "values": [
+            {
+              "value": 37,
+              "range": {
+                "from": 36,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+37(36-40)% to Cold Resistance",
+              "template": "+#% to Cold Resistance",
+              "values": [
+                {
+                  "value": 37,
+                  "range": {
+                    "from": 36,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Sorcerer\" (Tier: 1) — Caster, Gem }",
+            "kind": "suffix",
+            "name": "of the Sorcerer",
+            "tier": 1,
+            "tags": [
+              "Caster",
+              "Gem"
+            ]
+          },
+          "text": "+3 to Level of all Spell Skills",
+          "template": "+# to Level of all Spell Skills",
+          "values": [
+            {
+              "value": 3
+            }
+          ],
+          "lines": [
+            {
+              "text": "+3 to Level of all Spell Skills",
+              "template": "+# to Level of all Spell Skills",
+              "values": [
+                {
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "suffix",
+          "header": {
+            "text": "{ Desecrated Suffix Modifier \"of Amanamu\" (Tier: 1) — Elemental, Fire, Chaos, Resistance }",
+            "kind": "suffix",
+            "sourcePrefix": "desecrated",
+            "name": "of Amanamu",
+            "tier": 1,
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Chaos",
+              "Resistance"
+            ]
+          },
+          "text": "+17(13-17)% to Fire and Chaos Resistances",
+          "template": "+#% to Fire and Chaos Resistances",
+          "values": [
+            {
+              "value": 17,
+              "range": {
+                "from": 13,
+                "to": 17
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+17(13-17)% to Fire and Chaos Resistances",
+              "template": "+#% to Fire and Chaos Resistances",
+              "values": [
+                {
+                  "value": 17,
+                  "range": {
+                    "from": 13,
+                    "to": 17
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

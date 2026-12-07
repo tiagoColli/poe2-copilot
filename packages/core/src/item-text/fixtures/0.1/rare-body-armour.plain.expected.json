@@ -1,0 +1,253 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "plain",
+      "itemClass": "Body Armours",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Golem Hide",
+      "baseType": {
+        "resolved": true,
+        "name": "Expert Hexer's Robe"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Energy Shield: 820 (augmented)",
+          "name": "Energy Shield",
+          "value": "820",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 820,
+              "max": 820
+            }
+          ]
+        },
+        {
+          "text": "Requirements:",
+          "augmented": false,
+          "parts": []
+        },
+        {
+          "text": "Level: 65",
+          "name": "Level",
+          "value": "65",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 65,
+              "max": 65
+            }
+          ]
+        },
+        {
+          "text": "Int: 157",
+          "name": "Int",
+          "value": "157",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 157,
+              "max": 157
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 80,
+      "sockets": [
+        "S",
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "60% increased Armour, Evasion and Energy Shield (rune)",
+          "template": "#% increased Armour, Evasion and Energy Shield",
+          "values": [
+            {
+              "value": 60
+            }
+          ],
+          "lines": [
+            {
+              "text": "60% increased Armour, Evasion and Energy Shield (rune)",
+              "template": "#% increased Armour, Evasion and Energy Shield",
+              "values": [
+                {
+                  "value": 60
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+86 to maximum Energy Shield",
+          "template": "+# to maximum Energy Shield",
+          "values": [
+            {
+              "value": 86
+            }
+          ],
+          "lines": [
+            {
+              "text": "+86 to maximum Energy Shield",
+              "template": "+# to maximum Energy Shield",
+              "values": [
+                {
+                  "value": 86
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "93% increased Energy Shield",
+          "template": "#% increased Energy Shield",
+          "values": [
+            {
+              "value": 93
+            }
+          ],
+          "lines": [
+            {
+              "text": "93% increased Energy Shield",
+              "template": "#% increased Energy Shield",
+              "values": [
+                {
+                  "value": 93
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+193 to maximum Life",
+          "template": "+# to maximum Life",
+          "values": [
+            {
+              "value": 193
+            }
+          ],
+          "lines": [
+            {
+              "text": "+193 to maximum Life",
+              "template": "+# to maximum Life",
+              "values": [
+                {
+                  "value": 193
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+35% to Fire Resistance",
+          "template": "+#% to Fire Resistance",
+          "values": [
+            {
+              "value": 35
+            }
+          ],
+          "lines": [
+            {
+              "text": "+35% to Fire Resistance",
+              "template": "+#% to Fire Resistance",
+              "values": [
+                {
+                  "value": 35
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+40% to Cold Resistance",
+          "template": "+#% to Cold Resistance",
+          "values": [
+            {
+              "value": 40
+            }
+          ],
+          "lines": [
+            {
+              "text": "+40% to Cold Resistance",
+              "template": "+#% to Cold Resistance",
+              "values": [
+                {
+                  "value": 40
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+64 to Stun Threshold",
+          "template": "+# to Stun Threshold",
+          "values": [
+            {
+              "value": 64
+            }
+          ],
+          "lines": [
+            {
+              "text": "+64 to Stun Threshold",
+              "template": "+# to Stun Threshold",
+              "values": [
+                {
+                  "value": 64
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

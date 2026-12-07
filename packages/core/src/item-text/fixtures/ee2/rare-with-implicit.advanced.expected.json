@@ -1,0 +1,257 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Rings",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Rune Loop",
+      "baseType": {
+        "resolved": true,
+        "name": "Prismatic Ring"
+      },
+      "properties": [],
+      "requirements": {
+        "level": 45,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 45"
+        ]
+      },
+      "itemLevel": 79,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier — Elemental, Fire, Cold, Lightning, Resistance }",
+            "kind": "implicit",
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Cold",
+              "Lightning",
+              "Resistance"
+            ]
+          },
+          "text": "+8(7-10)% to all Elemental Resistances",
+          "template": "+#% to all Elemental Resistances",
+          "values": [
+            {
+              "value": 8,
+              "range": {
+                "from": 7,
+                "to": 10
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+8(7-10)% to all Elemental Resistances",
+              "template": "+#% to all Elemental Resistances",
+              "values": [
+                {
+                  "value": 8,
+                  "range": {
+                    "from": 7,
+                    "to": 10
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Vaporous\" (Tier: 3) — Defences }",
+            "kind": "prefix",
+            "name": "Vaporous",
+            "tier": 3,
+            "tags": [
+              "Defences"
+            ]
+          },
+          "text": "+143(124-151) to Evasion Rating",
+          "template": "+# to Evasion Rating",
+          "values": [
+            {
+              "value": 143,
+              "range": {
+                "from": 124,
+                "to": 151
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+143(124-151) to Evasion Rating",
+              "template": "+# to Evasion Rating",
+              "values": [
+                {
+                  "value": 143,
+                  "range": {
+                    "from": 124,
+                    "to": 151
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Wrestler\" (Tier: 7) — Attribute }",
+            "kind": "suffix",
+            "name": "of the Wrestler",
+            "tier": 7,
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+12(9-12) to Strength",
+          "template": "+# to Strength",
+          "values": [
+            {
+              "value": 12,
+              "range": {
+                "from": 9,
+                "to": 12
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+12(9-12) to Strength",
+              "template": "+# to Strength",
+              "values": [
+                {
+                  "value": 12,
+                  "range": {
+                    "from": 9,
+                    "to": 12
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Warmth\" (Tier: 3) — Mana }",
+            "kind": "suffix",
+            "name": "of Warmth",
+            "tier": 3,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "8(8-12)% increased Mana Regeneration Rate\n5% increased Light Radius",
+          "template": "#% increased Mana Regeneration Rate\n#% increased Light Radius",
+          "values": [
+            {
+              "value": 8,
+              "range": {
+                "from": 8,
+                "to": 12
+              }
+            },
+            {
+              "value": 5
+            }
+          ],
+          "lines": [
+            {
+              "text": "8(8-12)% increased Mana Regeneration Rate",
+              "template": "#% increased Mana Regeneration Rate",
+              "values": [
+                {
+                  "value": 8,
+                  "range": {
+                    "from": 8,
+                    "to": 12
+                  }
+                }
+              ]
+            },
+            {
+              "text": "5% increased Light Radius",
+              "template": "#% increased Light Radius",
+              "values": [
+                {
+                  "value": 5
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Penguin\" (Tier: 7) — Elemental, Cold, Resistance }",
+            "kind": "suffix",
+            "name": "of the Penguin",
+            "tier": 7,
+            "tags": [
+              "Elemental",
+              "Cold",
+              "Resistance"
+            ]
+          },
+          "text": "+15(11-15)% to Cold Resistance",
+          "template": "+#% to Cold Resistance",
+          "values": [
+            {
+              "value": 15,
+              "range": {
+                "from": 11,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+15(11-15)% to Cold Resistance",
+              "template": "+#% to Cold Resistance",
+              "values": [
+                {
+                  "value": 15,
+                  "range": {
+                    "from": 11,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Wands",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Doom Bite",
+      "baseType": {
+        "resolved": true,
+        "name": "Withered Wand"
+      },
+      "properties": [],
+      "requirements": {
+        "level": 90,
+        "intelligence": 125,
+        "augmented": [
+          "intelligence"
+        ],
+        "unmet": [
+          "level"
+        ],
+        "other": [],
+        "lines": [
+          "Requires: Level 90 (unmet), 125 (augmented) Int"
+        ]
+      },
+      "itemLevel": 82,
+      "grantedSkills": [
+        "Level 20 Chaos Bolt"
+      ],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Malignant\" (Tier: 4) — Damage, Chaos }",
+            "kind": "prefix",
+            "name": "Malignant",
+            "tier": 4,
+            "tags": [
+              "Damage",
+              "Chaos"
+            ]
+          },
+          "text": "71(65-74)% increased Chaos Damage",
+          "template": "#% increased Chaos Damage",
+          "values": [
+            {
+              "value": 71,
+              "range": {
+                "from": 65,
+                "to": 74
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "71(65-74)% increased Chaos Damage",
+              "template": "#% increased Chaos Damage",
+              "values": [
+                {
+                  "value": 71,
+                  "range": {
+                    "from": 65,
+                    "to": 74
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Frostbound\" (Tier: 1) — Damage, Elemental, Cold }",
+            "kind": "prefix",
+            "name": "Frostbound",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Cold"
+            ]
+          },
+          "text": "Gain 28(28-30)% of Damage as Extra Cold Damage",
+          "template": "Gain #% of Damage as Extra Cold Damage",
+          "values": [
+            {
+              "value": 28,
+              "range": {
+                "from": 28,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gain 28(28-30)% of Damage as Extra Cold Damage",
+              "template": "Gain #% of Damage as Extra Cold Damage",
+              "values": [
+                {
+                  "value": 28,
+                  "range": {
+                    "from": 28,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Hearth\" (Tier: 1) — Mana }",
+            "kind": "suffix",
+            "name": "of the Hearth",
+            "tier": 1,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "22(18-22)% increased Mana Regeneration Rate\n15% increased Light Radius",
+          "template": "#% increased Mana Regeneration Rate\n#% increased Light Radius",
+          "values": [
+            {
+              "value": 22,
+              "range": {
+                "from": 18,
+                "to": 22
+              }
+            },
+            {
+              "value": 15
+            }
+          ],
+          "lines": [
+            {
+              "text": "22(18-22)% increased Mana Regeneration Rate",
+              "template": "#% increased Mana Regeneration Rate",
+              "values": [
+                {
+                  "value": 22,
+                  "range": {
+                    "from": 18,
+                    "to": 22
+                  }
+                }
+              ]
+            },
+            {
+              "text": "15% increased Light Radius",
+              "template": "#% increased Light Radius",
+              "values": [
+                {
+                  "value": 15
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Apt\" (Tier: 4) }",
+            "kind": "suffix",
+            "name": "of the Apt",
+            "tier": 4,
+            "tags": []
+          },
+          "text": "20% reduced Attribute Requirements",
+          "template": "#% reduced Attribute Requirements",
+          "values": [
+            {
+              "value": 20
+            }
+          ],
+          "lines": [
+            {
+              "text": "20% reduced Attribute Requirements",
+              "template": "#% reduced Attribute Requirements",
+              "values": [
+                {
+                  "value": 20
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "note": "~b/o 5 exalted",
+      "unparsedLines": []
+    }
+  }
+}

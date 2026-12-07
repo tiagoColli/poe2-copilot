@@ -81,4 +81,25 @@ describe('readProperty and isPropertySection', () => {
       readProperty('Physical Damage: 414-1,043 (augmented)'),
     ).toMatchObject({ augmented: true, parts: [{ min: 414, max: 1043 }] })
   })
+
+  test('PR9: a section before the item level is a property section without any Name: value line', () => {
+    const lines = [
+      'Lasts 1 Second',
+      'Consumes 80 of 80 Charges on use',
+      'Currently has 0 Charges',
+      '15% increased Rarity of Items found',
+    ]
+    expect(isPropertySection(lines, true, true)).toBe(true)
+    expect(isPropertySection(lines, false, true)).toBe(true)
+    expect(isPropertySection(lines, true, false)).toBe(false)
+    expect(isPropertySection([...lines, 'Foo (rune)'], true, true)).toBe(false)
+    expect(readProperty(lines[1] ?? '')).toEqual({
+      text: 'Consumes 80 of 80 Charges on use',
+      augmented: false,
+      parts: [
+        { min: 80, max: 80 },
+        { min: 80, max: 80 },
+      ],
+    })
+  })
 })

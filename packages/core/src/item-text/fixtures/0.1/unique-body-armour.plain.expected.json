@@ -1,0 +1,245 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "plain",
+      "itemClass": "Body Armours",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Foxshade",
+      "baseType": {
+        "resolved": true,
+        "name": "Quilted Vest"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Evasion Rating: 127 (augmented)",
+          "name": "Evasion Rating",
+          "value": "127",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 127,
+              "max": 127
+            }
+          ]
+        },
+        {
+          "text": "Requirements:",
+          "augmented": false,
+          "parts": []
+        },
+        {
+          "text": "Dexterity: 10",
+          "name": "Dexterity",
+          "value": "10",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 10,
+              "max": 10
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 7,
+      "sockets": [
+        "S",
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "+12% to Fire Resistance (rune)",
+          "template": "+#% to Fire Resistance",
+          "values": [
+            {
+              "value": 12
+            }
+          ],
+          "lines": [
+            {
+              "text": "+12% to Fire Resistance (rune)",
+              "template": "+#% to Fire Resistance",
+              "values": [
+                {
+                  "value": 12
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "+12% to Cold Resistance (rune)",
+          "template": "+#% to Cold Resistance",
+          "values": [
+            {
+              "value": 12
+            }
+          ],
+          "lines": [
+            {
+              "text": "+12% to Cold Resistance (rune)",
+              "template": "+#% to Cold Resistance",
+              "values": [
+                {
+                  "value": 12
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "+12% to Lightning Resistance (rune)",
+          "template": "+#% to Lightning Resistance",
+          "values": [
+            {
+              "value": 12
+            }
+          ],
+          "lines": [
+            {
+              "text": "+12% to Lightning Resistance (rune)",
+              "template": "+#% to Lightning Resistance",
+              "values": [
+                {
+                  "value": 12
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+62 to Evasion Rating",
+          "template": "+# to Evasion Rating",
+          "values": [
+            {
+              "value": 62
+            }
+          ],
+          "lines": [
+            {
+              "text": "+62 to Evasion Rating",
+              "template": "+# to Evasion Rating",
+              "values": [
+                {
+                  "value": 62
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "+30 to Dexterity",
+          "template": "+# to Dexterity",
+          "values": [
+            {
+              "value": 30
+            }
+          ],
+          "lines": [
+            {
+              "text": "+30 to Dexterity",
+              "template": "+# to Dexterity",
+              "values": [
+                {
+                  "value": 30
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "10% increased Movement Speed when on Full Life",
+          "template": "#% increased Movement Speed when on Full Life",
+          "values": [
+            {
+              "value": 10
+            }
+          ],
+          "lines": [
+            {
+              "text": "10% increased Movement Speed when on Full Life",
+              "template": "#% increased Movement Speed when on Full Life",
+              "values": [
+                {
+                  "value": 10
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "100% increased Evasion Rating when on Full Life",
+          "template": "#% increased Evasion Rating when on Full Life",
+          "values": [
+            {
+              "value": 100
+            }
+          ],
+          "lines": [
+            {
+              "text": "100% increased Evasion Rating when on Full Life",
+              "template": "#% increased Evasion Rating when on Full Life",
+              "values": [
+                {
+                  "value": 100
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "To catch an animal, think like an animal."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

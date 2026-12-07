@@ -1,0 +1,11 @@
+## 0.1 · marconett/poe2-item-canvas-renderer items/currency_divines.txt 3fdf14be 2025-01-18
+Item Class: Stackable Currency
+Rarity: Currency
+Divine Orb
+--------
+Stack Size: 260/10
+--------
+Randomises the numeric values of modifiers on an item
+--------
+Right click this item then left click an item to apply it.
+Shift click to unstack.

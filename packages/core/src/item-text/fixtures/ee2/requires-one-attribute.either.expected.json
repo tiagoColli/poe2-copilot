@@ -1,0 +1,55 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Boots",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "baseType": {
+        "resolved": true,
+        "name": "Dunerunner Sandals"
+      },
+      "properties": [
+        {
+          "text": "Energy Shield: 58",
+          "name": "Energy Shield",
+          "value": "58",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 58,
+              "max": 58
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "intelligence": 78,
+        "augmented": [],
+        "unmet": [
+          "intelligence"
+        ],
+        "other": [],
+        "lines": [
+          "Requires: 78 (unmet) Intelligence"
+        ]
+      },
+      "itemLevel": 68,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": true,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

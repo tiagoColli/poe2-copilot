@@ -1,0 +1,36 @@
+## 0.5.0 · PathOfBuildingCommunity/PathOfBuilding-PoE2#2321 2026-06-28
+Item Class: Boots
+Rarity: Rare
+Bramble March
+Sekhema Sandals
+--------
+Quality: +20% (augmented)
+Energy Shield: 322 (augmented)
+--------
+Requires: Level 80, 108 Int
+--------
+Sockets: S S 
+--------
+Item Level: 82
+--------
++1 Suffix Modifier allowed (rune)
+Can roll Chronomancy modifiers (rune)
+--------
+{ Prefix Modifier "Unassailable" (Tier: 1) — Energy Shield }
+100(92-100)% increased Energy Shield
+{ Prefix Modifier "Uhtred's" (Tier: 1) — Speed }
+30(30-32)% increased Movement Speed
+24(25-21)% reduced Slowing Potency of Debuffs on You
+{ Prefix Modifier "Blazing" (Tier: 1) — Energy Shield }
++51(48-60) to maximum Energy Shield
+{ Fractured Suffix Modifier "of Ephij" (Tier: 1) — Elemental, Lightning, Resistance }
++44(41-45)% to Lightning Resistance
+{ Suffix Modifier "of Chronomancy" (Tier: 1) }
+30(24-30)% increased Cooldown Recovery Rate
+{ Desecrated Suffix Modifier "of Haast" (Tier: 1) — Elemental, Cold, Resistance }
++41(41-45)% to Cold Resistance
+{ Crafted Suffix Modifier "of the Stars" }
++12(10-15) to Spirit
+--------
+Fractured Item
+

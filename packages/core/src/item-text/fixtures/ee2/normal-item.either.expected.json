@@ -1,0 +1,83 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Helmets",
+      "rarity": "normal",
+      "rarityText": "Normal",
+      "name": "Superior Divine Crown",
+      "baseType": {
+        "resolved": true,
+        "name": "Divine Crown"
+      },
+      "properties": [
+        {
+          "text": "Quality: +9% (augmented)",
+          "name": "Quality",
+          "value": "+9%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 9,
+              "max": 9
+            }
+          ]
+        },
+        {
+          "text": "Armour: 174 (augmented)",
+          "name": "Armour",
+          "value": "174",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 174,
+              "max": 174
+            }
+          ]
+        },
+        {
+          "text": "Energy Shield: 60 (augmented)",
+          "name": "Energy Shield",
+          "value": "60",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 60,
+              "max": 60
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 75,
+        "strength": 67,
+        "intelligence": 67,
+        "augmented": [
+          "strength",
+          "intelligence"
+        ],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 75, 67 (augmented) Str, 67 (augmented) Int"
+        ]
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

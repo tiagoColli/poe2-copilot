@@ -1,0 +1,195 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Charms",
+      "rarity": "magic",
+      "rarityText": "Magic",
+      "name": "Sprouting Silver Charm of the Bountiful",
+      "baseType": {
+        "resolved": true,
+        "name": "Silver Charm"
+      },
+      "properties": [
+        {
+          "text": "Quality: +14% (augmented)",
+          "name": "Quality",
+          "value": "+14%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 14,
+              "max": 14
+            }
+          ]
+        },
+        {
+          "text": "Lasts 3.40 (augmented) Seconds",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 3.4,
+              "max": 3.4
+            }
+          ]
+        },
+        {
+          "text": "Consumes 20 of 60 (augmented) Charges on use",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            },
+            {
+              "min": 60,
+              "max": 60
+            }
+          ]
+        },
+        {
+          "text": "Currently has 0 Charges",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 0,
+              "max": 0
+            }
+          ]
+        },
+        {
+          "text": "Your speed is unaffected by Slows",
+          "augmented": false,
+          "parts": []
+        }
+      ],
+      "requirements": {
+        "level": 37,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 37"
+        ]
+      },
+      "itemLevel": 80,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "Used when you are affected by a Slow — Unscalable Value",
+          "template": "Used when you are affected by a Slow",
+          "values": [],
+          "lines": [
+            {
+              "text": "Used when you are affected by a Slow — Unscalable Value",
+              "template": "Used when you are affected by a Slow",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Sprouting\" (Tier: 5) — Charm, Life }",
+            "kind": "prefix",
+            "name": "Sprouting",
+            "tier": 5,
+            "tags": [
+              "Charm",
+              "Life"
+            ]
+          },
+          "text": "Recover 106(96-130) Life when Used",
+          "template": "Recover # Life when Used",
+          "values": [
+            {
+              "value": 106,
+              "range": {
+                "from": 96,
+                "to": 130
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Recover 106(96-130) Life when Used",
+              "template": "Recover # Life when Used",
+              "values": [
+                {
+                  "value": 106,
+                  "range": {
+                    "from": 96,
+                    "to": 130
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Bountiful\" (Tier: 3) }",
+            "kind": "suffix",
+            "name": "of the Bountiful",
+            "tier": 3,
+            "tags": []
+          },
+          "text": "51(47-54)% increased Charges",
+          "template": "#% increased Charges",
+          "values": [
+            {
+              "value": 51,
+              "range": {
+                "from": 47,
+                "to": 54
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "51(47-54)% increased Charges",
+              "template": "#% increased Charges",
+              "values": [
+                {
+                  "value": 51,
+                  "range": {
+                    "from": 47,
+                    "to": 54
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

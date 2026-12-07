@@ -1,0 +1,36 @@
+## 0.5.0 · PathOfBuildingCommunity/PathOfBuilding-PoE2#2406 2026-06-18
+Item Class: Two Hand Maces
+Rarity: Unique
+Twisted Empyrean
+Runemastered Aberrant Sledge
+--------
+Quality: +20% (augmented)
+Physical Damage: 471-983 (augmented)
+Cold Damage: 158-395 (cold)
+Critical Hit Chance: 10.45% (augmented)
+Attacks per Second: 1.00
+--------
+Requires: Level 78, 163 Str
+--------
+Sockets: S S S 
+--------
+Item Level: 84
+--------
+60% increased Physical Damage (rune)
+Bonded: 60% increased effect of Fully Broken Armour (rune)
+--------
+Grants Skill: Level 18 Starborn Onslaught
+--------
+100% increased Physical Damage
+Adds 158 to 395 Cold Damage
++363 to maximum Mana
++5.45% to Critical Hit Chance
+18% of Damage is taken from Mana before Life
+Attacks with this Weapon have Added Cold Damage equal to 7% to 11% of maximum Mana
+Convert 100% of Fire Damage with Mace Skills to Cold Damage
+--------
+Infinite mutations over endless eons borne upon it in a singular moment.
+--------
+Corrupted
+--------
+Note: ~b/o 180 divine

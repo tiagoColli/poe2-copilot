@@ -1,0 +1,42 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Wands",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "baseType": {
+        "resolved": true,
+        "name": "Volatile Wand"
+      },
+      "properties": [],
+      "requirements": {
+        "intelligence": 113,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: 113 Intelligence"
+        ]
+      },
+      "itemLevel": 69,
+      "grantedSkills": [
+        "Level 15 Volatile Dead"
+      ],
+      "flags": {
+        "corrupted": false,
+        "unidentified": true,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

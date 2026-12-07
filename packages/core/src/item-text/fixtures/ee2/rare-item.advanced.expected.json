@@ -1,0 +1,328 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Bows",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Oblivion Strike",
+      "baseType": {
+        "resolved": true,
+        "name": "Rider Bow"
+      },
+      "properties": [
+        {
+          "text": "Physical Damage: 36-61",
+          "name": "Physical Damage",
+          "value": "36-61",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 36,
+              "max": 61
+            }
+          ]
+        },
+        {
+          "text": "Elemental Damage: 27-36 (fire), 9-13 (cold), 5-82 (lightning)",
+          "name": "Elemental Damage",
+          "value": "27-36 (fire), 9-13 (cold), 5-82 (lightning)",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 27,
+              "max": 36,
+              "tag": "fire"
+            },
+            {
+              "min": 9,
+              "max": 13,
+              "tag": "cold"
+            },
+            {
+              "min": 5,
+              "max": 82,
+              "tag": "lightning"
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 5.00%",
+          "name": "Critical Hit Chance",
+          "value": "5.00%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 5,
+              "max": 5
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.20",
+          "name": "Attacks per Second",
+          "value": "1.20",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1.2,
+              "max": 1.2
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 51,
+        "dexterity": 103,
+        "augmented": [
+          "dexterity"
+        ],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 51, 103 (augmented) Dex"
+        ]
+      },
+      "itemLevel": 80,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Shocking\" (Tier: 4) — Damage, Elemental, Lightning, Attack }",
+            "kind": "prefix",
+            "name": "Shocking",
+            "tier": 4,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Lightning",
+              "Attack"
+            ]
+          },
+          "text": "Adds 5(1-5) to 82(62-89) Lightning Damage",
+          "template": "Adds # to # Lightning Damage",
+          "values": [
+            {
+              "value": 5,
+              "range": {
+                "from": 1,
+                "to": 5
+              }
+            },
+            {
+              "value": 82,
+              "range": {
+                "from": 62,
+                "to": 89
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 5(1-5) to 82(62-89) Lightning Damage",
+              "template": "Adds # to # Lightning Damage",
+              "values": [
+                {
+                  "value": 5,
+                  "range": {
+                    "from": 1,
+                    "to": 5
+                  }
+                },
+                {
+                  "value": 82,
+                  "range": {
+                    "from": 62,
+                    "to": 89
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Scorching\" (Tier: 5) — Damage, Elemental, Fire, Attack }",
+            "kind": "prefix",
+            "name": "Scorching",
+            "tier": 5,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Fire",
+              "Attack"
+            ]
+          },
+          "text": "Adds 27(20-30) to 36(31-46) Fire Damage",
+          "template": "Adds # to # Fire Damage",
+          "values": [
+            {
+              "value": 27,
+              "range": {
+                "from": 20,
+                "to": 30
+              }
+            },
+            {
+              "value": 36,
+              "range": {
+                "from": 31,
+                "to": 46
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 27(20-30) to 36(31-46) Fire Damage",
+              "template": "Adds # to # Fire Damage",
+              "values": [
+                {
+                  "value": 27,
+                  "range": {
+                    "from": 20,
+                    "to": 30
+                  }
+                },
+                {
+                  "value": 36,
+                  "range": {
+                    "from": 31,
+                    "to": 46
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Icy\" (Tier: 8) — Damage, Elemental, Cold, Attack }",
+            "kind": "prefix",
+            "name": "Icy",
+            "tier": 8,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Cold",
+              "Attack"
+            ]
+          },
+          "text": "Adds 9(6-9) to 13(10-15) Cold Damage",
+          "template": "Adds # to # Cold Damage",
+          "values": [
+            {
+              "value": 9,
+              "range": {
+                "from": 6,
+                "to": 9
+              }
+            },
+            {
+              "value": 13,
+              "range": {
+                "from": 10,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 9(6-9) to 13(10-15) Cold Damage",
+              "template": "Adds # to # Cold Damage",
+              "values": [
+                {
+                  "value": 9,
+                  "range": {
+                    "from": 6,
+                    "to": 9
+                  }
+                },
+                {
+                  "value": 13,
+                  "range": {
+                    "from": 10,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Radiance\" (Tier: 1) — Attack }",
+            "kind": "suffix",
+            "name": "of Radiance",
+            "tier": 1,
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "+57(41-60) to Accuracy Rating\n15% increased Light Radius",
+          "template": "+# to Accuracy Rating\n#% increased Light Radius",
+          "values": [
+            {
+              "value": 57,
+              "range": {
+                "from": 41,
+                "to": 60
+              }
+            },
+            {
+              "value": 15
+            }
+          ],
+          "lines": [
+            {
+              "text": "+57(41-60) to Accuracy Rating",
+              "template": "+# to Accuracy Rating",
+              "values": [
+                {
+                  "value": 57,
+                  "range": {
+                    "from": 41,
+                    "to": 60
+                  }
+                }
+              ]
+            },
+            {
+              "text": "15% increased Light Radius",
+              "template": "#% increased Light Radius",
+              "values": [
+                {
+                  "value": 15
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

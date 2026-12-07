@@ -1,0 +1,265 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Sceptres",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Sylvan's Effigy",
+      "baseType": {
+        "resolved": true,
+        "name": "Stoic Sceptre"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Spirit: 172 (augmented)",
+          "name": "Spirit",
+          "value": "172",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 172,
+              "max": 172
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 62,
+        "intelligence": 12,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 62, 12 Int"
+        ]
+      },
+      "itemLevel": 84,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [
+        "Level 19 Discipline",
+        "Level 19 Azmerian Wolf"
+      ],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "Allies in your Presence deal 80% increased Damage (rune)",
+          "template": "Allies in your Presence deal #% increased Damage",
+          "values": [
+            {
+              "value": 80
+            }
+          ],
+          "lines": [
+            {
+              "text": "Allies in your Presence deal 80% increased Damage (rune)",
+              "template": "Allies in your Presence deal #% increased Damage",
+              "values": [
+                {
+                  "value": 80
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "72(50-75)% increased Spirit",
+          "template": "#% increased Spirit",
+          "values": [
+            {
+              "value": 72,
+              "range": {
+                "from": 50,
+                "to": 75
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "72(50-75)% increased Spirit",
+              "template": "#% increased Spirit",
+              "values": [
+                {
+                  "value": 72,
+                  "range": {
+                    "from": 50,
+                    "to": 75
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Life }",
+            "kind": "unique",
+            "tags": [
+              "Life"
+            ]
+          },
+          "text": "Allies in your Presence Regenerate 95.7(50-100) Life per second",
+          "template": "Allies in your Presence Regenerate # Life per second",
+          "values": [
+            {
+              "value": 95.7,
+              "range": {
+                "from": 50,
+                "to": 100
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Allies in your Presence Regenerate 95.7(50-100) Life per second",
+              "template": "Allies in your Presence Regenerate # Life per second",
+              "values": [
+                {
+                  "value": 95.7,
+                  "range": {
+                    "from": 50,
+                    "to": 100
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attribute }",
+            "kind": "unique",
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+9(6-12) to all Attributes",
+          "template": "+# to all Attributes",
+          "values": [
+            {
+              "value": 9,
+              "range": {
+                "from": 6,
+                "to": 12
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+9(6-12) to all Attributes",
+              "template": "+# to all Attributes",
+              "values": [
+                {
+                  "value": 9,
+                  "range": {
+                    "from": 6,
+                    "to": 12
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "Companions deal 83(50-100)% increased damage to your Marked targets",
+          "template": "Companions deal #% increased damage to your Marked targets",
+          "values": [
+            {
+              "value": 83,
+              "range": {
+                "from": 50,
+                "to": 100
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Companions deal 83(50-100)% increased damage to your Marked targets",
+              "template": "Companions deal #% increased damage to your Marked targets",
+              "values": [
+                {
+                  "value": 83,
+                  "range": {
+                    "from": 50,
+                    "to": 100
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "You can have any number of Companions of different types — Unscalable Value",
+          "template": "You can have any number of Companions of different types",
+          "values": [],
+          "lines": [
+            {
+              "text": "You can have any number of Companions of different types — Unscalable Value",
+              "template": "You can have any number of Companions of different types",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [
+        "Darkness howls through ancient bones, a wistful cry",
+        "on hollow winds. The moon listens. The pack gathers."
+      ],
+      "unparsedLines": []
+    }
+  }
+}
