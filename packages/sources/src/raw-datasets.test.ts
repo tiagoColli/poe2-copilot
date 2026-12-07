@@ -98,6 +98,7 @@ describe('adapterDatasets', () => {
     })
     const adapter = defineSource({
       name: 'two-endpoints',
+      origin: 'https://h.test',
       rateLimit: { rules: [{ hits: 1, periodS: 1, restrictS: 0 }] },
       cacheTtlMs: 0,
       endpoints: { first: endpoint, second: endpoint },
