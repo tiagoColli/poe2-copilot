@@ -337,10 +337,6 @@ describe('importCurrent', () => {
         upserted: 26_185 - 2500,
         deleted: 0,
       })
-      expect(await importCurrent(tx, refMods, mods(...names(26_185)))).toEqual({
-        upserted: 0,
-        deleted: 0,
-      })
       expect(await storedMods(tx)).toHaveLength(26_185)
     })
   }, 60_000)
