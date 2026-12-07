@@ -31,3 +31,36 @@ describe('testJobContext', () => {
     )
   })
 })
+
+describe('testJobContext: the run log', () => {
+  test('ctx.run writes to the returned memory store, read back by closeRun', async () => {
+    const ctx = testJobContext()
+    await ctx.run.event('info', 'step', 'hello', { n: 1 })
+    ctx.run.count({ skipped: 2 })
+    ctx.run.setLabel('0.3.1')
+    const { run, events } = await ctx.closeRun()
+    expect(run).toMatchObject({
+      status: 'succeeded',
+      skipped: 2,
+      sourceVersion: '0.3.1',
+    })
+    expect(events).toEqual([
+      expect.objectContaining({
+        level: 'info',
+        step: 'step',
+        message: 'hello',
+        data: { n: 1 },
+      }),
+    ])
+    expect(ctx.runStore.runs()).toHaveLength(1)
+  })
+
+  test('each context has its own store', async () => {
+    const a = testJobContext()
+    const b = testJobContext()
+    await a.run.event('info', 's', 'only a')
+    await a.closeRun()
+    expect(b.runStore.runs()[0]?.id).not.toBe(a.runStore.runs()[0]?.id)
+    expect((await b.closeRun()).events).toEqual([])
+  })
+})

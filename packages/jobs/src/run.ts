@@ -1,31 +1,107 @@
 import { performance } from 'node:perf_hooks'
 import { withLogContext, type Logger } from '@poe2/core'
 import type { Job as PgJob } from 'pg-boss'
-import type { Job, JobRuntime } from './define.ts'
+import type { Job, JobContext, JobRuntime } from './define.ts'
+import { createRunLog, disabledRunLog, settle } from './run-log.ts'
+import { InvalidRunMeta, RUN_META_KEY, readRunMeta } from './run-meta.ts'
 
 export type Outcome = 'completed' | 'failed'
+
+type HandlerContext = Omit<JobContext, 'run'>
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error
+}
+
+async function runWithoutLog(
+  job: Job,
+  pgJob: PgJob<unknown>,
+  ctx: HandlerContext,
+): Promise<void> {
+  const data = job.data.parse(readRunMeta(pgJob.data).rest)
+  await job.handler(data, { ...ctx, run: disabledRunLog })
+}
+
+async function runWithLog(
+  job: Job,
+  log: Logger,
+  { runStore, redactor }: JobRuntime,
+  pgJob: PgJob<unknown>,
+  ctx: HandlerContext,
+): Promise<void> {
+  const { meta, rest, problem } = readRunMeta(pgJob.data)
+  const runRedactor = redactor.forRun()
+  const attempt = pgJob.retryCount + 1
+  const startedAt = new Date()
+  const runId = await runStore.open({
+    jobId: pgJob.id,
+    job: job.name,
+    source: job.source ?? null,
+    dataset: job.dataset ?? null,
+    trigger: meta.trigger,
+    startedBy: meta.by,
+    params: runRedactor.value(rest),
+    attempt,
+    startedAt,
+    expiresAt: new Date(startedAt.getTime() + pgJob.expireInSeconds * 1000),
+  })
+  const handle = createRunLog({
+    store: runStore,
+    redactor: runRedactor,
+    logger: log,
+    signal: pgJob.signal,
+    runId,
+    attempt,
+  })
+  if (attempt > 1) {
+    void handle.log.event('info', 'run', `attempt ${String(attempt)} started`)
+  }
+  const settled = await settle(() => {
+    if (problem !== undefined) {
+      void handle.log.event(
+        'error',
+        'run',
+        `invalid ${RUN_META_KEY} metadata`,
+        {
+          [RUN_META_KEY]: problem.value,
+        },
+      )
+      throw new InvalidRunMeta(`invalid ${RUN_META_KEY} metadata`)
+    }
+    const data = job.data.parse(rest)
+    return job.handler(data, { ...ctx, run: handle.log })
+  }, pgJob.signal)
+  await handle.flush()
+  try {
+    await handle.close(settled, pgJob.signal)
+  } catch (error) {
+    log.error({ errorName: errorName(error), runId }, 'run log close failed')
+  }
+  if (settled.threw) throw settled.error
+}
 
 function runOne(
   job: Job,
   log: Logger,
-  { http, sources, db }: JobRuntime,
+  runtime: JobRuntime,
   pgJob: PgJob<unknown>,
 ): Promise<void> {
   return withLogContext({ jobId: pgJob.id }, async () => {
     const { retryCount } = pgJob
     const startedAt = performance.now()
     let outcome: Outcome = 'failed'
+    const ctx: HandlerContext = {
+      logger: log,
+      jobId: pgJob.id,
+      retryCount,
+      signal: pgJob.signal,
+      http: runtime.http,
+      sources: runtime.sources,
+      db: runtime.db,
+    }
     try {
-      const data = job.data.parse(pgJob.data ?? {})
-      await job.handler(data, {
-        logger: log,
-        jobId: pgJob.id,
-        retryCount,
-        signal: pgJob.signal,
-        http,
-        sources,
-        db,
-      })
+      if (job.runLog === false) await runWithoutLog(job, pgJob, ctx)
+      else await runWithLog(job, log, runtime, pgJob, ctx)
       outcome = 'completed'
     } catch (error) {
       log.error({ err: error }, 'job failed')

@@ -1,4 +1,5 @@
 import type { Job } from './define.ts'
+import { RUN_META_KEY } from './run-meta.ts'
 
 const JOB_NAME = /^[a-z][a-z0-9-]{0,62}$/
 
@@ -14,6 +15,19 @@ function check(job: Job): void {
   if (job.cron !== undefined && !job.data.safeParse({}).success) {
     throw new Error(
       `job "${job.name}" has a cron but its data schema rejects {}`,
+    )
+  }
+  if (Object.hasOwn(job.data.shape, RUN_META_KEY)) {
+    throw new Error(
+      `job "${job.name}" data must not use the reserved key ${RUN_META_KEY}`,
+    )
+  }
+  if (
+    job.runLog === false &&
+    (job.source !== undefined || job.dataset !== undefined)
+  ) {
+    throw new Error(
+      `job "${job.name}" has runLog false, so it cannot set a source or dataset`,
     )
   }
 }

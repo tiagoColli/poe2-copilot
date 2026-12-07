@@ -1,5 +1,11 @@
-import { createLogger } from '@poe2/core'
-import type { JobContext } from './define.ts'
+import { createLogger, createRedactor } from '@poe2/core'
+import type { StoredRun } from '@poe2/db'
+import {
+  createMemoryRunStore,
+  type MemoryRunStore,
+} from '@poe2/db/run-store-testing'
+import type { JobContext, JobRuntime } from './define.ts'
+import { createRunLog } from './run-log.ts'
 
 const noHttp = () =>
   Promise.reject(new Error('this test context has no http client'))
@@ -24,18 +30,81 @@ const db = new Proxy(
   },
 ) as unknown as JobContext['db']
 
-/** A job context for tests. Pass `http`, `sources` or `db` when the job uses them. */
+export type TestJobContext = JobContext & {
+  /** The memory store `run` writes to. */
+  runStore: MemoryRunStore
+  /** Waits for `run`'s writes, closes the run as succeeded and returns it. */
+  closeRun(): Promise<StoredRun>
+}
+
+/**
+ * A job context for tests. Pass `http`, `sources` or `db` when the job uses
+ * them. `run` writes to a memory store with no secrets.
+ */
 export function testJobContext(
   overrides: Partial<JobContext> = {},
-): JobContext {
+): TestJobContext {
+  const logger =
+    overrides.logger ??
+    createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} })
+  const signal = overrides.signal ?? new AbortController().signal
+  const jobId = overrides.jobId ?? 'job-test'
+  const runStore = createMemoryRunStore()
+  const now = Date.now()
+  const runId = runStore.open({
+    jobId,
+    job: 'test',
+    source: null,
+    dataset: null,
+    trigger: 'cron',
+    startedBy: null,
+    params: {},
+    attempt: 1,
+    startedAt: new Date(now),
+    expiresAt: new Date(now + 900_000),
+  })
+  const handle = createRunLog({
+    store: runStore,
+    runId,
+    redactor: createRedactor({}).forRun(),
+    logger,
+    signal,
+    attempt: 1,
+  })
   return {
-    logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
-    jobId: 'job-test',
+    logger,
+    jobId,
     retryCount: 0,
-    signal: new AbortController().signal,
+    signal,
     http,
     sources,
     db,
+    run: handle.log,
     ...overrides,
+    runStore,
+    async closeRun() {
+      await handle.flush()
+      await handle.close(
+        { threw: false, error: undefined, aborted: false },
+        signal,
+      )
+      const stored = await runStore.get(await runId)
+      if (stored === undefined) throw new Error('the test run is missing')
+      return stored
+    },
+  }
+}
+
+/** A runtime for a runner in tests: no http, sources or database, a memory run store and no secrets. */
+export function testJobRuntime(
+  overrides: Partial<Omit<JobRuntime, 'runStore'>> = {},
+): JobRuntime & { runStore: MemoryRunStore } {
+  return {
+    http,
+    sources,
+    db,
+    redactor: createRedactor({}),
+    ...overrides,
+    runStore: createMemoryRunStore(),
   }
 }
