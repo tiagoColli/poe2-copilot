@@ -274,6 +274,8 @@ describe('job tools', () => {
   test('the registry lists the three job tools', () => {
     expect(registry.list().map(tool => tool.name)).toEqual([
       'ping',
+      'league_state',
+      'kb_search',
       'list_jobs',
       'run_job',
       'job_run_status',
