@@ -11,10 +11,15 @@ import { fetchSource } from './fetch.ts'
 import type { SourceAdapter } from './define.ts'
 import {
   entryParams,
+  currentScoutLeague,
   fixturePath,
   fixturesDir,
   recordList,
   trimOverview,
+  trimScoutCategories,
+  trimScoutCategoryPage,
+  trimScoutItems,
+  trimScoutLeagues,
   type RecordEntry,
 } from './fixtures.ts'
 import { repoeRecordEntries } from './repoe-fixtures.ts'
@@ -235,4 +240,140 @@ describe('trimOverview', () => {
     const page = { lines: ['a', 'b'].map(line), items: [item('a')] }
     expect(trim(page)).toEqual(page)
   })
+})
+
+describe('poe2scout trims', () => {
+  const buffer = (value: unknown) => Buffer.from(JSON.stringify(value))
+  const run = (trim: (body: Buffer) => Buffer, value: unknown): unknown =>
+    JSON.parse(trim(buffer(value)).toString('utf8'))
+  const league = (at: number, current: boolean) => ({
+    Value: `League ${String(at)}`,
+    IsCurrent: current,
+    Extra: at,
+  })
+  const category = (at: number, apiId = `c${String(at)}`) => ({
+    ApiId: apiId,
+    Label: apiId,
+  })
+  const item = (at: number, apiId = `i${String(at)}`) => ({
+    ItemId: at,
+    ApiId: apiId,
+  })
+  const items = (count: number, divineAt?: number) =>
+    Array.from({ length: count }, (_row, at) =>
+      item(at, at === divineAt ? 'divine' : undefined),
+    )
+  const ids = (list: unknown) =>
+    (list as { ItemId: number }[]).map(each => each.ItemId)
+
+  test('trimScoutLeagues keeps every current league and the first ended one, in order', () => {
+    const leagues = Array.from({ length: 12 }, (_row, at) =>
+      league(at, [0, 1, 4, 5].includes(at)),
+    )
+    const kept = run(trimScoutLeagues, leagues) as typeof leagues
+    expect(kept).toEqual([0, 1, 2, 4, 5].map(at => leagues[at]))
+  })
+
+  test('trimScoutLeagues keeps three current leagues', () => {
+    const leagues = [0, 1, 2].map(at => league(at, true))
+    expect(run(trimScoutLeagues, leagues)).toEqual(leagues)
+  })
+
+  test.each([{}, 'not json'])('trimScoutLeagues throws on %j', body => {
+    expect(() =>
+      trimScoutLeagues(
+        Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)),
+      ),
+    ).toThrow('not a poe2scout league list')
+  })
+
+  test('trimScoutCategories keeps the first 3 currency and 2 unique categories', () => {
+    const body = {
+      CurrencyCategories: Array.from({ length: 17 }, (_row, at) =>
+        category(at, at === 0 ? 'currency' : undefined),
+      ),
+      UniqueCategories: Array.from({ length: 7 }, (_row, at) => category(at)),
+    }
+    expect(run(trimScoutCategories, body)).toEqual({
+      CurrencyCategories: body.CurrencyCategories.slice(0, 3),
+      UniqueCategories: body.UniqueCategories.slice(0, 2),
+    })
+  })
+
+  test('trimScoutCategories adds the currency category when it is not among the first', () => {
+    const body = {
+      CurrencyCategories: Array.from({ length: 17 }, (_row, at) =>
+        category(at, at === 10 ? 'currency' : undefined),
+      ),
+      UniqueCategories: [],
+    }
+    const kept = run(trimScoutCategories, body) as typeof body
+    expect(kept.CurrencyCategories).toEqual(
+      [0, 1, 2, 10].map(at => body.CurrencyCategories[at]),
+    )
+  })
+
+  test('trimScoutCategories throws without a CurrencyCategories array', () => {
+    expect(() => trimScoutCategories(buffer({ UniqueCategories: [] }))).toThrow(
+      'not a poe2scout category list',
+    )
+  })
+
+  test('trimScoutItems keeps the first 3 items and the Divine Orb', () => {
+    expect(ids(run(trimScoutItems, items(10, 7)))).toEqual([0, 1, 2, 7])
+  })
+
+  test('trimScoutItems keeps three items when the Divine Orb is among them', () => {
+    expect(ids(run(trimScoutItems, items(10, 1)))).toEqual([0, 1, 2])
+  })
+
+  test('trimScoutItems keeps three items when there is no Divine Orb', () => {
+    expect(ids(run(trimScoutItems, items(10)))).toEqual([0, 1, 2])
+  })
+
+  test('trimScoutItems keeps a list shorter than the trim', () => {
+    expect(ids(run(trimScoutItems, items(2)))).toEqual([0, 1])
+  })
+
+  test('trimScoutItems throws on a body that is not a list', () => {
+    expect(() => trimScoutItems(buffer({}))).toThrow(
+      'not a poe2scout item list',
+    )
+  })
+
+  test('trimScoutCategoryPage trims Items and leaves the page counters', () => {
+    const page = { CurrentPage: 1, Pages: 1, Total: 10, Items: items(10, 5) }
+    const kept = run(trimScoutCategoryPage, page) as typeof page
+    expect(ids(kept.Items)).toEqual([0, 1, 2, 5])
+    expect([kept.CurrentPage, kept.Pages, kept.Total]).toEqual([1, 1, 10])
+  })
+
+  test.each([{ CurrentPage: 1 }, 'not json'])(
+    'trimScoutCategoryPage throws on %j',
+    body => {
+      expect(() =>
+        trimScoutCategoryPage(
+          Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)),
+        ),
+      ).toThrow('not a poe2scout category page')
+    },
+  )
+
+  test('currentScoutLeague picks the first current league', () => {
+    const leagues = [
+      { name: 'Ended', isCurrent: false },
+      { name: 'A', isCurrent: true },
+      { name: 'B', isCurrent: true },
+    ]
+    expect(currentScoutLeague(leagues)).toBe('A')
+  })
+
+  test.each([[[]], [[{ name: 'Ended', isCurrent: false }]]])(
+    'currentScoutLeague throws without a current league in %j',
+    leagues => {
+      expect(() => currentScoutLeague(leagues)).toThrow(
+        'no current league in the poe2scout list',
+      )
+    },
+  )
 })

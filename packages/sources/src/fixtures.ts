@@ -36,9 +36,16 @@ export function recordEntry<
   endpoint: K,
   params: z.input<E[K]['params']>,
   file: string,
-  { scrub }: Pick<RecordEntry, 'scrub'> = {},
+  { scrub, trim }: Pick<RecordEntry, 'scrub' | 'trim'> = {},
 ): RecordEntry {
-  return { adapter, endpoint, params, file, ...(scrub ? { scrub } : {}) }
+  return {
+    adapter,
+    endpoint,
+    params,
+    file,
+    ...(scrub ? { scrub } : {}),
+    ...(trim ? { trim } : {}),
+  }
 }
 
 export function recordEntryAfter<
@@ -52,7 +59,7 @@ export function recordEntryAfter<
   after: A,
   params: (data: z.output<E[A]['response']>) => z.input<E[K]['params']>,
   file: string,
-  { scrub }: Pick<RecordEntry, 'scrub'> = {},
+  { scrub, trim }: Pick<RecordEntry, 'scrub' | 'trim'> = {},
 ): RecordEntry {
   return {
     adapter,
@@ -61,6 +68,7 @@ export function recordEntryAfter<
     after: { endpoint: after, params: params as (data: unknown) => unknown },
     file,
     ...(scrub ? { scrub } : {}),
+    ...(trim ? { trim } : {}),
   }
 }
 
@@ -150,6 +158,106 @@ export function trimOverview(body: Buffer): Buffer {
     )
   }
   return Buffer.from(JSON.stringify(trimmed))
+}
+
+export const TRIM_ITEMS = 3
+export const DIVINE_ITEM_ID = 291
+
+const TRIM_CURRENCY_CATEGORIES = 3
+const TRIM_UNIQUE_CATEGORIES = 2
+
+function scoutBody(body: Buffer, kind: string): unknown {
+  try {
+    return JSON.parse(body.toString('utf8'))
+  } catch {
+    throw new Error(`not a poe2scout ${kind}: the body is not JSON`)
+  }
+}
+
+function scoutPage(
+  body: Buffer,
+  kind: string,
+  key: string,
+): { page: Record<string, unknown>; list: unknown[] } {
+  const page = scoutBody(body, kind)
+  const list = isRecord(page) ? page[key] : undefined
+  if (!isRecord(page) || !Array.isArray(list)) {
+    throw new Error(`not a poe2scout ${kind}: no ${key} array`)
+  }
+  return { page, list }
+}
+
+function hasApiId(entry: unknown, apiId: string): boolean {
+  return isRecord(entry) && entry.ApiId === apiId
+}
+
+/** The first `count` entries plus the one with `apiId`, in source order. */
+function firstAnd(list: unknown[], count: number, apiId: string): unknown[] {
+  const wanted = list.findIndex(entry => hasApiId(entry, apiId))
+  return list.filter((_entry, at) => at < count || at === wanted)
+}
+
+const firstAndDivine = (list: unknown[]) => firstAnd(list, TRIM_ITEMS, 'divine')
+
+/**
+ * Keeps every current poe2scout league and the first ended one, so a replay
+ * of `currentScoutLeague` picks the league that was recorded.
+ */
+export function trimScoutLeagues(body: Buffer): Buffer {
+  const leagues = scoutBody(body, 'league list')
+  if (!Array.isArray(leagues)) {
+    throw new Error('not a poe2scout league list: the body is not an array')
+  }
+  const ended = leagues.findIndex(
+    league => !(isRecord(league) && league.IsCurrent === true),
+  )
+  const kept = leagues.filter(
+    (league, at) =>
+      at === ended || (isRecord(league) && league.IsCurrent === true),
+  )
+  return Buffer.from(JSON.stringify(kept))
+}
+
+/**
+ * Keeps the first 3 currency categories (plus `currency`) and the first 2
+ * unique ones.
+ */
+export function trimScoutCategories(body: Buffer): Buffer {
+  const { page, list } = scoutPage(body, 'category list', 'CurrencyCategories')
+  const unique = page.UniqueCategories
+  const trimmed = {
+    ...page,
+    CurrencyCategories: firstAnd(list, TRIM_CURRENCY_CATEGORIES, 'currency'),
+    ...(Array.isArray(unique)
+      ? { UniqueCategories: unique.slice(0, TRIM_UNIQUE_CATEGORIES) }
+      : {}),
+  }
+  return Buffer.from(JSON.stringify(trimmed))
+}
+
+/** Keeps the first 3 items of a poe2scout item list and the Divine Orb. */
+export function trimScoutItems(body: Buffer): Buffer {
+  const items = scoutBody(body, 'item list')
+  if (!Array.isArray(items)) {
+    throw new Error('not a poe2scout item list: the body is not an array')
+  }
+  return Buffer.from(JSON.stringify(firstAndDivine(items)))
+}
+
+/** `trimScoutItems` for a `Currencies/ByCategory` page; counters stay. */
+export function trimScoutCategoryPage(body: Buffer): Buffer {
+  const { page, list } = scoutPage(body, 'category page', 'Items')
+  return Buffer.from(JSON.stringify({ ...page, Items: firstAndDivine(list) }))
+}
+
+export function currentScoutLeague(
+  leagues: readonly { name: string; isCurrent: boolean }[],
+): string {
+  const current = leagues.find(league => league.isCurrent)
+  if (current === undefined) {
+    throw new Error('no current league in the poe2scout list')
+  }
+  return current.name
 }
 
 export function activityStandIn(threadTitle: string, id: string): string {
