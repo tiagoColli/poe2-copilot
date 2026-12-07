@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest'
 import {
   groupMods,
+  HEADER_WITHOUT_LINES,
   NO_HEADER,
+  NO_MOD_FOR_REMINDER,
   UNKNOWN_HEADER,
   type GroupedMods,
 } from './mods.ts'
@@ -241,5 +243,50 @@ describe('groupMods', () => {
     )
     expect(sources(grouped)).toEqual(['fractured'])
     expect(grouped.mods[0]?.mod.type).toBe('suffix')
+  })
+
+  test('M17: a header with no lines under it is unparsed, not an empty mod', () => {
+    const last = advanced(
+      '+1 to Strength',
+      '{ Prefix Modifier "Hale" (Tier: 1) }',
+    )
+    expect(last.mods).toEqual([])
+    expect(last.rejected.map(r => [r.line.line, r.reason])).toEqual([
+      [0, NO_HEADER],
+      [1, HEADER_WITHOUT_LINES],
+    ])
+
+    const twoHeaders = advanced(
+      '{ Prefix Modifier "Hale" (Tier: 1) }',
+      '{ Suffix Modifier "of Ice" (Tier: 2) }',
+      '+20(15-25)% to Cold Resistance',
+    )
+    expect(twoHeaders.mods.map(entry => entry.mod.text)).toEqual([
+      '+20(15-25)% to Cold Resistance',
+    ])
+    expect(twoHeaders.rejected.map(r => [r.line.line, r.reason])).toEqual([
+      [0, HEADER_WITHOUT_LINES],
+    ])
+
+    const enchantLine = advanced(
+      '{ Enhancement }',
+      'Allocates Efficient Inscriptions (enchant)',
+    )
+    expect(enchantLine.mods.map(entry => entry.mod.text)).toEqual([
+      'Allocates Efficient Inscriptions (enchant)',
+    ])
+    expect(enchantLine.rejected.map(r => [r.line.line, r.reason])).toEqual([
+      [0, HEADER_WITHOUT_LINES],
+    ])
+
+    const reminderOnly = advanced(
+      '{ Prefix Modifier "Hale" (Tier: 1) }',
+      '(Bolts are reloaded automatically)',
+    )
+    expect(reminderOnly.mods).toEqual([])
+    expect(reminderOnly.rejected.map(r => [r.line.line, r.reason])).toEqual([
+      [0, HEADER_WITHOUT_LINES],
+      [1, NO_MOD_FOR_REMINDER],
+    ])
   })
 })

@@ -5,9 +5,9 @@ const CLOSE = ' }'
 const TAG_SEPARATOR = ' — '
 
 // The words are the game client's own strings (Sidekick data/poe2/en/texts.json).
-// Example: `Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1, Lvl: 45)`
+// Examples: `Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1, Lvl: 45)`, `Implicit Modifier (Lvl: 60)`
 const HEADER_KIND =
-  /^((?:(?:Desecrated|Fractured|Crafted) )*)(Prefix|Suffix|Implicit|Unique|Vaal Unique) Modifier(?: "([^"]+)")?(?: \(Tier: (\d+)(?:, Lvl: (\d+))?\))?(?: \(Rank: (\d+)(?:, Lvl: (\d+))?\))?$/
+  /^((?:(?:Desecrated|Fractured|Crafted) )*)(Prefix|Suffix|Implicit|Unique|Vaal Unique) Modifier(?: "([^"]+)")?(?: \(Tier: (\d+)(?:, Lvl: (\d+))?\))?(?: \(Lvl: (\d+)\))?(?: \(Rank: (\d+)(?:, Lvl: (\d+))?\))?$/
 
 // Example: `Corruption Enhancement`
 const ENCHANT_HEADER = /^(?:Corruption )?Enhancement$/
@@ -58,9 +58,10 @@ export function readModHeader(text: string): ModHeader | undefined {
   if (match === null || kind === undefined) {
     return undefined
   }
-  const [, words = '', , name, tier, tierLevel, rank, rankLevel] = match
+  const [, words = '', , name, tier, tierLevel, onlyLevel, rank, rankLevel] =
+    match
   const sourcePrefix = sourcePrefixOf(words)
-  const level = tierLevel ?? rankLevel
+  const level = tierLevel ?? onlyLevel ?? rankLevel
   return {
     text,
     kind,

@@ -126,6 +126,12 @@ describe('readModHeader', () => {
     expect(
       readModHeader('{ Crafted Desecrated Prefix Modifier "Dauntless" }'),
     ).toMatchObject({ kind: 'prefix', sourcePrefix: 'desecrated' })
+    expect(
+      readModHeader('{ Desecrated Fractured Prefix Modifier "Dauntless" }'),
+    ).toMatchObject({ kind: 'prefix', sourcePrefix: 'fractured' })
+    expect(
+      readModHeader('{ Fractured Desecrated Prefix Modifier "Dauntless" }'),
+    ).toMatchObject({ kind: 'prefix', sourcePrefix: 'fractured' })
   })
 
   test('H13: Vaal Unique Modifier is a unique header', () => {
@@ -135,17 +141,31 @@ describe('readModHeader', () => {
     })
   })
 
-  test('H14: a tier or rank can carry a level', () => {
+  test('H14: a header can carry a level, alone or with its tier or rank', () => {
     expect(
       readModHeader('{ Prefix Modifier "Hale" (Tier: 2, Lvl: 45) — Life }'),
     ).toMatchObject({ kind: 'prefix', tier: 2, level: 45, tags: ['Life'] })
     expect(
       readModHeader('{ Implicit Modifier "Eldritch" (Rank: 3, Lvl: 60) }'),
     ).toMatchObject({ kind: 'implicit', rank: 3, level: 60 })
+    expect(
+      readModHeader('{ Prefix Modifier "Hale" (Lvl: 45) — Life }'),
+    ).toEqual({
+      text: '{ Prefix Modifier "Hale" (Lvl: 45) — Life }',
+      kind: 'prefix',
+      name: 'Hale',
+      level: 45,
+      tags: ['Life'],
+    })
+    expect(readModHeader('{ Implicit Modifier (Lvl: 60) }')).toMatchObject({
+      kind: 'implicit',
+      level: 60,
+    })
   })
 
   test('H15: a word that only starts like an enchant header is not one', () => {
     expect(readModHeader('{ Enhancement Pack }')).toBeUndefined()
     expect(readModHeader('{ Corruption }')).toBeUndefined()
+    expect(readModHeader('{ Fake Enhancement }')).toBeUndefined()
   })
 })

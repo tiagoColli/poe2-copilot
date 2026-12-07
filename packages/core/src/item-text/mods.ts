@@ -6,6 +6,7 @@ import type { ItemMod, ModHeader, ModLine, ModSource } from './types.ts'
 export const UNKNOWN_HEADER = 'unknown mod header'
 export const NO_HEADER = 'line without header in advanced text'
 export const NO_MOD_FOR_REMINDER = 'reminder text without a mod'
+export const HEADER_WITHOUT_LINES = 'mod header without lines'
 
 // Example: `(Bolts are reloaded automatically)`
 const REMINDER = /^\(.*\)$/
@@ -30,21 +31,19 @@ export interface GroupedMods {
 
 interface Draft {
   readonly header?: ModHeader
-  readonly headerLine?: number
+  readonly headerLine?: SourceLine
   readonly lines: ModLine[]
   readonly lineNumbers: number[]
-  readonly reminderText: string[]
-  readonly reminderLines: number[]
+  readonly reminders: SourceLine[]
 }
 
-function draft(header?: ModHeader, headerLine?: number): Draft {
+function draft(header?: ModHeader, headerLine?: SourceLine): Draft {
   return {
     ...(header === undefined ? {} : { header }),
     ...(headerLine === undefined ? {} : { headerLine }),
     lines: [],
     lineNumbers: [],
-    reminderText: [],
-    reminderLines: [],
+    reminders: [],
   }
 }
 
@@ -75,15 +74,15 @@ function finish(target: Draft): ModEntry {
     template: lines.map(line => line.template).join('\n'),
     values: lines.flatMap(line => line.values),
     lines,
-    reminderText: target.reminderText,
+    reminderText: target.reminders.map(line => line.text),
   }
   return {
     mod,
     ...(target.headerLine === undefined
       ? {}
-      : { headerLine: target.headerLine }),
+      : { headerLine: target.headerLine.line }),
     lineNumbers: target.lineNumbers,
-    reminderLines: target.reminderLines,
+    reminderLines: target.reminders.map(line => line.line),
   }
 }
 
@@ -110,12 +109,20 @@ export function groupMods(
       drafts.push(target)
       last = target
     }
+    const close = (): void => {
+      if (open?.headerLine !== undefined && open.lines.length === 0) {
+        reject(open.headerLine, HEADER_WITHOUT_LINES)
+        open.reminders.forEach(line => {
+          reject(line, NO_MOD_FOR_REMINDER)
+        })
+      }
+      open = undefined
+    }
 
     for (const line of section.lines) {
       if (REMINDER.test(line.text)) {
         if (last !== undefined) {
-          last.reminderText.push(line.text)
-          last.reminderLines.push(line.line)
+          last.reminders.push(line)
         } else if (advanced) {
           reject(line, NO_MOD_FOR_REMINDER)
         } else {
@@ -128,28 +135,29 @@ export function groupMods(
         continue
       }
       if (isHeaderLine(line.text)) {
+        close()
         const header = readModHeader(line.text)
         if (header === undefined) {
           reject(line, UNKNOWN_HEADER)
-          open = undefined
           last = undefined
         } else {
-          open = draft(header, line.line)
+          open = draft(header, line)
           last = open
-          drafts.push(open)
         }
         continue
       }
       const modLine = readModLine(line.text)
       if (isRuneOrEnchant(modLine)) {
+        close()
         single(line, modLine)
-        open = undefined
       } else if (open !== undefined) {
+        if (open.lines.length === 0) drafts.push(open)
         addLine(open, line, modLine)
       } else {
         reject(line, NO_HEADER)
       }
     }
+    close()
   }
 
   return { mods: drafts.map(finish), rejected }

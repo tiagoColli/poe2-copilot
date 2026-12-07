@@ -45,7 +45,7 @@ Options:
 
 | Field                                                    | Holds                                                                                                                                                                                                                                   |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`                                                 | `'advanced'` when a mod header or a roll range is present; `'either'` when the item has no mods or only rune and enchant mods (both copies are the same); `'plain'` otherwise.                                                          |
+| `format`                                                 | `'advanced'` when a mod header or a roll range is present; `'either'` when the item has no mods or only rune mods and enchant lines ending in `(enchant)` (both copies are the same); `'plain'` otherwise.                              |
 | `itemClass`, `rarity`, `rarityText`, `name`, `baseType`  | The name plate. `rarity` is `'other'` for a rarity this parser does not know; `rarityText` keeps the word. `baseType` is `{ resolved: true, name }` or `{ resolved: false }`.                                                           |
 | `properties`                                             | `Name: value` lines (and the property lines of a charm or flask, which have no name), with numeric `parts` and an `augmented` mark.                                                                                                     |
 | `requirements`                                           | Level and attributes, with the `augmented` and `unmet` ones listed; anything else in `other`; the lines as copied in `lines`.                                                                                                           |
@@ -110,7 +110,8 @@ The same line copied with Ctrl+C:
 }
 ```
 
-- `source` comes from a line suffix (`(rune)` and `(added rune)` are both `rune`), else from the header (`Implicit Modifier`, or a `Desecrated`, `Fractured` or `Crafted` prefix), else `explicit`. Each line keeps its own `suffix`.
+- `source` comes from a line suffix (`(rune)` and `(added rune)` are both `rune`), else from the header (`Implicit Modifier` is `implicit`; `Enhancement` and `Corruption Enhancement` are `enchant`; else the first of the `Fractured`, `Desecrated` and `Crafted` words), else `explicit`. A `Unique Modifier` or `Vaal Unique Modifier` mod is `explicit` with `header.kind: 'unique'`. Each line keeps its own `suffix`.
+- `header` has a `kind` (`prefix`, `suffix`, `implicit`, `unique` or `enchant`) and, when the header shows them, `sourcePrefix`, `name`, `tier`, `rank`, `level` (from `Lvl: N`, alone or after the tier or rank) and `tags`.
 - `text` is the line as copied. `template` drops the source suffix and a trailing ` — Unscalable Value` (which sets `unscalable: true` on the line), and puts `#` for each number, keeping its sign and `%`.
 - A value is signed as written, and a range is kept as written, even when reversed (`14(15-10)%` → `{ from: 15, to: 10 }`). A value without a range has none. A number in parentheses with no dash (`10(8)`, seen when corruption or the Verisium Anvil changed a fixed value) is that value's `original`, not a second value; the template still has one `#`.
 - A line wholly in parentheses is reminder text of the mod before it.
@@ -119,7 +120,7 @@ The same line copied with Ctrl+C:
 
 - **Plain text has one mod per line.** Text alone cannot tell where a stat spans two lines; matching lines to stats is a later step that has the stat data.
 - **Plain-text flavour.** In plain text an identified unique's flavour is its last section left over. A one-line flavour that ends in `.` lands in `description`, because usage text looks the same.
-- **Advanced text says what it cannot read.** A header-less line that is not a rune or enchant line, outside any header's group, goes to `unparsedLines`. In plain text such a line is a mod, because there is no way to tell.
+- **Advanced text says what it cannot read.** A header-less line that is not a rune or enchant line, outside any header's group, goes to `unparsedLines`, and so does a header with no lines under it. In plain text such a line is a mod, because there is no way to tell.
 
 ## Purity
 
