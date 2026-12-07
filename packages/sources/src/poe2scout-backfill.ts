@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
+import { DAY_PATTERN } from './poe2scout.ts'
 
 const ORIGIN = 'https://api.poe2scout.com'
 const LEAGUES = `${ORIGIN}/poe2/Leagues`
 
 const league = z.string().min(1)
-export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+export { DAY_PATTERN }
 const day = z.string().regex(DAY_PATTERN)
 
 export const DAILY_HISTORY_DAYS = 400
