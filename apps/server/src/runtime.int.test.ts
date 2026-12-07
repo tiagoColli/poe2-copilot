@@ -7,6 +7,7 @@ import { capture, type Capture } from '@poe2/core/testing'
 import { migrateDatabase } from '@poe2/db'
 import {
   createScratchDatabase,
+  DROP_DATABASE_MS,
   queryDatabase,
   type ScratchDatabase,
 } from '@poe2/db/testing'
@@ -60,7 +61,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await database.drop()
-})
+}, DROP_DATABASE_MS)
 
 beforeEach(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'poe2-runtime-int-')))
@@ -78,12 +79,15 @@ afterEach(async () => {
       child.kill('SIGKILL')
     }
   }
-  for (const server of running) await server.close()
-  await clearCache()
-  for (const scratch of unmigrated) await scratch.drop()
-  await source.close()
-  rmSync(root, { recursive: true, force: true })
-})
+  try {
+    for (const server of running) await server.close()
+    await clearCache()
+  } finally {
+    for (const scratch of unmigrated) await scratch.drop()
+    await source.close()
+    rmSync(root, { recursive: true, force: true })
+  }
+}, DROP_DATABASE_MS)
 
 async function serve(
   database: string,

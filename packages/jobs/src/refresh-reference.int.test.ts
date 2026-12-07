@@ -26,7 +26,11 @@ import {
   type DbHandle,
   type RefTable,
 } from '@poe2/db'
-import { createScratchDatabase, type ScratchDatabase } from '@poe2/db/testing'
+import {
+  createScratchDatabase,
+  DROP_DATABASE_MS,
+  type ScratchDatabase,
+} from '@poe2/db/testing'
 import { createSources, rawRegistry, repoe, repoeDatasets } from '@poe2/sources'
 import { replayClient, repoeFixtureFiles } from '@poe2/sources/testing'
 import { asc, eq, isNull } from 'drizzle-orm'
@@ -57,7 +61,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
-})
+}, DROP_DATABASE_MS)
 
 function endpointOf(entry: SnapshotFileEntry): Endpoint {
   const name = entry.file
