@@ -299,6 +299,55 @@ function expectedRows() {
   }
 }
 
+function fixtureEntryCounts(): Record<Trade2DataDataset, number> {
+  const entries = <G>(groups: G[], of: (group: G) => unknown[]) =>
+    groups.flatMap(of)
+  return {
+    stats: entries(fixture.stats.result, group => group.entries).length,
+    items: entries(fixture.items.result, group => group.entries).length,
+    static: fixture.static.result
+      .flatMap(group => group.entries)
+      .filter(entry => entry.id !== 'sep').length,
+    filters: entries(fixture.filters.result, group => group.filters).length,
+  }
+}
+
+const NOT_KEYS = new Set([
+  'id',
+  'data',
+  'group',
+  'entry',
+  'createdAt',
+  'updatedAt',
+])
+
+function keyOf(row: object): string {
+  return JSON.stringify(
+    Object.entries(row).filter(([name]) => !NOT_KEYS.has(name)),
+  )
+}
+
+function sortedByKey<R extends object>(rows: readonly R[]): R[] {
+  return [...rows].sort((a, b) => keyOf(a).localeCompare(keyOf(b)))
+}
+
+function writtenFields(row: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(row).filter(
+      ([name]) => !['id', 'createdAt', 'updatedAt'].includes(name),
+    ),
+  )
+}
+
+function asHelperRow({
+  data,
+  ...keys
+}: {
+  data: { group: unknown; entry: unknown }
+}) {
+  return { ...keys, group: data.group, entry: data.entry }
+}
+
 const errorOf = (child: { error: unknown } | undefined) =>
   child?.error as { name: string; message: string } | undefined
 
@@ -310,6 +359,7 @@ describe('trade2-reference', () => {
     expect(run).toMatchObject({ status: 'succeeded', source: 'trade2-data' })
     expect([...children.keys()].sort()).toEqual([...trade2DataDatasets].sort())
     const expected = expectedRows()
+    const counts = fixtureEntryCounts()
     const state = await refState(env.db)
     for (const dataset of trade2DataDatasets) {
       const { rows, skipped } = expected[dataset]
@@ -320,7 +370,10 @@ describe('trade2-reference', () => {
         deleted: 0,
         skipped,
       })
-      expect(state[dataset], dataset).toHaveLength(rows.length)
+      expect(state[dataset], dataset).toHaveLength(counts[dataset])
+      expect(sortedByKey(state[dataset].map(writtenFields)), dataset).toEqual(
+        sortedByKey<object>(rows),
+      )
     }
   })
 
@@ -383,15 +436,19 @@ describe('trade2-reference', () => {
           status: 'deadletter',
           output: {
             message: expect.stringContaining(
-              'failed for game-version',
+              'unknown game version "9.9.9"',
             ) as string,
           },
         },
       ],
     })
     expect(outcome.fetched).toEqual([])
-    const { children } = await lastRun(env.db)
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('failed')
     expect(children.size).toBe(0)
+    expect(await env.db.select().from(rawObjects)).toEqual([])
+    const state = await refState(env.db)
+    for (const dataset of trade2DataDatasets) expect(state[dataset]).toEqual([])
   })
 
   test('J6: a second run with the same bodies ends every child with no change and moves no ref row', async () => {
@@ -620,13 +677,18 @@ describe('trade2-reference', () => {
     const items = await tradeItems(env.db)
     const staticRows = await tradeStatic(env.db)
     const filters = await tradeFilters(env.db)
-    expect(stats).toHaveLength(expected.stats.rows.length)
-    expect(items).toHaveLength(expected.items.rows.length)
-    expect(staticRows).toHaveLength(expected.static.rows.length)
-    expect(filters).toHaveLength(expected.filters.rows.length)
-    for (const row of [...stats, ...items, ...staticRows, ...filters]) {
-      expect(row.group.id).not.toBe('')
-    }
+    expect(sortedByKey(stats)).toEqual(
+      sortedByKey(expected.stats.rows.map(asHelperRow)),
+    )
+    expect(sortedByKey(items)).toEqual(
+      sortedByKey(expected.items.rows.map(asHelperRow)),
+    )
+    expect(sortedByKey(staticRows)).toEqual(
+      sortedByKey(expected.static.rows.map(asHelperRow)),
+    )
+    expect(sortedByKey(filters)).toEqual(
+      sortedByKey(expected.filters.rows.map(asHelperRow)),
+    )
     const rune = (rows: { data: { group: { id: string } } }[]) =>
       rows.filter(row => row.data.group.id === 'rune').length
     expect(stats.filter(row => row.group.id === 'rune')).toHaveLength(

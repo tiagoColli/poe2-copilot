@@ -122,6 +122,8 @@ export async function runTrade2Import({
     )
     return 1
   } finally {
-    await runtime?.close()
+    await runtime?.close().catch((error: unknown) => {
+      stderr(scrubEnvSecrets(env, `closing failed: ${errorText(error)}`))
+    })
   }
 }

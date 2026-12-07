@@ -38,7 +38,18 @@ function skippingClock(): Clock {
   }
 }
 
-async function setup({ withVersion }: { withVersion: boolean }) {
+const VERSIONS = [
+  { version: '0.5.5', releasedAt: new Date('2026-09-02') },
+  { version: '0.5.6', releasedAt: new Date('2026-11-01') },
+]
+
+async function setup({
+  withVersions,
+  close = () => Promise.resolve(),
+}: {
+  withVersions: boolean
+  close?: () => Promise<void>
+}) {
   const scratch: ScratchDatabase = await createScratchDatabase()
   cleanups.push(scratch.drop)
   await migrateDatabase(scratch.url)
@@ -46,25 +57,25 @@ async function setup({ withVersion }: { withVersion: boolean }) {
   cleanups.push(handle.close)
   const root = await mkdtemp(join(tmpdir(), 'poe2-trade2-import-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
-  if (withVersion) {
-    await handle.db
-      .insert(gameVersions)
-      .values({ version: '0.5.5', releasedAt: new Date('2026-09-02') })
-  }
+  if (withVersions) await handle.db.insert(gameVersions).values(VERSIONS)
   const client = await replayClient(trade2DataFixtureFiles(), {
     adapters: [trade2Data],
     clock: skippingClock(),
   })
   cleanups.push(() => client.close())
-  const close = vi.fn(() => Promise.resolve())
+  const runtimeClose = vi.fn(close)
   const runtime = {
     http: client.http,
     sources: createSources(client.http),
     db: handle.db,
     cacheStore: 'memory',
-    close,
+    close: runtimeClose,
   } as unknown as ReturnType<typeof createRuntime>
-  return { db: handle.db, root, runtime, close }
+  return { db: handle.db, root, runtime, close: runtimeClose }
+}
+
+async function parentRuns(db: Awaited<ReturnType<typeof setup>>['db']) {
+  return db.select().from(ingestRuns).where(isNull(ingestRuns.parentRunId))
 }
 
 async function importWith(
@@ -92,8 +103,8 @@ async function importWith(
 }
 
 describe('pnpm trade2:import', () => {
-  test('C1: --game-version runs the job once, prints its result and exits 0, logged as a cli run', async () => {
-    const fixture = await setup({ withVersion: true })
+  test('C1: --game-version runs the job once under that version, not the newest, prints its result and exits 0, logged as a cli run', async () => {
+    const fixture = await setup({ withVersions: true })
     const { code, out } = await importWith(fixture, ['--game-version', '0.5.5'])
     expect(code).toBe(0)
     expect(JSON.parse(out)).toEqual({
@@ -105,21 +116,40 @@ describe('pnpm trade2:import', () => {
         filters: 'imported',
       },
     })
-    const runs = await fixture.db
-      .select()
-      .from(ingestRuns)
-      .where(isNull(ingestRuns.parentRunId))
+    const runs = await parentRuns(fixture.db)
     expect(runs).toHaveLength(1)
     expect(runs[0]).toMatchObject({
       trigger: 'cli',
       startedBy: 'tiago',
       job: 'trade2-reference',
+      sourceVersion: '0.5.5',
     })
     expect(fixture.close).toHaveBeenCalledOnce()
   })
 
+  test('C4: without --game-version it runs under the newest game version', async () => {
+    const fixture = await setup({ withVersions: true })
+    const { code, out } = await importWith(fixture, [])
+    expect(code).toBe(0)
+    expect(JSON.parse(out)).toMatchObject({ gameVersion: '0.5.6' })
+    const runs = await parentRuns(fixture.db)
+    expect(runs.map(run => run.sourceVersion)).toEqual(['0.5.6'])
+  })
+
+  test('C5: a close that fails after a good run keeps exit 0 and reports it scrubbed', async () => {
+    const fixture = await setup({
+      withVersions: true,
+      close: () => Promise.reject(new Error(`end failed for ${SECRET_URL}`)),
+    })
+    const { code, out, err } = await importWith(fixture, [])
+    expect(code).toBe(0)
+    expect(JSON.parse(out)).toMatchObject({ gameVersion: '0.5.6' })
+    expect(err).toContain('closing failed: end failed')
+    expect(err).not.toContain('secret-pw-91')
+  })
+
   test('C2: with no game version row it exits 1, says so, and never prints the password', async () => {
-    const fixture = await setup({ withVersion: false })
+    const fixture = await setup({ withVersions: false })
     const { code, err } = await importWith(fixture, [])
     expect(code).toBe(1)
     expect(err).toContain('no game version')

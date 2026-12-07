@@ -201,7 +201,11 @@ source `trade2-data`.
    data. The `sep` rows of `static` are left out and counted as `skipped`.
 3. **No change.** A body equal to the one of the last **successful** child run
    writes nothing and logs `no change`; the hash and the new label are still
-   recorded. A body that failed last time is parsed again.
+   recorded. A body that failed last time is parsed again. The check reads the
+   run log, not the table: a table emptied or edited by hand stays that way
+   until the site's body changes. To import a dataset again anyway, set
+   `raw_hash` to null on its newest `succeeded` child run in `ingest_runs`
+   (job `trade2-reference`, that `dataset`), then run the job.
 4. **Failures.** A dataset that fails leaves its table as it was; the others
    still import. The job then fails with `trade2-reference failed for
 <datasets>`: final (no retry) only when every failure is one a retry cannot
