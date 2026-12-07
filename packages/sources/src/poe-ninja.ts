@@ -204,18 +204,44 @@ export const uniqueOverviewResponse = z
     return issues.length === 0 ? { core, lines } : reject(ctx, issues)
   })
 
+const ORIGIN = 'https://poe.ninja'
+const ECONOMY = `${ORIGIN}/poe2/api/economy`
+
+const query = (values: Record<string, string>) =>
+  Object.entries(values)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&')
+
 export const poeNinja = defineSource({
   name: 'poe-ninja',
-  origin: 'https://poe.ninja',
+  origin: ORIGIN,
   rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   cacheTtlMs: 300_000,
   endpoints: {
     leagues: defineEndpoint({
       params: z.object({}),
-      url: () => 'https://poe.ninja/poe2/api/economy/leagues',
+      url: () => `${ECONOMY}/leagues`,
       response: z
         .array(z.object({ id: z.string().min(1), name: z.string().min(1) }))
         .min(1),
+    }),
+    'exchange-overview': defineEndpoint({
+      params: z.object({
+        league: z.string().min(1),
+        type: z.enum(EXCHANGE_TYPES),
+      }),
+      url: ({ league, type }) =>
+        `${ECONOMY}/exchange/current/overview?${query({ league, type })}`,
+      response: exchangeOverviewResponse,
+    }),
+    'unique-overview': defineEndpoint({
+      params: z.object({
+        league: z.string().min(1),
+        type: z.enum(UNIQUE_TYPES),
+      }),
+      url: ({ league, type }) =>
+        `${ECONOMY}/stash/current/item/overview?${query({ league, type })}`,
+      response: uniqueOverviewResponse,
     }),
   },
 })

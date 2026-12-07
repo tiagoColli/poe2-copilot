@@ -1,0 +1,27 @@
+[
+  {
+    "hash": "QK0HIEBAU9H3KbBG5Jvwxa66caPUXjU8BWDape_EDck",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://poe.ninja/poe2/api/economy/exchange/current/overview?league=Not%20A%20League&type=Currency",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json",
+            "cache-control": "public, max-age=1800, stale-while-revalidate=300, stale-if-error=86400",
+            "etag": "W/d7f76504005393662a44cfb8730864b0"
+          },
+          "body": "eyJjb3JlIjp7Iml0ZW1zIjpbXSwicmF0ZXMiOnt9LCJwcmltYXJ5IjoiY2hhb3MiLCJzZWNvbmRhcnkiOiJkaXZpbmUifSwibGluZXMiOltdLCJpdGVtcyI6W119",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T14:26:34.397Z"
+    }
+  }
+]

@@ -1,0 +1,28 @@
+[
+  {
+    "hash": "UA4czU5jEzguVz6v9YaZTNjn6Z4BENWdUcrZ-snBgq0",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json",
+            "cache-control": "public, max-age=1800, stale-while-revalidate=300, stale-if-error=86400",
+            "etag": "W/6d7d89ebf148cc0cc8bd13f030892e1c",
+            "age": "986"
+          },
+          "body": "eyJjb3JlIjp7Iml0ZW1zIjpbeyJpZCI6ImRpdmluZSIsIm5hbWUiOiJEaXZpbmUgT3JiIiwiaW1hZ2UiOiIvZ2VuL2ltYWdlL1d6STFMREUwTEhzaVppSTZJakpFU1hSbGJYTXZRM1Z5Y21WdVkza3ZRM1Z5Y21WdVkzbE5iMlJXWVd4MVpYTWlMQ0p6WTJGc1pTSTZNU3dpY21WaGJHMGlPaUp3YjJVeUluMWQvMjk4NmUyMjBiMy9DdXJyZW5jeU1vZFZhbHVlcy5wbmciLCJjYXRlZ29yeSI6IkN1cnJlbmN5IiwiZGV0YWlsc0lkIjoiZGl2aW5lLW9yYiJ9LHsiaWQiOiJleGFsdGVkIiwibmFtZSI6IkV4YWx0ZWQgT3JiIiwiaW1hZ2UiOiIvZ2VuL2ltYWdlL1d6STFMREUwTEhzaVppSTZJakpFU1hSbGJYTXZRM1Z5Y21WdVkza3ZRM1Z5Y21WdVkzbEJaR1JOYjJSVWIxSmhjbVVpTENKelkyRnNaU0k2TVN3aWNtVmhiRzBpT2lKd2IyVXlJbjFkL2FkN2MzNjY3ODkvQ3VycmVuY3lBZGRNb2RUb1JhcmUucG5nIiwiY2F0ZWdvcnkiOiJDdXJyZW5jeSIsImRldGFpbHNJZCI6ImV4YWx0ZWQtb3JiIn0seyJpZCI6ImNoYW9zIiwibmFtZSI6IkNoYW9zIE9yYiIsImltYWdlIjoiL2dlbi9pbWFnZS9XekkxTERFMExIc2laaUk2SWpKRVNYUmxiWE12UTNWeWNtVnVZM2t2UTNWeWNtVnVZM2xTWlhKdmJHeFNZWEpsSWl3aWMyTmhiR1VpT2pFc0luSmxZV3h0SWpvaWNHOWxNaUo5WFEvYzBjYTM5MmE3OC9DdXJyZW5jeVJlcm9sbFJhcmUucG5nIiwiY2F0ZWdvcnkiOiJDdXJyZW5jeSIsImRldGFpbHNJZCI6ImNoYW9zLW9yYiJ9XSwicmF0ZXMiOnsiZXhhbHRlZCI6MzcxLjQsImNoYW9zIjoxMi4yNX0sInByaW1hcnkiOiJkaXZpbmUiLCJzZWNvbmRhcnkiOiJjaGFvcyJ9LCJsaW5lcyI6W3siaWQiOiJhbGNoIiwicHJpbWFyeVZhbHVlIjowLjAwOTI0MSwidm9sdW1lUHJpbWFyeVZhbHVlIjoyMC41LCJtYXhWb2x1bWVDdXJyZW5jeSI6ImRpdmluZSIsIm1heFZvbHVtZVJhdGUiOjEwOC4yLCJzcGFya2xpbmUiOnsidG90YWxDaGFuZ2UiOjMuMjIsImRhdGEiOlstOS4zOCwtMTQuNDIsLTEzLjM1LC0xNy44NSwtMTIuNzUsNDIuMjksMy4yMl19fSx7ImlkIjoiZXhhbHRlZCIsInByaW1hcnlWYWx1ZSI6MC4wMDI2OTMsInZvbHVtZVByaW1hcnlWYWx1ZSI6MTU4LjgsIm1heFZvbHVtZUN1cnJlbmN5IjoiZGl2aW5lIiwibWF4Vm9sdW1lUmF0ZSI6MzcxLjQsInNwYXJrbGluZSI6eyJ0b3RhbENoYW5nZSI6MTAuMzcsImRhdGEiOlswLjc3LC0xLjIxLDAuMjUsMC4xMywyLjQ5LDUuMDgsMTAuMzddfX0seyJpZCI6ImFuY2llbnQtaW5mdXNlciIsInByaW1hcnlWYWx1ZSI6MC43MzEzLCJ2b2x1bWVQcmltYXJ5VmFsdWUiOjguMTcsIm1heFZvbHVtZUN1cnJlbmN5IjoiZGl2aW5lIiwibWF4Vm9sdW1lUmF0ZSI6MS4zNywic3BhcmtsaW5lIjp7InRvdGFsQ2hhbmdlIjoxOS41OCwiZGF0YSI6Wy0zLjQ2LDEwLjA3LDMuNTcsMi4yNywyLjExLDE1LjIxLDE5LjU4XX19XSwiaXRlbXMiOlt7ImlkIjoiYWxjaCIsIm5hbWUiOiJPcmIgb2YgQWxjaGVteSIsImltYWdlIjoiL2dlbi9pbWFnZS9XekkxTERFMExIc2laaUk2SWpKRVNYUmxiWE12UTNWeWNtVnVZM2t2UTNWeWNtVnVZM2xWY0dkeVlXUmxWRzlTWVhKbElpd2ljMk5oYkdVaU9qRXNJbkpsWVd4dElqb2ljRzlsTWlKOVhRLzliODBiNDQ4MjEvQ3VycmVuY3lVcGdyYWRlVG9SYXJlLnBuZyIsImNhdGVnb3J5IjoiQ3VycmVuY3kiLCJkZXRhaWxzSWQiOiJvcmItb2YtYWxjaGVteSJ9LHsiaWQiOiJleGFsdGVkIiwibmFtZSI6IkV4YWx0ZWQgT3JiIiwiaW1hZ2UiOiIvZ2VuL2ltYWdlL1d6STFMREUwTEhzaVppSTZJakpFU1hSbGJYTXZRM1Z5Y21WdVkza3ZRM1Z5Y21WdVkzbEJaR1JOYjJSVWIxSmhjbVVpTENKelkyRnNaU0k2TVN3aWNtVmhiRzBpT2lKd2IyVXlJbjFkL2FkN2MzNjY3ODkvQ3VycmVuY3lBZGRNb2RUb1JhcmUucG5nIiwiY2F0ZWdvcnkiOiJDdXJyZW5jeSIsImRldGFpbHNJZCI6ImV4YWx0ZWQtb3JiIn0seyJpZCI6ImFuY2llbnQtaW5mdXNlciIsIm5hbWUiOiJBbmNpZW50IEluZnVzZXIiLCJpbWFnZSI6Ii9nZW4vaW1hZ2UvV3pJMUxERTBMSHNpWmlJNklqSkVTWFJsYlhNdlEzVnljbVZ1WTNrdlNXNWpkWEp6YVc5dVEzSmhablJwYm1kUGNtSnpMMGx1WTNWeWMybHZia0Z1WTJsbGJuUkpibVoxYzJsdmJpSXNJbk5qWVd4bElqb3hMQ0p5WldGc2JTSTZJbkJ2WlRJaWZWMC83ZDIzNzMwNTkwL0luY3Vyc2lvbkFuY2llbnRJbmZ1c2lvbi5wbmciLCJjYXRlZ29yeSI6IlZhYWwiLCJkZXRhaWxzSWQiOiJhbmNpZW50LWluZnVzZXIifV19",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T14:26:29.823Z"
+    }
+  }
+]

@@ -4,20 +4,79 @@ import { isForbiddenUrl } from '@poe2/core'
 import { snapshotFileProblems } from '@poe2/core/http-snapshots'
 import { replayClient } from '@poe2/sources/testing'
 import { SnapshotAgent } from 'undici'
-import { describe, expect, test, vi } from 'vitest'
+import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { adapters } from './adapters.ts'
 import { defineSource } from './define.ts'
 import { fetchSource } from './fetch.ts'
+import type { SourceAdapter } from './define.ts'
 import {
+  entryParams,
   fixturePath,
   fixturesDir,
   recordList,
   trimOverview,
+  type RecordEntry,
 } from './fixtures.ts'
 
 const onDisk = globSync('**/*.json', { cwd: fixturesDir })
   .map(file => file.replaceAll('\\', '/'))
   .sort()
+
+type Replayed = {
+  params: { ok: true; params: unknown } | { ok: false; reason: string }
+  replay?: { cache: string; data: unknown; body: Buffer } | { error: unknown }
+}
+
+/**
+ * Replays the record list in order, resolving each entry's params as the
+ * record script does: from the data earlier entries of the same adapter
+ * replayed.
+ */
+async function replayRecordList(): Promise<Map<RecordEntry, Replayed>> {
+  const data = new Map<SourceAdapter, Map<string, unknown>>()
+  const replayed = new Map<RecordEntry, Replayed>()
+  for (const entry of recordList) {
+    const { adapter, endpoint, file } = entry
+    const earlier = data.get(adapter) ?? new Map<string, unknown>()
+    data.set(adapter, earlier)
+    let params: Replayed['params']
+    try {
+      params = entryParams(entry, earlier)
+    } catch (error) {
+      params = { ok: false, reason: String(error) }
+    }
+    if (!params.ok) {
+      replayed.set(entry, { params })
+      continue
+    }
+    try {
+      const { http, close } = await replayClient(file, { adapters: [adapter] })
+      try {
+        const result = await fetchSource(http, adapter, endpoint, params.params)
+        earlier.set(endpoint, result.data)
+        replayed.set(entry, { params, replay: result })
+      } finally {
+        await close()
+      }
+    } catch (error) {
+      replayed.set(entry, { params, replay: { error } })
+    }
+  }
+  return replayed
+}
+
+let replayed: Map<RecordEntry, Replayed>
+
+beforeAll(async () => {
+  replayed = await replayRecordList()
+})
+
+function replayOf(entry: RecordEntry) {
+  const found = replayed.get(entry)
+  if (found === undefined) throw new Error(`${entry.file} was not replayed`)
+  if (!found.params.ok) throw new Error(`${entry.file}: ${found.params.reason}`)
+  return { params: found.params.params, replay: found.replay }
+}
 
 describe('committed fixtures', () => {
   test('there is at least one fixture', () => {
@@ -40,31 +99,28 @@ describe('committed fixtures', () => {
 
   test.each(recordList)(
     'every record-list entry replays and matches its schema ($file)',
-    async ({ adapter, endpoint, params, file }) => {
-      const { http, close } = await replayClient(file, { adapters: [adapter] })
-      try {
-        const result = await fetchSource(http, adapter, endpoint, params)
-        const ttl =
-          adapter.endpoints[endpoint]?.cacheTtlMs ?? adapter.cacheTtlMs
-        expect(result.cache).toBe(ttl === 0 ? 'bypass' : 'miss')
-        expect(
-          adapter.endpoints[endpoint]?.response.parse(result.data),
-        ).toEqual(result.data)
-      } finally {
-        await close()
-      }
+    entry => {
+      const { adapter, endpoint } = entry
+      const { replay } = replayOf(entry)
+      if (replay === undefined || 'error' in replay) throw replay?.error
+      const ttl = adapter.endpoints[endpoint]?.cacheTtlMs ?? adapter.cacheTtlMs
+      expect(replay.cache).toBe(ttl === 0 ? 'bypass' : 'miss')
+      const body: unknown = JSON.parse(replay.body.toString('utf8'))
+      expect(adapter.endpoints[endpoint]?.response.parse(body)).toEqual(
+        replay.data,
+      )
     },
   )
 
-  test.each(recordList)(
-    'no recordList URL is a forum URL ($file)',
-    ({ adapter, endpoint, params }) => {
-      const definition = adapter.endpoints[endpoint]
-      if (definition === undefined) throw new Error(`no endpoint ${endpoint}`)
-      const url = definition.url(definition.params.parse(params))
-      expect(isForbiddenUrl(url)).toBe(false)
-    },
-  )
+  test.each(recordList)('no recordList URL is a forum URL ($file)', entry => {
+    const definition = entry.adapter.endpoints[entry.endpoint]
+    if (definition === undefined) {
+      throw new Error(`no endpoint ${entry.endpoint}`)
+    }
+    const { params } = replayOf(entry)
+    const url = definition.url(definition.params.parse(params))
+    expect(isForbiddenUrl(url)).toBe(false)
+  })
 
   test('every adapter endpoint has a recordList entry, so the forum check covers it', () => {
     const declared = adapters.flatMap(adapter =>
