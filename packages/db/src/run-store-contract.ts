@@ -242,6 +242,33 @@ export function runStoreContract(run: RunStoreRunner): void {
       }
     }))
 
+  test('a failed close after a succeeded one leaves the run succeeded', () =>
+    run(async store => {
+      const id = await store.open(opening())
+
+      expect(await store.close(id, closing())).toBe(true)
+      expect(
+        await store.close(
+          id,
+          closing({
+            status: 'failed',
+            finishedAt: at(2000),
+            error: { name: 'Error', message: 'late' },
+          }),
+        ),
+      ).toBe(false)
+
+      const { run, events } = await stored(store, id)
+      expect(run).toMatchObject({
+        status: 'succeeded',
+        error: null,
+        finishedAt: at(1000),
+      })
+      expect(events.map(e => e.message)).toEqual([
+        'attempt 1 closed again: failed',
+      ])
+    }))
+
   test('close stores the status, counts, label, hash, error and finished_at', () =>
     run(async store => {
       const id = await store.open(opening())

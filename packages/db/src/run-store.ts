@@ -94,7 +94,7 @@ export type RunStore = {
   open(run: RunOpen): Promise<string>
   /** Opens the dataset child of a run, or resumes it for a later attempt; returns its id. */
   openChild(parentId: string, child: ChildOpen): Promise<string>
-  /** False when a later attempt owns the run: only an event is written. */
+  /** False when a later attempt owns the run or this attempt already closed it: only an event is written. */
   close(runId: string, close: RunClose): Promise<boolean>
   event(runId: string, event: RunEventInput): Promise<void>
   /** Adds to the run and, for a child, to its parent. */
