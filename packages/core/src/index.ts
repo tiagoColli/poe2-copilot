@@ -33,4 +33,14 @@ export {
 } from './logger.ts'
 export * from './http/index.ts'
 export * from './raw/index.ts'
+export {
+  createRedactor,
+  MAX_TEXT_LENGTH,
+  MAX_VALUE_BYTES,
+  PROTECT_WINDOW,
+  type JsonValue,
+  type RedactedError,
+  type Redactor,
+  type RunRedactor,
+} from './redact.ts'
 export { appVersion } from './version.ts'
