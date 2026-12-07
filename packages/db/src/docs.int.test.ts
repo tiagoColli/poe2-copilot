@@ -143,7 +143,10 @@ describe('upsertDoc', () => {
       const idsBefore = (await storedChunks(tx, doc.id)).map(row => row.id)
       const result = await upsertDoc(tx, {
         ...note,
-        body: note.body?.replace('Mana flasks.', 'Mana flasks recover less.'),
+        body: (note.body ?? '').replace(
+          'Mana flasks.',
+          'Mana flasks recover less.',
+        ),
       })
       expect(result).toMatchObject({ outcome: 'updated', chunksWritten: 3 })
       const after = await storedChunks(tx, doc.id)
