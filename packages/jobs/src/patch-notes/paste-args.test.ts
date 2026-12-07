@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -9,6 +9,7 @@ import {
 } from './paste-args.ts'
 
 const URL_OK = 'https://www.pathofexile.com/forum/view-thread/4016665'
+const NOW = new Date('2026-12-12T00:00:00Z')
 
 let dir: string
 
@@ -45,7 +46,7 @@ function argv(
 }
 
 async function refusal(args: string[]): Promise<string> {
-  const error = await parsePasteArgs(args, { cwd: dir }).then(
+  const error = await parsePasteArgs(args, { cwd: dir, now: NOW }).then(
     () => undefined,
     (caught: unknown) => caught,
   )
@@ -57,7 +58,7 @@ async function refusal(args: string[]): Promise<string> {
 
 describe('parsePasteArgs', () => {
   test('A1: valid flags give the thread, title, label, date, file and format', async () => {
-    expect(await parsePasteArgs(argv(), { cwd: dir })).toEqual({
+    expect(await parsePasteArgs(argv(), { cwd: dir, now: NOW })).toEqual({
       threadId: 4016665,
       host: 'www.pathofexile.com',
       title: '0.5.5h Patch Notes',
@@ -66,6 +67,7 @@ describe('parsePasteArgs', () => {
       dateOnly: false,
       file: join(dir, 'note.html'),
       format: 'html',
+      bytes: Buffer.from('<h3>x</h3>'),
       replace: false,
     })
   })
@@ -99,14 +101,14 @@ describe('parsePasteArgs', () => {
   })
 
   test('A6: a trailing slash is accepted', async () => {
-    const args = await parsePasteArgs(argv({ url: `${URL_OK}/` }), { cwd: dir })
+    const args = await parsePasteArgs(argv({ url: `${URL_OK}/` }), { cwd: dir, now: NOW })
     expect(args.threadId).toBe(4016665)
   })
 
   test('pathofexile2.com is accepted', async () => {
     const args = await parsePasteArgs(
       argv({ url: 'https://pathofexile2.com/forum/view-thread/7' }),
-      { cwd: dir },
+      { cwd: dir, now: NOW },
     )
     expect(args).toMatchObject({ threadId: 7, host: 'pathofexile2.com' })
   })
@@ -120,6 +122,7 @@ describe('parsePasteArgs', () => {
   test('A8: a date-only --date is 00:00 UTC and date-only', async () => {
     const args = await parsePasteArgs(argv({ date: '2026-12-11' }), {
       cwd: dir,
+      now: NOW,
     })
     expect(args.date.toISOString()).toBe('2026-12-11T00:00:00.000Z')
     expect(args.dateOnly).toBe(true)
@@ -128,7 +131,7 @@ describe('parsePasteArgs', () => {
   test('A9: a time with an offset is converted to UTC', async () => {
     const args = await parsePasteArgs(
       argv({ date: '2026-12-11T19:00:00-08:00' }),
-      { cwd: dir },
+      { cwd: dir, now: NOW },
     )
     expect(args.date.toISOString()).toBe('2026-12-12T03:00:00.000Z')
     expect(args.dateOnly).toBe(false)
@@ -141,6 +144,23 @@ describe('parsePasteArgs', () => {
     },
   )
 
+  test.each([
+    ['before PoE2 early access', '2024-11-30', 'refused'],
+    ['the first early-access day', '2024-12-01', 'accepted'],
+    ['a day after now', '2026-12-13T00:00:00Z', 'accepted'],
+    ['more than a day after now', '2026-12-13T00:00:01Z', 'refused'],
+  ])('A19: a --date %s (%s) is %s', async (_name, date, outcome) => {
+    if (outcome === 'refused') {
+      expect(await refusal(argv({ date }))).toBe(
+        `--date must be between 2024-12-01 and a day from now, not ${date}`,
+      )
+    } else {
+      await expect(
+        parsePasteArgs(argv({ date }), { cwd: dir, now: NOW }),
+      ).resolves.toMatchObject({ format: 'html' })
+    }
+  })
+
   test('A11: a .txt file is refused', async () => {
     expect(await refusal(argv({ file: 'note.txt' }))).toBe(
       '--file must end in .html, .htm or .md',
@@ -148,12 +168,12 @@ describe('parsePasteArgs', () => {
   })
 
   test('A12: an upper-case .HTML file is html', async () => {
-    const args = await parsePasteArgs(argv({ file: 'NOTE.HTML' }), { cwd: dir })
+    const args = await parsePasteArgs(argv({ file: 'NOTE.HTML' }), { cwd: dir, now: NOW })
     expect(args.format).toBe('html')
   })
 
   test('A13: a .md file is markdown', async () => {
-    const args = await parsePasteArgs(argv({ file: 'note.md' }), { cwd: dir })
+    const args = await parsePasteArgs(argv({ file: 'note.md' }), { cwd: dir, now: NOW })
     expect(args.format).toBe('markdown')
   })
 
@@ -169,6 +189,31 @@ describe('parsePasteArgs', () => {
     )
   })
 
+  test('A20: a file of only whitespace is refused as empty', async () => {
+    await writeFile(join(dir, 'blank.md'), ' \n\t\n')
+    expect(await refusal(argv({ file: 'blank.md' }))).toBe(
+      `--file is empty: ${join(dir, 'blank.md')}`,
+    )
+  })
+
+  test('A21: a folder is refused as not a file', async () => {
+    await mkdir(join(dir, 'folder.html'))
+    expect(await refusal(argv({ file: 'folder.html' }))).toBe(
+      `--file is not a file: ${join(dir, 'folder.html')}`,
+    )
+  })
+
+  test('A22: a link to a file over 2 MB is refused', async () => {
+    await writeFile(
+      join(dir, 'big.bin'),
+      Buffer.alloc(MAX_PASTE_BYTES + 1, 'a'),
+    )
+    await symlink(join(dir, 'big.bin'), join(dir, 'link.html'))
+    expect(await refusal(argv({ file: 'link.html' }))).toMatch(
+      /^--file is larger than/,
+    )
+  })
+
   test('A16: a file over 2 MB is refused', async () => {
     await writeFile(
       join(dir, 'big.html'),
@@ -179,7 +224,7 @@ describe('parsePasteArgs', () => {
     )
     await writeFile(join(dir, 'max.html'), Buffer.alloc(MAX_PASTE_BYTES, 'a'))
     await expect(
-      parsePasteArgs(argv({ file: 'max.html' }), { cwd: dir }),
+      parsePasteArgs(argv({ file: 'max.html' }), { cwd: dir, now: NOW }),
     ).resolves.toMatchObject({ format: 'html' })
   })
 
@@ -188,12 +233,15 @@ describe('parsePasteArgs', () => {
     await writeFile(join(dir, 'notes', 'x.md'), '### x')
     const args = await parsePasteArgs(argv({ file: 'notes/x.md' }), {
       cwd: dir,
+      now: NOW,
     })
     expect(args.file).toBe(join(dir, 'notes', 'x.md'))
   })
 
   test('A18: an unknown flag is refused', async () => {
-    expect(await refusal(argv({}, ['--force']))).toMatch(/force/)
+    expect(await refusal(argv({}, ['--force']))).toMatch(
+      /^Unknown option '--force'/,
+    )
   })
 
   test.each(['url', 'title', 'date', 'file'])(
@@ -206,7 +254,7 @@ describe('parsePasteArgs', () => {
   )
 
   test('--replace is read', async () => {
-    const args = await parsePasteArgs(argv({}, ['--replace']), { cwd: dir })
+    const args = await parsePasteArgs(argv({}, ['--replace']), { cwd: dir, now: NOW })
     expect(args.replace).toBe(true)
   })
 })
