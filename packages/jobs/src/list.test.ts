@@ -146,13 +146,15 @@ describe('createJobList: run log fields', () => {
     expect(createJobList([job]).get('x')).toBe(job)
   })
 
-  test('the shipped list is noop and purge-run-events, and the purge writes no run', async () => {
+  test('the shipped list is noop, purge-run-events and refresh-reference, and only the purge writes no run', async () => {
     const { jobs } = await import('./index.ts')
     expect(jobs.list().map(job => job.name)).toEqual([
       'noop',
       'purge-run-events',
+      'refresh-reference',
     ])
     expect(jobs.get('purge-run-events')?.runLog).toBe(false)
     expect(jobs.get('noop')?.runLog).toBeUndefined()
+    expect(jobs.get('refresh-reference')?.runLog).toBeUndefined()
   })
 })

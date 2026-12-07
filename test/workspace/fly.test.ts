@@ -38,6 +38,12 @@ describe.each(['fly.toml', 'fly.server.toml'])('%s', file => {
 })
 
 describe('fly.toml (worker)', () => {
+  test('keeps refresh-reference off its schedule: its disk cannot hold the raw store', () => {
+    expect(
+      table('fly.toml', 'env').map(env => env.values.JOBS_DISABLED_SCHEDULES),
+    ).toEqual(['refresh-reference'])
+  })
+
   test('opens no port', () => {
     const names = tables('fly.toml').map(found => found.name)
     expect(names).not.toContain('services')
