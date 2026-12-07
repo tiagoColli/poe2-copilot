@@ -30,7 +30,8 @@ const MINUTE = 60_000
 const at = (minutes: number) => new Date(T0 + minutes * MINUTE)
 const NOW = at(24 * 60)
 
-type Kind = 'ok' | 'failed' | 'expired' | 'running' | 'stale'
+type Kind =
+  'ok' | 'failed' | 'expired' | 'running' | 'stale' | 'queued' | 'queuedStale'
 type RunInsert = typeof ingestRuns.$inferInsert
 
 function runValues(kind: Kind, startedAt: Date): Partial<RunInsert> {
@@ -45,6 +46,14 @@ function runValues(kind: Kind, startedAt: Date): Partial<RunInsert> {
       return { status: 'running', expiresAt: new Date(NOW.getTime() + 1) }
     case 'stale':
       return { status: 'running', expiresAt: NOW }
+    case 'queued':
+      return {
+        status: 'queued',
+        attempt: 0,
+        expiresAt: new Date(NOW.getTime() + 1),
+      }
+    case 'queuedStale':
+      return { status: 'queued', attempt: 0, expiresAt: NOW }
   }
 }
 
@@ -116,6 +125,7 @@ describe('tables', () => {
         () => insertRun(tx, 'ok', { parentRunId: id, jobId: null }),
         () => insertRun(tx, 'ok', { source: '' }),
         () => insertRun(tx, 'ok', { dataset: '' }),
+        () => insertRun(tx, 'ok', { runKey: '' }),
         () =>
           tx.insert(ingestEvents).values({
             runId: id,
@@ -151,6 +161,8 @@ describe('runHealth', () => {
     ['ok, failed, running', ['ok', 'failed', 'running'], 1, 0],
     ['ok, running past expires_at', ['ok', 'stale'], 1, 0],
     ['ok, expired, failed', ['ok', 'expired', 'failed'], 2, 0],
+    ['ok, queued', ['ok', 'queued'], 0, 0],
+    ['ok, queued past expires_at', ['ok', 'queuedStale'], 1, 0],
   ]
 
   test.each(streaks)(
@@ -391,6 +403,42 @@ describe('runsBetween', () => {
         [stale, 'abandoned'],
       ])
       expect(running.map(r => [r.id, r.status])).toEqual([[live, 'running']])
+    })
+  })
+
+  test('a queued run past expires_at shows as abandoned', async () => {
+    await withRollback(db, async tx => {
+      const stale = await insertRun(tx, 'queuedStale', { startedAt: at(60) })
+      const waiting = await insertRun(tx, 'queued', { startedAt: at(61) })
+      const window = { from: at(0), to: at(200), now: NOW, job }
+
+      const abandoned = await runsBetween(tx, {
+        ...window,
+        status: 'abandoned',
+      })
+      const queued = await runsBetween(tx, { ...window, status: 'queued' })
+
+      expect(abandoned.map(r => [r.id, r.status])).toEqual([
+        [stale, 'abandoned'],
+      ])
+      expect(queued.map(r => [r.id, r.status])).toEqual([[waiting, 'queued']])
+      expect((await getRun(tx, stale, NOW))?.run.status).toBe('abandoned')
+      expect((await getRun(tx, waiting, NOW))?.run.status).toBe('queued')
+    })
+  })
+
+  test('queued runs with the same started_at come back newest id first', async () => {
+    await withRollback(db, async tx => {
+      const ids = await sequence(tx, ['queued', 'queued', 'queued'], {
+        sameTime: true,
+      })
+      const between = await runsBetween(tx, {
+        from: at(0),
+        to: at(200),
+        now: NOW,
+        job,
+      })
+      expect(between.map(r => r.id)).toEqual(ids.toSorted().reverse())
     })
   })
 

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from 'vitest'
 import {
+  QUEUED_RUN_TTL_SECONDS,
   RunLogError,
   type RunClose,
   type RunOpen,
+  type RunQueue,
   type RunStore,
 } from './run-store.ts'
 
@@ -27,6 +29,21 @@ function opening(overrides: Partial<RunOpen> = {}): RunOpen {
     attempt: 1,
     startedAt: at(0),
     expiresAt: at(900_000),
+    ...overrides,
+  }
+}
+
+function queueing(overrides: Partial<RunQueue> = {}): RunQueue {
+  return {
+    jobId: randomUUID(),
+    job: 'video',
+    source: 'youtube',
+    dataset: 'summary',
+    trigger: 'tool',
+    startedBy: 'tiago',
+    params: { id: 'a1' },
+    startedAt: at(0),
+    runKey: 'a1',
     ...overrides,
   }
 }
@@ -88,6 +105,7 @@ export function runStoreContract(run: RunStoreRunner): void {
         rawHash: null,
         cost: {},
         error: null,
+        runKey: null,
       })
       expect(events).toEqual([])
     }))
@@ -541,5 +559,110 @@ export function runStoreContract(run: RunStoreRunner): void {
   test('get of an unknown run returns undefined', () =>
     run(async store => {
       expect(await store.get(randomUUID())).toBeUndefined()
+    }))
+
+  test('queue stores a queued run at attempt 0 that expires with the pg-boss retention', () =>
+    run(async store => {
+      const queued = queueing()
+      const id = await store.queue(queued)
+      const { run, events } = await stored(store, id)
+
+      expect(run).toEqual({
+        id,
+        parentRunId: null,
+        jobId: queued.jobId,
+        job: 'video',
+        source: 'youtube',
+        dataset: 'summary',
+        trigger: 'tool',
+        startedBy: 'tiago',
+        params: { id: 'a1' },
+        status: 'queued',
+        attempt: 0,
+        startedAt: at(0),
+        finishedAt: null,
+        expiresAt: at(QUEUED_RUN_TTL_SECONDS * 1000),
+        ...ZERO,
+        sourceVersion: null,
+        rawHash: null,
+        cost: {},
+        error: null,
+        runKey: 'a1',
+      })
+      expect(QUEUED_RUN_TTL_SECONDS).toBe(1_209_600)
+      expect(events).toEqual([])
+    }))
+
+  test("open takes over a queued run: running at attempt 1 with open's started_at, keeping trigger, started_by, params and run_key", () =>
+    run(async store => {
+      const queued = queueing()
+      const id = await store.queue(queued)
+      const opened = await store.open(
+        opening({
+          jobId: queued.jobId,
+          job: 'video',
+          trigger: 'cron',
+          startedBy: null,
+          params: { other: true },
+          startedAt: at(5000),
+          expiresAt: at(905_000),
+        }),
+      )
+
+      expect(opened).toBe(id)
+      const { run } = await stored(store, id)
+      expect(run).toMatchObject({
+        status: 'running',
+        attempt: 1,
+        startedAt: at(5000),
+        expiresAt: at(905_000),
+        trigger: 'tool',
+        startedBy: 'tiago',
+        params: { id: 'a1' },
+        runKey: 'a1',
+      })
+    }))
+
+  test('queueing the same job id twice is refused and leaves the first run as it was', () =>
+    run(async store => {
+      const queued = queueing()
+      const id = await store.queue(queued)
+      const error = await runLogError(
+        store.queue({ ...queued, startedAt: at(10), runKey: 'b2' }),
+      )
+
+      expect(error.message).toBe(`run for job ${queued.jobId} already exists`)
+      const { run } = await stored(store, id)
+      expect(run).toMatchObject({ startedAt: at(0), runKey: 'a1' })
+    }))
+
+  test('a later attempt of a run that was never queued keeps the first started_at', () =>
+    run(async store => {
+      const first = opening()
+      const id = await store.open(first)
+      await store.open({ ...first, attempt: 2, startedAt: at(60_000) })
+
+      const { run } = await stored(store, id)
+      expect(run).toMatchObject({ attempt: 2, startedAt: at(0) })
+    }))
+
+  test('closing a queued run only writes an event and leaves it queued', () =>
+    run(async store => {
+      const id = await store.queue(queueing())
+      const closed = await store.close(
+        id,
+        closing({ attempt: 0, status: 'failed' }),
+      )
+
+      expect(closed).toBe(false)
+      const { run, events } = await stored(store, id)
+      expect(run.status).toBe('queued')
+      expect(events.map(e => e.level)).toEqual(['warn'])
+    }))
+
+  test('a queued run without a run key stores null', () =>
+    run(async store => {
+      const id = await store.queue(queueing({ runKey: null }))
+      expect((await stored(store, id)).run.runKey).toBeNull()
     }))
 }

@@ -47,7 +47,7 @@ export type RunWithDetails = {
 }
 
 function shownStatus(now: Date): SQL<ShownStatus> {
-  return sql<ShownStatus>`case when ${ingestRuns.status} = 'running' and ${ingestRuns.expiresAt} <= ${now}::timestamptz then 'abandoned' else ${ingestRuns.status} end`
+  return sql<ShownStatus>`case when ${ingestRuns.status} in ('running', 'queued') and ${ingestRuns.expiresAt} <= ${now}::timestamptz then 'abandoned' else ${ingestRuns.status} end`
 }
 
 function viewColumns(now: Date) {
@@ -116,7 +116,8 @@ export async function runHealth(
       select count(*)::integer as failures from ${ingestRuns} r
       where r.job = k.job and ${key}
         and (r.status in ('failed', 'expired')
-          or (r.status = 'running' and r.expires_at <= ${now}::timestamptz))
+          or (r.status in ('running', 'queued')
+            and r.expires_at <= ${now}::timestamptz))
         and (s.id is null or (r.started_at, r.id) > (s.started_at, s.id))
     ) f
     order by k.job, k.source, k.dataset`)

@@ -62,6 +62,11 @@ export {
   type SyncLeaguesResult,
 } from './leagues.ts'
 export {
+  findActiveRun,
+  type ActiveRun,
+  type ActiveRunKey,
+} from './open-runs.ts'
+export {
   migrateDatabase,
   SHARED_ENV_FILE,
   type MigrateResult,
@@ -94,6 +99,7 @@ export {
 } from './reference.ts'
 export {
   createRunStore,
+  QUEUED_RUN_TTL_SECONDS,
   RunLogError,
   type ChildOpen,
   type RunClose,
@@ -101,6 +107,7 @@ export {
   type RunEventInput,
   type RunEventRecord,
   type RunOpen,
+  type RunQueue,
   type RunRecord,
   type RunStore,
   type StoredRun,
@@ -150,3 +157,8 @@ export {
   type RunTrigger,
 } from './schema/index.ts'
 export { refTable, type RefTable } from './schema/ref-table.ts'
+export {
+  withClientTransaction,
+  type ClientTransaction,
+  type SqlExecutor,
+} from './transaction.ts'

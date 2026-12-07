@@ -53,6 +53,14 @@ describe('ingest_runs and ingest_events', () => {
     expect(sql).not.toMatch(/USING btree \("parent_run_id"\)/)
   })
 
+  test('run_key is nullable text and open runs have a partial index by key', async () => {
+    const sql = await ddl(ingestRuns)
+    expect(sql).toContain('"run_key" text,')
+    expect(sql).toContain(
+      `CREATE INDEX "ingest_runs_open_index" ON "ingest_runs" USING btree (coalesce("source", ''),coalesce("dataset", ''),"job",coalesce("run_key", '')) WHERE "ingest_runs"."parent_run_id" is null and "ingest_runs"."status" <> 'succeeded'`,
+    )
+  })
+
   test('ingest_events has run, time, level, step, message, data and cascades on run delete', async () => {
     const sql = await ddl(ingestEvents)
     expect(sql).toMatch(/^CREATE TABLE "ingest_events" \(/)
@@ -85,8 +93,9 @@ describe('ingest_runs and ingest_events', () => {
       `CHECK ("ingest_runs"."trigger" in ('cron', 'admin', 'cli', 'tool'))`,
     )
     expect(runs).toContain(
-      `CHECK ("ingest_runs"."status" in ('running', 'succeeded', 'failed', 'expired'))`,
+      `CHECK ("ingest_runs"."status" in ('queued', 'running', 'succeeded', 'failed', 'expired'))`,
     )
+    expect(runs).toContain(`CHECK ("ingest_runs"."run_key" <> '')`)
     expect(runs).toContain(
       `CHECK ("ingest_runs"."parent_run_id" is null or "ingest_runs"."dataset" is not null)`,
     )
