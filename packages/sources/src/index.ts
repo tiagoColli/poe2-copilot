@@ -18,4 +18,5 @@ export {
 } from './errors.ts'
 export { fetchSource, type SourceHttp, type SourceResult } from './fetch.ts'
 export { poeNinja } from './poe-ninja.ts'
+export { adapterDatasets, rawRegistry } from './raw-datasets.ts'
 export { createSources, type Sources } from './sources.ts'

@@ -7,7 +7,9 @@
     "./testing": "./src/test-capture.ts",
     "./http-cache-testing": "./src/http/memory-cache-store.ts",
     "./http-cache-contract": "./src/http/test-cache-contract.ts",
-    "./http-snapshots": "./src/http/snapshots.ts"
+    "./http-snapshots": "./src/http/snapshots.ts",
+    "./raw-blob-testing": "./src/raw/test-blob-backend.ts",
+    "./raw-blob-contract": "./src/raw/test-blob-contract.ts"
   },
   "dependencies": {
     "lru-cache": "^11.5.4",

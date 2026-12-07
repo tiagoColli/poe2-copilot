@@ -5,6 +5,13 @@ export {
   createHttpCacheStore,
   purgeExpiredHttpCache,
 } from './http-cache-store.ts'
+export {
+  createRawStore,
+  RAW_STORE_ALARM_BYTES,
+  rawStoreUsage,
+  type RawStoreOptions,
+  type RawStoreUsage,
+} from './raw-store.ts'
 export { installJobSchema, JOB_SCHEMA } from './jobs-schema.ts'
 export { migrateDatabase, type MigrateResult } from './migrate.ts'
 export {
@@ -16,7 +23,13 @@ export {
   type ImportRow,
   type LeagueInput,
 } from './reference.ts'
-export { gameVersions, httpCache, leagues, refMods } from './schema/index.ts'
+export {
+  gameVersions,
+  httpCache,
+  leagues,
+  rawObjects,
+  refMods,
+} from './schema/index.ts'
 export {
   versionedRefTable,
   type VersionedRefTable,
