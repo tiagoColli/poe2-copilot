@@ -244,6 +244,7 @@ describe('wrap: the context a handler gets', () => {
       put: () => Promise.resolve('h'),
       get: () => Promise.resolve(Buffer.from('x')),
       sameAsLast: () => Promise.resolve(false),
+      latest: () => Promise.resolve(undefined),
     }
     let seen: JobContext['rawStore'] | undefined
     await wrap(

@@ -22,5 +22,5 @@ export {
   type RawDatasetEntry,
   type RawRegistry,
 } from './registry.ts'
-export type { RawPutOptions, RawStore } from './raw-store.ts'
+export type { RawLatest, RawPutOptions, RawStore } from './raw-store.ts'
 export { resolveRawStoreRoot, type RawStoreRootOptions } from './root.ts'
