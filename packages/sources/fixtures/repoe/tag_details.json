@@ -1,0 +1,29 @@
+[
+  {
+    "hash": "0sP7NLUf6xEqTvjeETtbn5Xz85LMCLMi9VnXIbu8Cfk",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://repoe-fork.github.io/poe2/tag_details.min.json",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Thu, 19 Nov 2026 02:14:59 GMT",
+            "etag": "\"6afe5ba3-12404\"",
+            "cache-control": "max-age=600",
+            "age": "0"
+          },
+          "body": "eyJzdHJfYXJtb3VyIjp7Im5hbWUiOiIiLCJ1c2VkX2luX2NyYWZ0aW5nIjpmYWxzZX0sImV6b215dGVfYmFzZXR5cGUiOnsibmFtZSI6IiIsInVzZWRfaW5fY3JhZnRpbmciOmZhbHNlfSwiYm9keV9hcm1vdXIiOnsibmFtZSI6IiIsInVzZWRfaW5fY3JhZnRpbmciOmZhbHNlfSwiYXJtb3VyIjp7Im5hbWUiOiJBcm1vdXIiLCJ1c2VkX2luX2NyYWZ0aW5nIjp0cnVlfSwiZGVmYXVsdCI6eyJuYW1lIjoiIiwidXNlZF9pbl9jcmFmdGluZyI6ZmFsc2V9LCJyaW5nIjp7Im5hbWUiOiIiLCJ1c2VkX2luX2NyYWZ0aW5nIjpmYWxzZX0sIm1hY2UiOnsibmFtZSI6IiIsInVzZWRfaW5fY3JhZnRpbmciOmZhbHNlfSwib25lX2hhbmRfd2VhcG9uIjp7Im5hbWUiOiIiLCJ1c2VkX2luX2NyYWZ0aW5nIjpmYWxzZX0sIm9uZWhhbmQiOnsibmFtZSI6IiIsInVzZWRfaW5fY3JhZnRpbmciOmZhbHNlfSwid2VhcG9uIjp7Im5hbWUiOiIiLCJ1c2VkX2luX2NyYWZ0aW5nIjpmYWxzZX19",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T02:24:28.566Z"
+    }
+  }
+]

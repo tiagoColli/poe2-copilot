@@ -39,7 +39,7 @@ export const refreshLeagues = defineJob({
 | `source`      | Optional. The source the job imports from, stored on its runs (`poe-ninja`, `ggg`, …).                                                |
 | `dataset`     | Optional. The dataset the job imports, stored on its runs.                                                                            |
 | `runLog`      | Optional. `false` writes no run for the job (for housekeeping like `purge-run-events`); then `source` and `dataset` are refused.      |
-| `handler`     | Gets the parsed data and the job context (below). Throw to fail the run; pg-boss retries it.                                          |
+| `handler`     | Gets the parsed data and the job context (below). Throw to fail the run; pg-boss retries it, unless the error is a `FinalJobError`.   |
 
 **The job context** is `{ logger, jobId, retryCount, signal, http, sources,
 db, rawStore, run }`. The worker builds one HTTP client, one database pool
@@ -70,6 +70,11 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   redacted, as an `Error` with only its `name`, `code` and `message`: that is
   what the `job failed` line and pg-boss's job output hold (no stack, cause or
   extra fields).
+- **A failure no retry can fix** (the data no longer matches its schema, an
+  input the import refuses) is thrown as `FinalJobError` (with the real
+  error as `cause`). The run closes `failed` and pg-boss ends the job at
+  once, as `deadletter`, without its remaining retries. Any other error is
+  retried. Workers are registered with pg-boss's `perJobResults` for this.
 - In a job's test, build the context with `testJobContext({ sources, db })`
   from `@poe2/jobs/testing`. Its `http`, `sources`, `db` and `rawStore` fail with
   a clear message until you pass your own. Its `run` writes to a memory store:
@@ -142,6 +147,42 @@ import.
 await sendJob(boss, refreshLeagues, { force: true })
 ```
 
+## refresh-reference
+
+Imports the RePoE PoE2 export into the `ref_*` tables (see
+[`packages/db/README.md`](../db/README.md#reference-data)). Daily at 06:00 UTC,
+source `repoe`.
+
+1. **The index page** runs as the child run `index`. Its bytes go to the raw
+   store, its title gives the export's label (`PoE2 version 0.5.5.10`), and
+   `ensureGameVersion` records the game version (`0.5.5`) with an estimated
+   date: the page's `Last-Modified`. A page with no label, two different ones,
+   or one that isn't a version number (`0.5.5.10.`), fails the job before any
+   dataset.
+2. **Each of the 14 datasets** then runs as its own child run, in a fixed
+   order: the file is fetched fresh (never cached), put in the raw store
+   **before** it is parsed, parsed, turned into rows and imported with
+   `importCurrent`. The child records its counts (`fetched`, `upserted`,
+   `deleted`, `skipped`), the label and the file's hash.
+3. **No change.** A dataset whose file hash equals the hash of its last
+   **successful** child run writes nothing and logs `no change`. It still
+   records the hash and the label. A file that failed last time is parsed
+   again even when the bytes are the same.
+4. **Failures.** A dataset that fails leaves its table as it was; the
+   others still import. The job then fails with `refresh-reference failed
+for <datasets>`. It is a `FinalJobError` (no retry) only when every
+   failure is one a retry cannot fix: a `SourceSchemaError` (drift, an empty
+   or truncated file), a `GameVersionLabelError`, or a `ReferenceDataError`
+   raised before the database (a missing label, repeated keys). A network
+   error, a 5xx or a database error (a `ReferenceDataError` with a `cause`)
+   is retried.
+
+The hosted worker never runs it (`JOBS_DISABLED` in `fly.toml`): its disk is
+wiped on every deploy, so the raw store would not last there. A job sent to the
+shared database waits in its queue until a local worker takes it. Run it on a
+machine with a lasting `RAW_STORE_PATH`. To run it now, send it as in
+[Try it](#try-it), with `refreshReference` in place of `noop`.
+
 ## Run the worker
 
 ```
@@ -166,6 +207,9 @@ directly.
 - `JOBS_DISABLED_SCHEDULES=noop,refresh-leagues` turns those schedules off.
   The jobs still run when sent. A name that isn't in the list, or a job with no
   `cron`, stops the worker with an error.
+- `JOBS_DISABLED=refresh-reference` turns the schedule off and keeps this
+  worker from taking the job: one sent waits in its queue for another worker.
+  A name that isn't in the list stops the worker with an error.
 
 ## Database
 

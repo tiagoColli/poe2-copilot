@@ -1,0 +1,29 @@
+[
+  {
+    "hash": "GNbQPECEjEMhHFPNC2O9f6379FA-OBeBmfCuXxEpA8M",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://repoe-fork.github.io/poe2/item_classes.min.json",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Thu, 19 Nov 2026 02:15:00 GMT",
+            "etag": "\"6afe5ba4-223b\"",
+            "cache-control": "max-age=600",
+            "age": "0"
+          },
+          "body": "eyJCb2R5IEFybW91ciI6eyJjYXRlZ29yeSI6IkJvZHkgQXJtb3VyIiwiY2F0ZWdvcnlfaWQiOiJCb2R5IEFybW91ciIsIm5hbWUiOiJCb2R5IEFybW91cnMifSwiUmluZyI6eyJjYXRlZ29yeSI6IlJpbmciLCJjYXRlZ29yeV9pZCI6IlJpbmciLCJuYW1lIjoiUmluZ3MifSwiT25lIEhhbmQgTWFjZSI6eyJjYXRlZ29yeSI6IltNYWNlfE9uZSBIYW5kIE1hY2VdIiwiY2F0ZWdvcnlfaWQiOiJPbmUgSGFuZCBNYWNlIiwibmFtZSI6Ik9uZSBIYW5kIE1hY2VzIn19",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T02:24:16.319Z"
+    }
+  }
+]

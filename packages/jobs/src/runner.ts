@@ -9,6 +9,8 @@ export type JobRunnerOptions = {
   url: string
   jobs: JobList
   disabledSchedules: readonly string[]
+  /** Jobs this process neither schedules nor works; sent ones wait in their queue. */
+  disabledJobs?: readonly string[]
   logger: Logger
   /** The client, the sources and the database every handler gets. */
   runtime: JobRuntime
@@ -33,6 +35,17 @@ export function checkDisabledSchedules(
       throw new ConfigError(
         `JOBS_DISABLED_SCHEDULES: job "${name}" has no schedule`,
       )
+    }
+  }
+}
+
+export function checkDisabledJobs(
+  jobs: JobList,
+  disabled: readonly string[],
+): void {
+  for (const name of disabled) {
+    if (jobs.get(name) === undefined) {
+      throw new ConfigError(`JOBS_DISABLED: unknown job "${name}"`)
     }
   }
 }
@@ -78,25 +91,34 @@ async function startBoss(boss: PgBoss): Promise<void> {
 async function registerJobs(
   boss: PgBoss,
   jobs: JobList,
+  disabled: readonly string[],
   logger: Logger,
   runtime: JobRuntime,
 ): Promise<void> {
   for (const job of jobs.list()) {
     await boss.createQueue(job.name)
     await boss.updateQueue(job.name, resolveRetry(job))
-    await boss.work(job.name, { batchSize: 1 }, wrap(job, logger, runtime))
+    if (disabled.includes(job.name)) continue
+    await boss.work(
+      job.name,
+      { batchSize: 1, perJobResults: true },
+      wrap(job, logger, runtime),
+    )
   }
+  if (disabled.length > 0) logger.info({ disabled }, 'jobs disabled')
 }
 
 export async function startJobRunner({
   url,
   jobs,
   disabledSchedules,
+  disabledJobs = [],
   logger,
   runtime,
   schema = JOB_SCHEMA,
 }: JobRunnerOptions): Promise<JobRunner> {
   checkDisabledSchedules(jobs, disabledSchedules)
+  checkDisabledJobs(jobs, disabledJobs)
   const boss = new PgBoss({ connectionString: url, schema, migrate: false })
   boss.on('error', error => {
     logger.error({ err: error }, 'job runner error')
@@ -109,8 +131,13 @@ export async function startJobRunner({
   })
   await startBoss(boss)
   try {
-    await registerJobs(boss, jobs, logger, runtime)
-    await syncSchedules(boss, jobs, disabledSchedules, logger)
+    await registerJobs(boss, jobs, disabledJobs, logger, runtime)
+    await syncSchedules(
+      boss,
+      jobs,
+      [...new Set([...disabledSchedules, ...disabledJobs])],
+      logger,
+    )
   } catch (error) {
     await boss.stop({ graceful: false }).catch(() => undefined)
     throw error

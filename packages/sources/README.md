@@ -45,6 +45,9 @@ export const demo = defineSource({
   `cacheTtlMs`. The rate limit is shared by all endpoints of the source.
 - Wrap every endpoint in `defineEndpoint`. Without it, `url` gets untyped
   params.
+- A `GET` endpoint parses its body as JSON. `parse: 'text'` hands the
+  schema the body as a UTF-8 string instead, for an HTML page or a text
+  file: `response: z.string().min(1)`.
 - An endpoint is a `GET` unless it says `method: 'POST'`. A POST endpoint
   needs `body(params)`: what it returns is sent as JSON. It cannot set
   `cacheTtlMs`, and a GET endpoint cannot have a `body`; both are compile
@@ -101,6 +104,28 @@ that filled the cache. A POST result always has
 `cache: 'bypass'`. An unknown endpoint name or wrong params are compile
 errors; if a cast gets past the types, they throw a plain `Error` or zod's
 `ZodError` before any request.
+
+### Keep the bytes, then parse
+
+A job that stores what it downloaded before parsing it (the raw store) calls
+the two halves of `fetchSource` itself:
+
+```ts
+const raw = await sources.fetchRaw(repoe, 'mods', {})
+await rawStore.put('repoe', 'mods', label, raw.body, {
+  contentType: raw.contentType ?? 'application/json',
+})
+const { data } = sources.parse(repoe, 'mods', raw)
+```
+
+`fetchSourceRaw` (and `sources.fetchRaw`) returns `{ body, contentType,
+lastModified, fetchedAt, cache, url }` for a 200 and throws
+`SourceResponseError` for any other status, without parsing anything.
+`lastModified` is the `Last-Modified` header as a `Date`, left out when it is
+missing or unreadable; `url` has its query values redacted. `parseSourceBody`
+(and `sources.parse`) runs the endpoint's JSON or text parse and its schema
+on that body and throws `SourceSchemaError` as `fetchSource` does. A body
+that fails its schema has then already been stored.
 
 ## Errors
 
@@ -185,8 +210,12 @@ const { data } = await fetchSource(http, poeNinja, 'leagues', {})
 await close()
 ```
 
-- One fixture file per `replayClient`. A request the file does not hold
-  fails with "No snapshot found".
+- `replayClient` takes one fixture file, a list of files, or the entries
+  `readSnapshotEntries` (`@poe2/core/http-snapshots`) read from them, which a
+  test may edit first. A request the fixtures do not hold fails with "No
+  snapshot found"; the same request in two files is refused, naming both.
+- It also returns its memory `cacheStore`, so a test can check what was
+  cached (`cacheStore.size()`).
 - A missing, unparsable or rule-breaking fixture fails when the client is
   built, with an error that names the file.
 - Use fake timers: the source's rate limit applies in tests too.
@@ -232,6 +261,12 @@ data an earlier entry of the same adapter recorded for the `after` endpoint
 (the current league from `leagues`). The run stops before any request when no
 earlier entry, or more than one, records that endpoint; when that entry was
 not saved cleanly, this one is reported as `not saved: needs <after>`.
+
+An entry may also set `trim(body)`, which cuts the recorded body down before it
+is saved (`save(file, { transformBody })`). The size and contact checks run
+on the trimmed body, and the trimmed body must still match the endpoint's
+schema, or nothing is saved. A trim that throws saves nothing and its
+message is reported. A trim runs before the checks; a scrub after them.
 
 When a source changes:
 
@@ -322,3 +357,56 @@ server and the job worker never load them, and lint refuses the import in
   store accepts every (source, endpoint) pair of both (`rawRegistry`).
 - Call them with `fetchRaw`, which returns the status and the body bytes
   unparsed instead of throwing on a non-200.
+
+## RePoE
+
+The `repoe` adapter reads the RePoE export of PoE2 game data at
+`https://repoe-fork.github.io/poe2/`. It has the `index` page (HTML, read as
+text: its title carries the export's label, `PoE2 version 0.5.5.10`) and one
+endpoint per dataset, listed in `repoeDatasets`: `item_classes`,
+`base_items`, `mods`, `mods_by_base`, `stat_value_handlers`,
+`stat_translations` (the file `stat_translations/stat_descriptions.min.json`,
+a JSON array), `stats_by_file`, `uniques`, `flavour`, `skill_gems`,
+`ascendancies`, `augments`, `keywords` and `tag_details`. Each is
+`<name>.min.json` and every one is registered with the raw store.
+
+- **Not cached (`cacheTtlMs: 0`).** An import reads every file of one
+  export. A cached file next to fresh ones would mix two exports, hide a
+  change from the raw-hash check and could record the previous export's
+  label.
+- At most 2 requests a second, as politeness: an import is 15 requests.
+- The schemas check only the fields an import or a query reads (a mod's
+  `domain`, `generation_type`, `type`, `required_level`, `stats`, `text`; a
+  base's `item_class` and `tags`; the stat texts and handlers the renderer
+  uses; a unique's `name` and `visual_identity.id`). Other fields may come
+  and go. An empty dataset fails with `no records`.
+
+### Re-recording the RePoE fixtures
+
+```
+pnpm fixtures:record:repoe
+```
+
+This downloads the whole export (about 30 MB) and keeps a slice of it in
+`fixtures/repoe/`, one file per endpoint, each well under 1 MB. The trims in
+`src/repoe-fixtures.ts` run in dependency order and keep:
+
+- the bases Rusted Cuirass (`FourBodyStr1`), Iron Ring (`FourRing1`) and the
+  first one-hand mace with the tag set
+  `ezomyte_basetype,mace,one_hand_weapon,onehand,weapon,default`, their item
+  classes, their whole `mods_by_base` tag sets and every mod those sets
+  name, plus the bases' implicits;
+- the mods `IncreasedLife13`, `FireDamagePrefixOnWeapon8_`,
+  `AddedFireDamage1`, `LifeRegeneration1`, `LifeLeech1` and
+  `ReducedLocalAttributeRequirements1`;
+- the `stat_translations` entries for those mods' stats, plus the
+  `all_damage_can_ignite` entry and its identical repeat; the handlers those
+  entries name; the `stats_by_file` templates of those stats;
+- every `Grip of Kulemak`, `Astramentis` and `Andvarius` unique and the
+  flavour text whose key is one of their visual ids;
+- the first active and support gem, the first ascendancy, the first 2
+  augments, the first 3 keywords and the bases' tags in `tag_details`.
+
+A seed missing from the export stops the recording and names it: change the
+seed in `repoeSeeds`, then record again. `src/repoe-replay.test.ts` replays
+all 15 files together.

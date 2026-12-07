@@ -1,0 +1,29 @@
+[
+  {
+    "hash": "H3iu7hhruiwbV4PmNCk6kon83YN65lSIN-qDZ9cXyiQ",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://repoe-fork.github.io/poe2/base_items.min.json",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Thu, 19 Nov 2026 02:14:59 GMT",
+            "etag": "\"6afe5ba3-2f8f4d\"",
+            "cache-control": "max-age=600",
+            "age": "0"
+          },
+          "body": "eyJNZXRhZGF0YS9JdGVtcy9Bcm1vdXJzL0JvZHlBcm1vdXJzL0ZvdXJCb2R5U3RyMSI6eyJkb21haW4iOiJpdGVtIiwiZHJvcF9sZXZlbCI6MSwiaW1wbGljaXRzIjpbXSwiaW52ZW50b3J5X2hlaWdodCI6MywiaW52ZW50b3J5X3dpZHRoIjoyLCJpbmhlcml0c19mcm9tIjoiTWV0YWRhdGEvSXRlbXMvQXJtb3Vycy9Cb2R5QXJtb3Vycy9BYnN0cmFjdEJvZHlBcm1vdXIiLCJpdGVtX2NsYXNzIjoiQm9keSBBcm1vdXIiLCJuYW1lIjoiUnVzdGVkIEN1aXJhc3MiLCJwcm9wZXJ0aWVzIjp7ImFybW91ciI6eyJtYXgiOjQ1LCJtaW4iOjQ1fSwibW92ZW1lbnRfc3BlZWQiOi01MDB9LCJyZWxlYXNlX3N0YXRlIjoicmVsZWFzZWQiLCJ0YWdzIjpbInN0cl9hcm1vdXIiLCJlem9teXRlX2Jhc2V0eXBlIiwiYm9keV9hcm1vdXIiLCJhcm1vdXIiLCJkZWZhdWx0Il0sInZpc3VhbF9pZGVudGl0eSI6eyJkZHNfZmlsZSI6IkFydC8yREl0ZW1zL0FybW91cnMvQm9keUFybW91cnMvQmFzZXR5cGVzL0JvZHlTdHIwMS5kZHMiLCJpZCI6IkZvdXJCb2R5U3RyMSJ9LCJyZXF1aXJlbWVudHMiOnsiZGV4dGVyaXR5IjowLCJpbnRlbGxpZ2VuY2UiOjAsImxldmVsIjoxLCJzdHJlbmd0aCI6MH19LCJNZXRhZGF0YS9JdGVtcy9SaW5ncy9Gb3VyUmluZzEiOnsiZG9tYWluIjoiaXRlbSIsImRyb3BfbGV2ZWwiOjEsImltcGxpY2l0cyI6WyJSaW5nSW1wbGljaXRQaHlzaWNhbERhbWFnZTEiXSwiaW52ZW50b3J5X2hlaWdodCI6MSwiaW52ZW50b3J5X3dpZHRoIjoxLCJpbmhlcml0c19mcm9tIjoiTWV0YWRhdGEvSXRlbXMvUmluZ3MvQWJzdHJhY3RSaW5nIiwiaXRlbV9jbGFzcyI6IlJpbmciLCJuYW1lIjoiSXJvbiBSaW5nIiwicHJvcGVydGllcyI6e30sInJlbGVhc2Vfc3RhdGUiOiJyZWxlYXNlZCIsInRhZ3MiOlsicmluZyIsImRlZmF1bHQiXSwidmlzdWFsX2lkZW50aXR5Ijp7ImRkc19maWxlIjoiQXJ0LzJESXRlbXMvUmluZ3MvQmFzZXR5cGVzL0lyb25SaW5nLmRkcyIsImlkIjoiRm91clJpbmcxIn19LCJNZXRhZGF0YS9JdGVtcy9XZWFwb25zL09uZUhhbmRXZWFwb25zL09uZUhhbmRNYWNlcy9Gb3VyT25lSGFuZE1hY2UxIjp7ImRvbWFpbiI6Iml0ZW0iLCJkcm9wX2xldmVsIjoxLCJpbXBsaWNpdHMiOltdLCJpbnZlbnRvcnlfaGVpZ2h0IjozLCJpbnZlbnRvcnlfd2lkdGgiOjIsImluaGVyaXRzX2Zyb20iOiJNZXRhZGF0YS9JdGVtcy9XZWFwb25zL09uZUhhbmRXZWFwb25zL09uZUhhbmRNYWNlcy9BYnN0cmFjdE9uZUhhbmRNYWNlIiwiaXRlbV9jbGFzcyI6Ik9uZSBIYW5kIE1hY2UiLCJuYW1lIjoiV29vZGVuIENsdWIiLCJwcm9wZXJ0aWVzIjp7ImF0dGFja190aW1lIjo2OTAsImNyaXRpY2FsX3N0cmlrZV9jaGFuY2UiOjUwMCwicGh5c2ljYWxfZGFtYWdlX21heCI6MTAsInBoeXNpY2FsX2RhbWFnZV9taW4iOjYsInJhbmdlIjoxM30sInJlbGVhc2Vfc3RhdGUiOiJyZWxlYXNlZCIsInRhZ3MiOlsiZXpvbXl0ZV9iYXNldHlwZSIsIm1hY2UiLCJvbmVfaGFuZF93ZWFwb24iLCJvbmVoYW5kIiwid2VhcG9uIiwiZGVmYXVsdCJdLCJ2aXN1YWxfaWRlbnRpdHkiOnsiZGRzX2ZpbGUiOiJBcnQvMkRJdGVtcy9XZWFwb25zL09uZUhhbmRXZWFwb25zL09uZUhhbmRNYWNlcy9CYXNldHlwZXMvMUhNYWNlMDEuZGRzIiwiaWQiOiJGb3VyT25lSGFuZE1hY2UxIn0sInJlcXVpcmVtZW50cyI6eyJkZXh0ZXJpdHkiOjAsImludGVsbGlnZW5jZSI6MCwibGV2ZWwiOjEsInN0cmVuZ3RoIjowfX19",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T02:24:16.090Z"
+    }
+  }
+]

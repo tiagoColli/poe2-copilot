@@ -28,7 +28,13 @@ import {
 import { z } from 'zod'
 import { defineEndpoint, defineSource, sourceSettings } from './define.ts'
 import { SourceResponseError, SourceSchemaError } from './errors.ts'
-import { fetchRaw, fetchSource, type SourceHttp } from './fetch.ts'
+import {
+  fetchRaw,
+  fetchSource,
+  fetchSourceRaw,
+  parseSourceBody,
+  type SourceHttp,
+} from './fetch.ts'
 import { createSources } from './sources.ts'
 
 const ORIGIN = 'https://s.test'
@@ -1058,5 +1064,122 @@ describe('fetchRaw', () => {
     reply('/list', 200, GOOD, { headers: { age: '30' } })
     const { fetchedAt } = await fetchRaw(http, demo, 'list', {})
     expect(fetchedAt).toEqual(new Date(70_000))
+  })
+})
+
+const pages = defineSource({
+  name: 'pages',
+  origin: ORIGIN,
+  rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
+  cacheTtlMs: 0,
+  endpoints: {
+    index: defineEndpoint({
+      params: z.object({}),
+      url: () => `${ORIGIN}/index`,
+      parse: 'text',
+      response: z.string().min(1),
+    }),
+    list: defineEndpoint({
+      params: z.object({}),
+      url: () => `${ORIGIN}/list`,
+      response: z.array(row).min(1),
+    }),
+  },
+})
+
+function pagesClient(): HttpClient<'pages'> {
+  return createHttpClient<'pages'>({
+    config: { HTTP_CONTACT: 'dev@example.com', HTTP_MAX_WAIT_MS: 30000 },
+    logger: createLogger(
+      { level: 'silent', nodeEnv: 'test', secrets: {} },
+      capture().stream,
+    ),
+    sources: sourceSettings([pages]),
+    dispatcher: agent,
+    version: '9.9.9',
+  })
+}
+
+describe('fetchSourceRaw and parseSourceBody', () => {
+  test('fetchSourceRaw returns the body, content type and Last-Modified without parsing', async () => {
+    reply('/list', 200, '{"not":"a list"}', {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'last-modified': 'Thu, 19 Nov 2026 02:14:59 GMT',
+      },
+    })
+    const raw = await fetchSourceRaw(pagesClient(), pages, 'list', {})
+    expect(raw).toEqual({
+      body: Buffer.from('{"not":"a list"}'),
+      contentType: 'application/json; charset=utf-8',
+      lastModified: new Date('2026-11-19T02:14:59Z'),
+      fetchedAt: new Date(0),
+      cache: 'bypass',
+      url: `${ORIGIN}/list`,
+    })
+  })
+
+  test('an unparsable Last-Modified is left out', async () => {
+    reply('/list', 200, GOOD, { headers: { 'last-modified': 'yesterday' } })
+    const raw = await fetchSourceRaw(pagesClient(), pages, 'list', {})
+    expect(raw.lastModified).toBeUndefined()
+    expect('lastModified' in raw).toBe(false)
+  })
+
+  test('a 404 throws SourceResponseError before any parsing', async () => {
+    reply('/list', 404, 'not json at all')
+    const error = await failure(
+      fetchSourceRaw(pagesClient(), pages, 'list', {}),
+    )
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 404, endpoint: 'list' })
+  })
+
+  test('a text endpoint hands its schema the body as a string', async () => {
+    const html = '<title>RePoE - PoE2 version 0.5.5.10</title>'
+    reply('/index', 200, html, { headers: { 'content-type': 'text/html' } })
+    const raw = await fetchSourceRaw(pagesClient(), pages, 'index', {})
+    expect(parseSourceBody(pages, 'index', raw)).toEqual({
+      data: html,
+      body: Buffer.from(html),
+      fetchedAt: new Date(0),
+      cache: 'bypass',
+    })
+  })
+
+  test('a JSON endpoint parses as fetchSource does', async () => {
+    reply('/list', 200, GOOD, { times: 2 })
+    const client = pagesClient()
+    const raw = await fetchSourceRaw(client, pages, 'list', {})
+    expect(parseSourceBody(pages, 'list', raw)).toEqual(
+      await fetchSource(client, pages, 'list', {}),
+    )
+  })
+
+  test('a JSON body cut half way fails with body is not valid JSON', async () => {
+    reply('/list', 200, JSON.stringify(GOOD).slice(0, 10))
+    const raw = await fetchSourceRaw(pagesClient(), pages, 'list', {})
+    const error = schemaError(
+      (() => {
+        try {
+          parseSourceBody(pages, 'list', raw)
+        } catch (thrown) {
+          return thrown
+        }
+        return undefined
+      })(),
+    )
+    expect(error.issues).toEqual([
+      { path: [], message: 'body is not valid JSON' },
+    ])
+    expect(error.message).toContain('pages list')
+  })
+
+  test('parseSourceBody refuses an endpoint the adapter does not have', async () => {
+    reply('/list', 200, GOOD)
+    const raw = await fetchSourceRaw(pagesClient(), pages, 'list', {})
+    expect(() => parseSourceBody(pages, 'missing' as 'list', raw)).toThrow(
+      'pages: unknown endpoint missing',
+    )
   })
 })

@@ -19,6 +19,7 @@
     "game-version:set": "pnpm --filter @poe2/db game-version",
     "worker": "pnpm --filter @poe2/server worker",
     "fixtures:record": "pnpm --filter @poe2/sources fixtures:record",
+    "fixtures:record:repoe": "pnpm --filter @poe2/sources fixtures:record:repoe",
     "format": "prettier --write .",
     "backfill": "pnpm --filter @poe2/server backfill"
   },

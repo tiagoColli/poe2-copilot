@@ -43,4 +43,16 @@ export {
   type Redactor,
   type RunRedactor,
 } from './redact.ts'
+export { findRepoeLabel, type RepoeLabelResult } from './repoe/label.ts'
+export {
+  renderMod,
+  stripMarkup,
+  type ModStat,
+  type RenderedMod,
+  type StatCondition,
+  type StatTranslation,
+  type StatValueHandler,
+  type StatVariant,
+} from './repoe/render-mod.ts'
+export { rankTiers, type TierInput, type Tiered } from './repoe/tiers.ts'
 export { appVersion } from './version.ts'

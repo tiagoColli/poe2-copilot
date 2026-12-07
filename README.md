@@ -90,7 +90,8 @@ It needs `DATABASE_URL`, `HTTP_CONTACT` and a migrated database
 (`pnpm db:migrate`). A job handler gets the HTTP client, the sources and the
 database as `ctx.http`, `ctx.sources` and `ctx.db`.
 `JOBS_DISABLED_SCHEDULES` (comma-separated job names) turns off those jobs'
-schedules. See [`packages/jobs/README.md`](packages/jobs/README.md).
+schedules; `JOBS_DISABLED` also keeps this worker from taking them when sent.
+See [`packages/jobs/README.md`](packages/jobs/README.md).
 
 ## Tools and MCP
 

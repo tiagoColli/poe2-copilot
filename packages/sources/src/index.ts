@@ -21,8 +21,11 @@ export {
 export {
   fetchRaw,
   fetchSource,
+  fetchSourceRaw,
+  parseSourceBody,
   type RawResponse,
   type SourceHttp,
+  type SourceRaw,
   type SourceResult,
 } from './fetch.ts'
 export {
@@ -48,6 +51,7 @@ export {
   type UniqueType,
 } from './poe-ninja.ts'
 export { adapterDatasets, rawRegistry } from './raw-datasets.ts'
+export { repoe, repoeDatasets, type RepoeDataset } from './repoe.ts'
 export {
   createSources,
   type CreateSourcesOptions,

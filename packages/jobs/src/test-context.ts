@@ -17,8 +17,15 @@ const http: JobContext['http'] = {
   close: () => Promise.resolve(),
 }
 
+const noSources = () =>
+  Promise.reject(new Error('this test context has no sources'))
+
 const sources: JobContext['sources'] = {
-  fetch: () => Promise.reject(new Error('this test context has no sources')),
+  fetch: noSources,
+  fetchRaw: noSources,
+  parse: () => {
+    throw new Error('this test context has no sources')
+  },
 }
 
 const noRawStore = () =>

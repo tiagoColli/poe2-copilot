@@ -1,13 +1,9 @@
 import {
   and,
-  asc,
-  desc,
   DrizzleQueryError,
   eq,
-  exists,
   getTableColumns,
   getTableName,
-  lte,
   sql,
   type SQL,
 } from 'drizzle-orm'
@@ -15,18 +11,14 @@ import type { PgColumn } from 'drizzle-orm/pg-core'
 import type { Db } from './client.ts'
 import { findGameVersion } from './game-versions.ts'
 import { ReferenceDataError } from './reference-error.ts'
-import { gameVersions } from './schema/game-versions.ts'
 import { leagues } from './schema/leagues.ts'
-import {
-  refKeyNames,
-  type VersionedRefTable,
-} from './schema/versioned-ref-table.ts'
+import { refKeyNames, type RefTable } from './schema/ref-table.ts'
 
 export { ReferenceDataError }
 
-export type ImportRow<T extends VersionedRefTable> = Omit<
+export type ImportRow<T extends RefTable> = Omit<
   T['$inferInsert'],
-  'id' | 'gameVersionId' | 'data' | 'createdAt' | 'updatedAt'
+  'id' | 'data' | 'createdAt' | 'updatedAt'
 > & { data: object | string | number | boolean }
 
 type Row = Readonly<Record<string, unknown>>
@@ -59,7 +51,7 @@ export function findDuplicateKeys(
   return [...reported.values()]
 }
 
-function keyColumns(table: VersionedRefTable): PgColumn[] {
+function keyColumns(table: RefTable): PgColumn[] {
   const columns: Record<string, PgColumn> = getTableColumns(table)
   return refKeyNames(table).map(key => {
     const column = columns[key]
@@ -69,8 +61,7 @@ function keyColumns(table: VersionedRefTable): PgColumn[] {
 }
 
 export function missingKeysCondition(
-  table: VersionedRefTable,
-  versionId: string,
+  table: RefTable,
   rows: readonly Row[],
 ): SQL {
   const keys = refKeyNames(table)
@@ -79,14 +70,11 @@ export function missingKeysCondition(
     keys.map(key => sql`${sql.param(rows.map(row => row[key]))}::text[]`),
     sql`, `,
   )
-  return sql`${table.gameVersionId} = ${versionId} and (${tuple}) not in (select * from unnest(${arrays}))`
+  return sql`(${tuple}) not in (select * from unnest(${arrays}))`
 }
 
-export function importLockKey(
-  table: VersionedRefTable,
-  versionId: string,
-): SQL {
-  return sql`hashtextextended(${getTableName(table)}::text || ':' || ${versionId}::text, 0)`
+export function importLockKey(table: RefTable): SQL {
+  return sql`hashtextextended('ref:' || ${getTableName(table)}::text, 0)`
 }
 
 export type LeagueInput = {
@@ -144,10 +132,18 @@ function describeKeys(keys: readonly string[], tuple: readonly unknown[]) {
   return keys.map((key, i) => `${key}=${String(tuple[i])}`).join(', ')
 }
 
-export async function importVersion<T extends VersionedRefTable>(
+/**
+ * Makes `table` hold exactly `rows`, in one transaction: rows whose data
+ * changed are updated, new keys inserted and missing keys deleted. Rows that
+ * did not change are not written. Input that is empty (unless `allowEmpty`),
+ * has a key that is not a string or repeats a key is refused before the
+ * database, with a `ReferenceDataError` that has no `cause`; a database step
+ * that fails rolls everything back and throws one whose `cause` is the
+ * database error.
+ */
+export async function importCurrent<T extends RefTable>(
   db: Db,
   table: T,
-  version: string,
   rows: readonly ImportRow<T>[],
   { allowEmpty = false }: { allowEmpty?: boolean } = {},
 ): Promise<{ upserted: number; deleted: number }> {
@@ -156,7 +152,7 @@ export async function importVersion<T extends VersionedRefTable>(
   const records = rows as readonly Row[]
   if (records.length === 0 && !allowEmpty) {
     throw new ReferenceDataError(
-      `refusing to import an empty snapshot into ${name} for ${version}; pass { allowEmpty: true }`,
+      `refusing to import nothing into ${name}; pass { allowEmpty: true }`,
     )
   }
   records.forEach((row, index) => {
@@ -174,33 +170,35 @@ export async function importVersion<T extends VersionedRefTable>(
     )
   }
 
-  const target: VersionedRefTable = table
+  const target: RefTable = table
   const failed = (step: string) => (error: unknown) => {
     const cause = error instanceof DrizzleQueryError ? error.cause : error
     const reason = cause instanceof Error ? cause.message : String(cause)
     return new ReferenceDataError(
-      `import into ${name} for ${version} failed ${step}: ${reason}`,
+      `import into ${name} failed ${step}: ${reason}`,
       { cause },
     )
   }
   return db.transaction(async tx => {
-    const versionId = (await findGameVersion(tx, version)).id
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(${importLockKey(target, versionId)})`,
-    )
+    await tx
+      .execute(sql`select pg_advisory_xact_lock(${importLockKey(target)})`)
+      .catch((error: unknown) => {
+        throw failed('while taking its lock')(error)
+      })
     const parts = chunk(records, importChunkSize)
     let upserted = 0
     for (const [index, part] of parts.entries()) {
       const values = part.map(row => ({
         ...Object.fromEntries(keys.map(key => [key, row[key]])),
         data: row['data'],
-        gameVersionId: versionId,
       })) as (typeof target.$inferInsert)[]
+      const [first, ...rest] = keyColumns(target)
+      if (first === undefined) throw new Error(`${name} has no key column`)
       const result = await tx
         .insert(target)
         .values(values)
         .onConflictDoUpdate({
-          target: [target.gameVersionId, ...keyColumns(target)],
+          target: [first, ...rest],
           set: { data: sql`excluded.data` },
           setWhere: sql`${target.data} is distinct from excluded.data`,
         })
@@ -213,45 +211,10 @@ export async function importVersion<T extends VersionedRefTable>(
     }
     const deleted = await tx
       .delete(target)
-      .where(missingKeysCondition(target, versionId, records))
+      .where(missingKeysCondition(target, records))
       .catch((error: unknown) => {
         throw failed('while deleting missing keys')(error)
       })
     return { upserted, deleted: deleted.rowCount ?? 0 }
   })
-}
-
-export async function latestForVersion<T extends VersionedRefTable>(
-  db: Db,
-  table: T,
-  version: string,
-): Promise<T['$inferSelect'][]> {
-  const { id } = await findGameVersion(db, version)
-  const target: VersionedRefTable = table
-  const releasedAt = db
-    .select({ releasedAt: gameVersions.releasedAt })
-    .from(gameVersions)
-    .where(eq(gameVersions.id, id))
-  const source = db
-    .select({ id: gameVersions.id })
-    .from(gameVersions)
-    .where(
-      and(
-        lte(gameVersions.releasedAt, sql`(${releasedAt})`),
-        exists(
-          db
-            .select({ one: sql`1` })
-            .from(target)
-            .where(eq(target.gameVersionId, gameVersions.id)),
-        ),
-      ),
-    )
-    .orderBy(desc(gameVersions.releasedAt))
-    .limit(1)
-  const rows = await db
-    .select()
-    .from(target)
-    .where(sql`${target.gameVersionId} = (${source})`)
-    .orderBy(...keyColumns(target).map(column => asc(column)))
-  return rows
 }

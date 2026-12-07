@@ -1,4 +1,3 @@
-// Example of the pattern; the real reference tables come with their importers.
-import { versionedRefTable } from './versioned-ref-table.ts'
+import { refTable } from './ref-table.ts'
 
-export const refMods = versionedRefTable('ref_mods', ['modId'])
+export const refMods = refTable('ref_mods', ['modId'])

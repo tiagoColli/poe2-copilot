@@ -56,6 +56,14 @@ export type Job<S extends z.ZodObject = z.ZodObject> = {
   handler(data: z.output<S>, ctx: JobContext): unknown
 }
 
+/**
+ * A failure that a retry cannot fix, such as a source whose data no longer
+ * matches its schema. The job fails at once, without its remaining retries.
+ */
+export class FinalJobError extends Error {
+  override name = 'FinalJobError'
+}
+
 export function defineJob<S extends z.ZodObject>(job: Job<S>): Job<S> {
   return job
 }

@@ -1,17 +1,10 @@
 import { getTableColumns } from 'drizzle-orm'
 import { toSnakeCase } from 'drizzle-orm/casing'
-import { jsonb, pgTable, text, unique, uuid } from 'drizzle-orm/pg-core'
+import { jsonb, pgTable, text, unique } from 'drizzle-orm/pg-core'
 import { id, timestamps } from '../columns.ts'
 import { ReferenceDataError } from '../reference-error.ts'
-import { gameVersions } from './game-versions.ts'
 
-const fixedColumns = new Set([
-  'id',
-  'gameVersionId',
-  'data',
-  'createdAt',
-  'updatedAt',
-])
+const fixedColumns = new Set(['id', 'data', 'createdAt', 'updatedAt'])
 
 const fixedColumnNames = new Set([...fixedColumns].map(toSnakeCase))
 
@@ -22,7 +15,7 @@ function keyColumn() {
 function checkKeys(name: string, keys: readonly string[]): void {
   if (keys.length === 0) {
     throw new ReferenceDataError(
-      `${name}: a versioned table needs at least one key`,
+      `${name}: a reference table needs at least one key`,
     )
   }
   const seen = new Set<string>()
@@ -42,33 +35,33 @@ function checkKeys(name: string, keys: readonly string[]): void {
   }
 }
 
-export function versionedRefTable<
-  const N extends string,
-  const K extends string,
->(name: N, keys: readonly [K, ...K[]]) {
+/**
+ * A table of current reference data: text key columns, the source record as
+ * `data` and one unique constraint over the keys. An import replaces it.
+ */
+export function refTable<const N extends string, const K extends string>(
+  name: N,
+  keys: readonly [K, ...K[]],
+) {
   checkKeys(name, keys)
   const keyColumns = Object.fromEntries(
     keys.map(key => [key, keyColumn()]),
   ) as Record<K, ReturnType<typeof keyColumn>>
   const columns = {
     id: id(),
-    gameVersionId: uuid()
-      .notNull()
-      .references(() => gameVersions.id),
     ...keyColumns,
     data: jsonb().notNull(),
     ...timestamps,
   }
-  return pgTable(name, columns, t => [
-    unique().on(t.gameVersionId, ...keys.map(key => t[key])),
-  ])
+  return pgTable(name, columns, t => {
+    const [first, ...rest] = keys.map(key => t[key])
+    return first === undefined ? [] : [unique().on(first, ...rest)]
+  })
 }
 
-export type VersionedRefTable = ReturnType<
-  typeof versionedRefTable<string, never>
->
+export type RefTable = ReturnType<typeof refTable<string, never>>
 
-export function refKeyNames(table: VersionedRefTable): string[] {
+export function refKeyNames(table: RefTable): string[] {
   return Object.keys(getTableColumns(table)).filter(
     name => !fixedColumns.has(name),
   )

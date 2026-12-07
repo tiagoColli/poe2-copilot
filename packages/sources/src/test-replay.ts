@@ -6,36 +6,65 @@ import {
   type HttpClient,
 } from '@poe2/core'
 import { createMemoryHttpCacheStore } from '@poe2/core/http-cache-testing'
-import { createPlaybackAgent } from '@poe2/core/http-snapshots'
+import {
+  createPlaybackAgent,
+  readSnapshotEntries,
+  type SnapshotFileEntry,
+} from '@poe2/core/http-snapshots'
 import { sourceSettings, type SourceAdapter } from './define.ts'
 import { fixturesDir } from './fixtures.ts'
+import { repoeDatasets } from './repoe.ts'
 
 export type ReplayClient<S extends string> = {
   http: HttpClient<S>
+  cacheStore: ReturnType<typeof createMemoryHttpCacheStore>
   close: () => Promise<void>
 }
 
+export type ReplaySource =
+  string | readonly string[] | readonly SnapshotFileEntry[]
+
+async function playbackOf(source: ReplaySource) {
+  if (typeof source === 'string') {
+    return createPlaybackAgent(resolve(fixturesDir, source))
+  }
+  const entries = source.every(each => typeof each === 'string')
+    ? await readSnapshotEntries(source.map(file => resolve(fixturesDir, file)))
+    : source
+  return createPlaybackAgent(entries)
+}
+
 /**
- * The real client over one recorded fixture, with a memory cache and no
- * network. `file` is relative to this package's fixtures folder, or absolute.
+ * The real client over recorded fixtures, with a memory cache and no
+ * network. A file is relative to this package's fixtures folder, or
+ * absolute; several files, or entries from `readSnapshotEntries`, replay
+ * together.
  */
 export async function replayClient<const A extends readonly SourceAdapter[]>(
-  file: string,
+  source: ReplaySource,
   { adapters, clock }: { adapters: A; clock?: Clock },
 ): Promise<ReplayClient<A[number]['name']>> {
-  const agent = await createPlaybackAgent(resolve(fixturesDir, file))
+  const agent = await playbackOf(source)
   try {
+    const cacheStore = createMemoryHttpCacheStore()
     const http = createHttpClient<A[number]['name']>({
       config: { HTTP_CONTACT: 'replay@example.com', HTTP_MAX_WAIT_MS: 30000 },
       logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
       sources: sourceSettings(adapters),
       dispatcher: agent,
-      cache: { store: createMemoryHttpCacheStore() },
+      cache: { store: cacheStore },
       ...(clock === undefined ? {} : { clock }),
     })
-    return { http, close: () => agent.close() }
+    return { http, cacheStore, close: () => agent.close() }
   } catch (error) {
     await agent.close()
     throw error
   }
+}
+
+/** The recorded RePoE files: the index page first, then one per dataset. */
+export function repoeFixtureFiles(): string[] {
+  return ['index', ...repoeDatasets].map(name =>
+    resolve(fixturesDir, 'repoe', `${name}.json`),
+  )
 }

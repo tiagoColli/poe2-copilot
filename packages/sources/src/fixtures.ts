@@ -19,6 +19,11 @@ export type RecordEntry = {
   file: string
   /** Rewrites each saved response body before the file is kept. */
   scrub?: (body: Buffer) => Buffer
+  /**
+   * Cuts the recorded body down before it is saved. The result must still
+   * match the endpoint's schema; a throw saves nothing.
+   */
+  trim?: (body: Buffer) => Buffer
 }
 
 export function recordEntry<

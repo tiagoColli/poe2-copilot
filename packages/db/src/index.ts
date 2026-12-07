@@ -49,9 +49,9 @@ export {
   SHARED_ENV_FILE,
   type MigrateResult,
 } from './migrate.ts'
+export { modsForBase, type BaseMod, type ModsForBase } from './mods-for-base.ts'
 export {
-  importVersion,
-  latestForVersion,
+  importCurrent,
   ReferenceDataError,
   upsertLeague,
   type ImportRow,
@@ -81,14 +81,24 @@ export {
   ingestRuns,
   leagues,
   rawObjects,
+  refAscendancies,
+  refAugments,
+  refBaseItems,
+  refFlavour,
+  refItemClasses,
+  refKeywords,
   refMods,
+  refModsByBase,
+  refSkillGems,
+  refStatTranslations,
+  refStatValueHandlers,
+  refStatsByFile,
+  refTagDetails,
+  refUniques,
   RUN_STATUSES,
   RUN_TRIGGERS,
   type EventLevel,
   type RunStatus,
   type RunTrigger,
 } from './schema/index.ts'
-export {
-  versionedRefTable,
-  type VersionedRefTable,
-} from './schema/versioned-ref-table.ts'
+export { refTable, type RefTable } from './schema/ref-table.ts'

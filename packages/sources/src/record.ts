@@ -13,11 +13,12 @@ import {
 } from '@poe2/core'
 import {
   createSnapshotRecorder,
+  type SaveOptions,
   type SnapshotRecorder,
 } from '@poe2/core/http-snapshots'
 import { sourceSettings, type SourceAdapter } from './define.ts'
 import { errorText, SourceError } from './errors.ts'
-import { fetchSource } from './fetch.ts'
+import { fetchSource, parseSourceBody } from './fetch.ts'
 import {
   entryParams,
   fixturePath,
@@ -103,10 +104,11 @@ async function saveScrubbed(
   recorder: SnapshotRecorder,
   path: string,
   scrub: (body: Buffer) => Buffer,
+  options: SaveOptions,
 ): ReturnType<SnapshotRecorder['save']> {
   const unscrubbed = `${path}.unscrubbed`
   try {
-    const result = await recorder.save(unscrubbed)
+    const result = await recorder.save(unscrubbed, options)
     if (result.saved) {
       await scrubFile(unscrubbed, scrub)
       await rename(unscrubbed, path)
@@ -117,14 +119,38 @@ async function saveScrubbed(
   }
 }
 
+function checkedTrim(
+  { adapter, endpoint }: RecordEntry,
+  trim: (body: Buffer) => Buffer,
+): (body: Buffer) => Buffer {
+  return body => {
+    const trimmed = trim(body)
+    try {
+      parseSourceBody(adapter, endpoint, {
+        body: trimmed,
+        fetchedAt: new Date(0),
+        cache: 'bypass',
+        url: 'the trimmed body',
+      })
+    } catch (error) {
+      throw new Error(
+        `trimmed fixture no longer matches its schema: ${errorText(error)}`,
+        { cause: error },
+      )
+    }
+    return trimmed
+  }
+}
+
 type Recorded = { problem: string | undefined; data?: unknown }
 
 async function recordOne(
   { recorder, http }: Session,
-  { adapter, endpoint, file, scrub }: RecordEntry,
+  entry: RecordEntry,
   params: unknown,
   dir: string,
 ): Promise<Recorded> {
+  const { adapter, endpoint, file, scrub, trim } = entry
   let failure: unknown
   let data: unknown
   try {
@@ -133,10 +159,12 @@ async function recordOne(
     failure = error
   }
   const path = fixturePath(file, dir)
+  const options: SaveOptions =
+    trim === undefined ? {} : { transformBody: checkedTrim(entry, trim) }
   const result =
     scrub === undefined
-      ? await recorder.save(path)
-      : await saveScrubbed(recorder, path, scrub)
+      ? await recorder.save(path, options)
+      : await saveScrubbed(recorder, path, scrub, options)
   if (!result.saved) {
     return {
       problem:

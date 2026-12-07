@@ -1,0 +1,29 @@
+[
+  {
+    "hash": "MdmR1C_WfkFFxzvzpi5ERrfAas5kKR48DkSAfzI0DP4",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://repoe-fork.github.io/poe2/skill_gems.min.json",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Thu, 19 Nov 2026 02:14:59 GMT",
+            "etag": "\"6afe5ba3-e996f\"",
+            "cache-control": "max-age=600",
+            "age": "0"
+          },
+          "body": "eyJNZXRhZGF0YS9JdGVtcy9HZW0vU2tpbGxHZW1BYnlzc2FsTGl2aW5nQm9tYiI6eyJiYXNlX2l0ZW0iOnsiZGlzcGxheV9uYW1lIjoiVW50ZXRoZXIiLCJpZCI6Ik1ldGFkYXRhL0l0ZW1zL0dlbS9Ta2lsbEdlbUFieXNzYWxMaXZpbmdCb21iIiwicmVsZWFzZV9zdGF0ZSI6InJlbGVhc2VkIn0sImNvbG9yIjoiYiIsImNyYWZ0aW5nX2xldmVsIjowLCJnZW1fdHlwZSI6ImFjdGl2ZSIsImdyYW50c19za2lsbHMiOlsiQWJ5c3NhbExpdmluZ0JvbWIiXSwiaWNvbl9kZHNfZmlsZSI6IkFydC8yREFydC9Ta2lsbEljb25zLzRrL0FieXNzYWxMaXZpbmdCb21iLmRkcyIsInJlY29tbWVuZGVkX3N1cHBvcnRzIjpbIk1ldGFkYXRhL0l0ZW1zL0dlbXMvU3VwcG9ydEdlbUNvbmNlbnRyYXRlZEVmZmVjdCIsIk1ldGFkYXRhL0l0ZW1zL0dlbXMvU3VwcG9ydEdlbVBlcnNpc3RlbmNlIiwiTWV0YWRhdGEvSXRlbXMvR2Vtcy9TdXBwb3J0R2VtUGVyc2lzdGVuY2VUd28iLCJNZXRhZGF0YS9JdGVtcy9HZW0vU3VwcG9ydEdlbUNvbnNpZGVyZWRDYXN0aW5nIiwiTWV0YWRhdGEvSXRlbXMvR2Vtcy9TdXBwb3J0R2VtTGFjZXJhdGUiLCJNZXRhZGF0YS9JdGVtcy9HZW1zL1N1cHBvcnRHZW1QaW5wb2ludENyaXRpY2FsIiwiTWV0YWRhdGEvSXRlbXMvR2Vtcy9TdXBwb3J0R2VtQnJ1dGFsaXR5VHdvIiwiTWV0YWRhdGEvSXRlbXMvR2Vtcy9TdXBwb3J0R2VtTGFjZXJhdGVUd28iLCJNZXRhZGF0YS9JdGVtcy9HZW0vU3VwcG9ydEdlbURlbGliZXJhdGlvbiIsIk1ldGFkYXRhL0l0ZW1zL0dlbXMvU3VwcG9ydEdlbUFyY2FuZVRlbXBvVHdvIiwiTWV0YWRhdGEvSXRlbXMvR2Vtcy9TdXBwb3J0R2VtQnJ1dGFsaXR5VGhyZWUiLCJNZXRhZGF0YS9JdGVtcy9HZW1zL1N1cHBvcnRHZW1FeGVjdXRlVHdvIiwiTWV0YWRhdGEvSXRlbXMvR2Vtcy9TdXBwb3J0R2VtTGFjZXJhdGVUaHJlZSIsIk1ldGFkYXRhL0l0ZW1zL0dlbS9TdXBwb3J0R2VtSGVmdCJdLCJyZXF1aXJlbWVudF93ZWlnaHRzIjp7ImRleHRlcml0eSI6MCwiaW50ZWxsaWdlbmNlIjoxMDAsInN0cmVuZ3RoIjowfSwidGFncyI6WyJpbnRlbGxpZ2VuY2UiLCJncmFudHNfYWN0aXZlX3NraWxsIiwic3BlbGwiLCJhcmVhIiwicGh5c2ljYWwiLCJkdXJhdGlvbiJdfSwiTWV0YWRhdGEvSXRlbXMvR2VtL1N1cHBvcnRHZW1BYmlkaW5nSGV4Ijp7ImJhc2VfaXRlbSI6eyJkaXNwbGF5X25hbWUiOiJBYmlkaW5nIEhleCIsImlkIjoiTWV0YWRhdGEvSXRlbXMvR2VtL1N1cHBvcnRHZW1BYmlkaW5nSGV4IiwicmVsZWFzZV9zdGF0ZSI6InJlbGVhc2VkIn0sImNvbG9yIjoiYiIsImNyYWZ0aW5nX2xldmVsIjoyLCJjcmFmdGluZ190eXBlcyI6WyJPY2N1bHQiXSwiZ2VtX3R5cGUiOiJzdXBwb3J0IiwiZ3JhbnRzX3NraWxscyI6WyJTdXBwb3J0QWJpZGluZ0hleFBsYXllciJdLCJpY29uX2Rkc19maWxlIjoiQXJ0LzJEQXJ0L1NraWxsSWNvbnMvU3VwcG9ydC80ay9Qb3dlckNoYXJnZXRvZ2l2ZUN1cnNlRHVyYXRpb25TdXBwb3J0LmRkcyIsImlzX2xpbmVhZ2UiOmZhbHNlLCJyZXF1aXJlbWVudF93ZWlnaHRzIjp7ImRleHRlcml0eSI6MCwiaW50ZWxsaWdlbmNlIjoxMDAsInN0cmVuZ3RoIjowfSwic3VwcG9ydF90ZXh0IjoiU3VwcG9ydHMgW0N1cnNlXSBTa2lsbHMgeW91IGNhc3QgeW91cnNlbGYuIFN1cHBvcnRlZCBTa2lsbHMgd2lsbCBjb25zdW1lIFtDaGFyZ2VzfFBvd2VyIENoYXJnZXNdIG9uIHVzZSwgZ2FpbmluZyBzaWduaWZpY2FudCBbQ3Vyc2VdIGR1cmF0aW9uIGlmIHRoZXkgZG8uIENhbm5vdCBTdXBwb3J0IFNraWxscyB3aGljaCBjb25zdW1lIFtDaGFyZ2VzfFBvd2VyIENoYXJnZXNdLiIsInRhZ3MiOlsic3VwcG9ydCIsImN1cnNlIl19fQ==",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T02:24:26.613Z"
+    }
+  }
+]

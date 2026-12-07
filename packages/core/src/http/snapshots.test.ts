@@ -14,6 +14,7 @@ import { HttpNetworkError } from './errors.ts'
 import {
   createPlaybackAgent,
   createSnapshotRecorder,
+  readSnapshotEntries,
   recordingProblem,
   SNAPSHOT_REQUEST_HEADERS,
   SNAPSHOT_RESPONSE_HEADERS,
@@ -492,6 +493,9 @@ beforeEach(async () => {
     } else if (url === '/echo-dropped') {
       res.setHeader('x-agent', req.headers['user-agent'] ?? '')
       res.end(LEAGUES)
+    } else if (url === '/big') {
+      res.setHeader('content-type', 'application/json')
+      res.end(`["${'a'.repeat(6 * 1024 * 1024)}"]`)
     } else if (url === '/gzip') {
       res.setHeader('content-encoding', 'gzip')
       res.end(gzipSync(LEAGUES))
@@ -931,5 +935,137 @@ describe('the allow-lists', () => {
       'cache-control',
       'age',
     ])
+  })
+})
+
+describe('saving with transformBody', () => {
+  async function fetchThrough(dispatcher: Dispatcher, path: string) {
+    await client(dispatcher).getCached('local', `${base}${path}`)
+  }
+
+  test('a transformBody that shrinks a 6 MB body is saved', async () => {
+    const target = join(dir, 'big.json')
+    await fetchThrough(recorder.dispatcher, '/big')
+    expect(
+      await recorder.save(target, {
+        transformBody: () => Buffer.from('["small"]'),
+      }),
+    ).toEqual({ saved: true })
+    const [saved] = await stored(target)
+    expect(
+      Buffer.from(
+        saved?.snapshot.responses[0]?.body ?? '',
+        'base64',
+      ).toString(),
+    ).toBe('["small"]')
+  })
+
+  test('the same 6 MB body without transformBody is refused', async () => {
+    await fetchThrough(recorder.dispatcher, '/big')
+    expect(await recorder.save(join(dir, 'big.json'))).toEqual({
+      saved: false,
+      reason: 'the response body is larger than 5 MB',
+    })
+  })
+
+  test('a transformBody that returns 6 MB is refused', async () => {
+    await fetchThrough(recorder.dispatcher, '/leagues')
+    expect(
+      await recorder.save(join(dir, 'grown.json'), {
+        transformBody: () => Buffer.alloc(6 * 1024 * 1024, 'a'),
+      }),
+    ).toEqual({ saved: false, reason: 'the response body is larger than 5 MB' })
+  })
+
+  test('a transformBody that writes the contact into the body is refused', async () => {
+    const guarded = createSnapshotRecorder({ forbidden: ['dev@example.com'] })
+    try {
+      await fetchThrough(guarded.dispatcher, '/leagues')
+      expect(
+        await guarded.save(join(dir, 'leak.json'), {
+          transformBody: () => Buffer.from('["dev@example.com"]'),
+        }),
+      ).toEqual({
+        saved: false,
+        reason: 'the recorded body holds a value that must not be stored',
+      })
+    } finally {
+      await guarded.close()
+    }
+  })
+
+  test('a transformBody that throws saves nothing and forgets the recording', async () => {
+    const target = join(dir, 'thrown.json')
+    await fetchThrough(recorder.dispatcher, '/leagues')
+    await expect(
+      recorder.save(target, {
+        transformBody: () => {
+          throw new Error('seed FourRing1 is missing')
+        },
+      }),
+    ).rejects.toThrow('seed FourRing1 is missing')
+    await expect(readFile(target)).rejects.toThrow()
+    expect(await recorder.save(target)).toEqual({
+      saved: false,
+      reason: 'recorded no request',
+    })
+  })
+
+  test('transformBody is not called for a 404', async () => {
+    const transformBody = vi.fn(() => Buffer.from('[]'))
+    await fetchThrough(recorder.dispatcher, '/missing')
+    expect(
+      await recorder.save(join(dir, 'missing.json'), { transformBody }),
+    ).toEqual({ saved: false, reason: 'status 404' })
+    expect(transformBody).not.toHaveBeenCalled()
+  })
+})
+
+describe('playback of several files', () => {
+  test('entries read from two files replay both requests', async () => {
+    const first = await record('/leagues', 'first.json')
+    const second = await record('/other', 'second.json')
+    const agent = await createPlaybackAgent(
+      await readSnapshotEntries([first, second]),
+    )
+    opened.push(agent)
+    const http = client(agent, { cached: false })
+    expect(
+      (await http.getCached('local', `${base}/leagues`)).body.toString(),
+    ).toBe(LEAGUES)
+    expect(
+      (await http.getCached('local', `${base}/other`)).body.toString(),
+    ).toBe(LEAGUES)
+    expect(seen.map(each => each.url)).toEqual(['/leagues', '/other'])
+  })
+
+  test('the same request in two files is refused, naming both', async () => {
+    const first = await record('/leagues', 'first.json')
+    const copy = join(dir, 'copy.json')
+    await writeFile(copy, await readFile(first))
+    await expect(readSnapshotEntries([first, copy])).rejects.toThrow(
+      `the request GET ${base}/leagues is in two snapshot files: ${first}, ${copy}`,
+    )
+  })
+
+  test('a file that breaks the fixture rules is refused, naming it', async () => {
+    const good = await record('/leagues', 'good.json')
+    const bad = join(dir, 'bad.json')
+    await writeFile(bad, JSON.stringify(file(entry(statuses(404)))))
+    await expect(readSnapshotEntries([good, bad])).rejects.toThrow(
+      `snapshot file ${bad} breaks the fixture rules: status 404`,
+    )
+  })
+
+  test('an entry without a hash breaks the fixture rules', () => {
+    expect(snapshotFileProblems([{ snapshot: entry() }])).toEqual([
+      'not a snapshot list: 0.hash: Invalid input: expected string, received undefined',
+    ])
+  })
+
+  test('no entries is refused', async () => {
+    await expect(createPlaybackAgent([])).rejects.toThrow(
+      'no snapshot entry to replay',
+    )
   })
 })

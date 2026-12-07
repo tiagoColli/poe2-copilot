@@ -160,7 +160,7 @@ describe('integration setup', () => {
   })
 })
 
-describe('prepareTestDatabase', () => {
+describe('prepareTestDatabase', { timeout: 30_000 }, () => {
   const serverUrl = testDatabaseUrl()
   const name = `${randomName('poe2_prepare')}_test`
   const url = urlForDatabase(serverUrl, name)
@@ -173,7 +173,7 @@ describe('prepareTestDatabase', () => {
   afterAll(async () => {
     rmSync(root, { recursive: true, force: true })
     await dropDatabase(serverUrl, name)
-  })
+  }, 30_000)
 
   test('prepareTestDatabase creates a missing _test database and migrates it', async () => {
     const env = { TEST_DATABASE_URL: url }

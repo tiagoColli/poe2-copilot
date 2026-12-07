@@ -20,6 +20,10 @@ kill_timeout = '30s'
   LOG_LEVEL = 'info'
   # Sources marked localOnly (trade2) are refused on this machine.
   HOSTED = 'true'
+  # The worker's disk is wiped on every deploy, so a raw store kept there
+  # would not last. Neither scheduled nor taken from the queue until the raw
+  # store has a bucket backend; run it locally.
+  JOBS_DISABLED = 'refresh-reference'
 
 [[vm]]
   size = 'shared-cpu-1x'

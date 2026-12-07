@@ -9,11 +9,22 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadDatabaseConfig, loadEnvFile, type HttpClient } from '@poe2/core'
+import {
+  loadDatabaseConfig,
+  loadEnvFile,
+  type Clock,
+  type HttpClient,
+} from '@poe2/core'
 import { capture } from '@poe2/core/testing'
 import { installJobSchema, migrateDatabase } from '@poe2/db'
-import { createJobList, defineJob, sendJob } from '@poe2/jobs'
-import type { Sources } from '@poe2/sources'
+import {
+  createScratchDatabase,
+  queryDatabase as scratchQuery,
+  type ScratchDatabase,
+} from '@poe2/db/testing'
+import { createJobList, defineJob, refreshReference, sendJob } from '@poe2/jobs'
+import { createSources, repoe, type Sources } from '@poe2/sources'
+import { replayClient, repoeFixtureFiles } from '@poe2/sources/testing'
 import { sql } from 'drizzle-orm'
 import pg from 'pg'
 import { PgBoss } from 'pg-boss'
@@ -27,13 +38,9 @@ import {
   test,
 } from 'vitest'
 import { z } from 'zod'
+import { createRuntime as createRealRuntime } from './runtime.ts'
 import type { createRuntime } from './runtime.ts'
 import { startSourceServer, type SourceServer } from './test-source-server.ts'
-import {
-  createScratchDatabase,
-  query as scratchQuery,
-  type ScratchDatabase,
-} from './test-scratch-db.ts'
 import { testAdapter, testRuntime } from './test-tools.ts'
 import { startWorker } from './worker.ts'
 
@@ -99,14 +106,14 @@ describe('startWorker against the test database', () => {
     expect(out.lines()).toContainEqual(
       expect.objectContaining({
         msg: 'worker started',
-        jobs: ['noop', 'purge-run-events'],
+        jobs: ['noop', 'purge-run-events', 'refresh-reference'],
         hosted: false,
       }),
     )
     expect(out.lines()).toContainEqual(
       expect.objectContaining({
         msg: 'schedules synced',
-        scheduled: ['noop', 'purge-run-events'],
+        scheduled: ['noop', 'purge-run-events', 'refresh-reference'],
       }),
     )
     await expect(result.close()).resolves.toBeUndefined()
@@ -476,4 +483,96 @@ describe('a job uses the worker’s runtime', () => {
     expect(errors).toEqual(['Job tables are missing: run pnpm db:migrate'])
     expect(state).toMatchObject({ built: 1, closed: 1 })
   })
+})
+
+describe('refresh-reference through the worker', () => {
+  let database: ScratchDatabase
+  let rawRoot: string
+  let sender: PgBoss
+
+  function skippingClock(): Clock {
+    let now = Date.now()
+    return {
+      now: () => now,
+      sleep: ms => {
+        now += ms
+        return Promise.resolve()
+      },
+    }
+  }
+
+  beforeAll(async () => {
+    database = await createScratchDatabase()
+    await migrateDatabase(database.url)
+    rawRoot = realpathSync(mkdtempSync(join(tmpdir(), 'poe2-refresh-')))
+    sender = new PgBoss({
+      connectionString: database.url,
+      migrate: false,
+      supervise: false,
+      schedule: false,
+    })
+    sender.on('error', () => undefined)
+    await sender.start()
+  }, 60_000)
+
+  afterAll(async () => {
+    await sender.stop({ graceful: false })
+    await database.drop()
+    rmSync(rawRoot, { recursive: true, force: true })
+  })
+
+  test('refresh-reference runs on demand', async () => {
+    const replay = await replayClient(repoeFixtureFiles(), {
+      adapters: [repoe],
+      clock: skippingClock(),
+    })
+    const replaying: typeof createRuntime = options => {
+      const runtime = createRealRuntime(options)
+      return {
+        ...runtime,
+        http: replay.http,
+        sources: createSources(replay.http),
+        close: async () => {
+          await runtime.close()
+          await replay.close()
+        },
+      }
+    }
+    const errors: string[] = []
+    const result = await startWorker({
+      env: {
+        ...workerEnv(),
+        DATABASE_URL: database.url,
+        RAW_STORE_PATH: rawRoot,
+        JOBS_DISABLED_SCHEDULES: 'refresh-reference',
+      },
+      root,
+      destination: capture().stream,
+      stderr: message => errors.push(message),
+      jobs: createJobList([refreshReference]),
+      createRuntime: replaying,
+    })
+    if (result.code !== 0) throw new Error(errors.join('\n'))
+    try {
+      await sendJob(sender, refreshReference, {})
+      const finished = async () =>
+        scratchQuery<{ status: string; children: number }>(
+          database.url,
+          `select r.status, (select count(*)::int from ingest_runs c
+             where c.parent_run_id = r.id and c.status = 'succeeded') as children
+           from ingest_runs r
+           where r.job = 'refresh-reference' and r.parent_run_id is null`,
+        )
+      await expect
+        .poll(finished, { timeout: 60_000, interval: 250 })
+        .toEqual([{ status: 'succeeded', children: 15 }])
+      const mods = await scratchQuery<{ count: number }>(
+        database.url,
+        'select count(*)::int as count from ref_mods',
+      )
+      expect(mods[0]?.count).toBeGreaterThan(0)
+    } finally {
+      await result.close()
+    }
+  }, 120_000)
 })
