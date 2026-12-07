@@ -1,5 +1,6 @@
 import { formatIssuePath, type SourceEndpoints } from '@poe2/sources'
 import {
+  DAY_PATTERN,
   poe2scoutBackfill,
   poeNinjaBackfill,
   type BackfillSourceName,
@@ -20,12 +21,11 @@ const endpointsOf: Record<BackfillSourceName, SourceEndpoints> = {
 }
 
 const LISTS = new Set(['leagues', 'items'])
-const DAY = /^\d{4}-\d{2}-\d{2}/
 const FIRST_DAY = '2024-12-06'
 
 function calendarDay(time: string): string | undefined {
-  const day = DAY.exec(time)?.[0]
-  if (day === undefined) return undefined
+  const day = time.slice(0, 10)
+  if (!DAY_PATTERN.test(day)) return undefined
   const parsed = new Date(`${day}T00:00:00Z`)
   return !Number.isNaN(parsed.getTime()) &&
     parsed.toISOString().slice(0, 10) === day

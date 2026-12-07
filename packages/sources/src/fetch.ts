@@ -123,7 +123,6 @@ export type RawResponse = {
   body: Buffer
   contentType: string
   fetchedAt: Date
-  url: string
 }
 
 function headerValue(value: string | string[] | undefined): string {
@@ -159,7 +158,6 @@ export async function fetchRaw<
     body: response.body,
     contentType: headerValue(response.headers['content-type']),
     fetchedAt: response.fetchedAt,
-    url: scrubUrl(url),
   }
 }
 

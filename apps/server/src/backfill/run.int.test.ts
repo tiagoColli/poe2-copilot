@@ -64,7 +64,6 @@ const fetch: BackfillFetch = (_source, endpoint, params) => {
     body: bytes,
     contentType: 'application/json; charset=utf-8',
     fetchedAt: new Date(NOON),
-    url: '',
   })
 }
 
