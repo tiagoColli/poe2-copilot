@@ -295,6 +295,43 @@ const again = await store.get(hash)
   reads rows, not the folder: a file with no row, or a `.tmp` left by a
   crash, is not counted.
 
+## Run log
+
+The run log is two tables:
+
+- `ingest_runs`: one row per pg-boss job, and one child row per dataset the
+  job imports (`parent_run_id` set). It holds the trigger (`cron`, `admin`,
+  `cli`, `tool`), who started it, the params, the status, the attempt, when it
+  started, finished and expires, the counts (`fetched`, `upserted`, `deleted`,
+  `skipped`), the source version label, the raw hash, the cost and the error.
+  A retry of the same job resumes its row. `source` and `dataset` are null or
+  non-empty.
+- `ingest_events`: the steps of a run, by time.
+
+Stored statuses are `running`, `succeeded`, `failed` and `expired`.
+`abandoned` is never stored: a `running` run whose `expires_at` has passed is
+shown as `abandoned` (its process died). The queries compute it from the `now`
+you pass:
+
+```ts
+import { getRun, runHealth, runsBetween } from '@poe2/db'
+
+const now = new Date()
+await runHealth(db, { now, job: 'noop' }) // last run, last success, failures in a row
+await runsBetween(db, { from, to, now, status: 'failed' }) // newest first
+await getRun(db, id, now) // the run, its events and its child runs
+```
+
+`createRunStore(db)` writes the rows. It stores what it is given and redacts
+nothing: pass params, event data, messages and errors through a `Redactor`
+from `@poe2/core` first. Unit tests use the memory store from
+`@poe2/db/run-store-testing`; both pass the suite in
+`@poe2/db/run-store-contract`.
+
+`EVENT_RETENTION_DAYS` (30) is how long events are meant to be kept;
+`purgeRunEvents(db, before)` deletes the events older than `before`. Runs are
+never deleted.
+
 ## Migrations
 
 Migrations run only when you ask. The server never runs them on start.

@@ -31,6 +31,18 @@ export {
   type RawStoreOptions,
   type RawStoreUsage,
 } from './raw-store.ts'
+export {
+  EVENT_RETENTION_DAYS,
+  getRun,
+  purgeRunEvents,
+  runHealth,
+  runsBetween,
+  type RunHealth,
+  type RunsBetweenOptions,
+  type RunView,
+  type RunWithDetails,
+  type ShownStatus,
+} from './ingest-runs.ts'
 export { installJobSchema, JOB_SCHEMA } from './jobs-schema.ts'
 export { migrateDatabase, type MigrateResult } from './migrate.ts'
 export {
@@ -42,14 +54,35 @@ export {
   type LeagueInput,
 } from './reference.ts'
 export {
+  createRunStore,
+  RunLogError,
+  type ChildOpen,
+  type RunClose,
+  type RunCounts,
+  type RunEventInput,
+  type RunEventRecord,
+  type RunOpen,
+  type RunRecord,
+  type RunStore,
+  type StoredRun,
+} from './run-store.ts'
+export {
+  EVENT_LEVELS,
   docChunks,
   docMentions,
   docs,
   gameVersions,
   httpCache,
+  ingestEvents,
+  ingestRuns,
   leagues,
   rawObjects,
   refMods,
+  RUN_STATUSES,
+  RUN_TRIGGERS,
+  type EventLevel,
+  type RunStatus,
+  type RunTrigger,
 } from './schema/index.ts'
 export {
   versionedRefTable,
