@@ -1,5 +1,6 @@
 import { createJobList } from './list.ts'
 import { noop } from './noop.ts'
+import { patchNotes } from './patch-notes/feed-job.ts'
 import { purgeRunEventsJob } from './purge-run-events.ts'
 import { refreshReference } from './refresh-reference.ts'
 
@@ -14,9 +15,12 @@ export {
 } from './define.ts'
 export { createJobList, type JobList } from './list.ts'
 export { noop } from './noop.ts'
+export { patchNotes } from './patch-notes/feed-job.ts'
+export { patchNotesPaste } from './patch-notes/paste-job.ts'
 export { purgeRunEventsJob } from './purge-run-events.ts'
 export { refreshReference } from './refresh-reference.ts'
 export { type RunLog } from './run-log.ts'
+export { runJobOnce, type RunJobOnceOptions } from './run.ts'
 export {
   startJobRunner,
   type JobRunner,
@@ -25,4 +29,9 @@ export {
 export { sendJob } from './send.ts'
 
 // Adding a job: one file in this folder and one entry in this list.
-export const jobs = createJobList([noop, purgeRunEventsJob, refreshReference])
+export const jobs = createJobList([
+  noop,
+  purgeRunEventsJob,
+  refreshReference,
+  patchNotes,
+])

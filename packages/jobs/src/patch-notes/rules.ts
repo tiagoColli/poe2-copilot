@@ -22,6 +22,15 @@ export const ACCEPTED_HOSTS: ReadonlySet<string> = new Set([
  */
 export const FLOOR_THREAD_ID = 3930451
 
+const EARLIEST_NOTE_TIME = Date.parse('2024-12-01T00:00:00Z')
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** A note time from 2024-12-01 (PoE2 early access) up to a day from now. */
+export function isNoteTime(time: Date, now: Date): boolean {
+  const at = time.getTime()
+  return at >= EARLIEST_NOTE_TIME && at <= now.getTime() + DAY_MS
+}
+
 const CONSOLE_WORDS = ['xbox', 'playstation', 'console']
 
 export function isPatchNoteForum(forumId: number, forumName: string): boolean {

@@ -50,7 +50,7 @@ export {
   type UniqueOverview,
   type UniqueType,
 } from './poe-ninja.ts'
-export { adapterDatasets, rawRegistry } from './raw-datasets.ts'
+export { adapterDatasets, manualDatasets, rawRegistry } from './raw-datasets.ts'
 export { repoe, repoeDatasets, type RepoeDataset } from './repoe.ts'
 export {
   createSources,

@@ -6,6 +6,9 @@
     ".": "./src/index.ts",
     "./testing": "./src/test-context.ts"
   },
+  "scripts": {
+    "patch-note:add": "node src/patch-notes/paste-cli.ts"
+  },
   "dependencies": {
     "@poe2/core": "workspace:*",
     "@poe2/db": "workspace:*",

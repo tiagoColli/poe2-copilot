@@ -295,4 +295,15 @@ describe('htmlToMarkdown on the three GGG shapes', () => {
       expect(markdown).not.toContain(gone)
     }
   })
+
+  test('a list of 20,000 items converts in linear time', () => {
+    const items = Array.from(
+      { length: 20_000 },
+      (_, at) => `<li>Item ${String(at)}</li>`,
+    )
+    const started = performance.now()
+    const markdown = htmlToMarkdown(`<ol>${items.join('')}</ol>`)
+    expect(performance.now() - started).toBeLessThan(5_000)
+    expect(markdown.split('\n').at(-1)).toBe('20000. Item 19999')
+  })
 })

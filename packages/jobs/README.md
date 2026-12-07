@@ -183,6 +183,58 @@ shared database waits in its queue until a local worker takes it. Run it on a
 machine with a lasting `RAW_STORE_PATH`. To run it now, send it as in
 [Try it](#try-it), with `refreshReference` in place of `noop`.
 
+## Patch notes
+
+GGG posts the PoE2 patch notes as forum threads. We never request the forum
+(GGG's terms forbid it, and the HTTP client refuses it); the notes come from
+the gggtracker feed or from a person.
+
+**`patch-notes`** (hourly, at minute 17) reads gggtracker's `activity.json`
+newest first and stores each note as a `docs` row of kind `patch_note`
+(source `poe-forum`, key `thread:<thread id>`), chunked by its headings:
+
+- It reads back to 14 days before the last successful run, or to 2026-05-01
+  on the first run, plus 7 more days so it sees a thread's opening post when
+  only a reply is in the window. It stops after 200 pages, or when gggtracker
+  serves the same cursor twice (it answers an unknown cursor with its newest
+  page).
+- A note is the opening post (lowest post id) of a thread in a PoE2
+  patch-notes forum whose title starts with a version (`0.5.5 Patch Notes`,
+  `0.5.5h Patch Notes`, `0.5.5 Hotfix 10`, `Content Update 0.5.0 — …`).
+  Replies, PoE1 notes, console forums, `Server Maintenance` and threads opened
+  before 2026-05-01 are skipped.
+- `<version> Patch Notes` and `Content Update <version>` create or confirm
+  that version's release date at the post time. Letter patches, hotfixes,
+  restarts and maintenance only link to a version already stored; when it is
+  missing the note is stored without one and the run warns. A confirmed date
+  that would break version order is refused: the note is still stored and the
+  run fails naming the version; fix the date with `pnpm game-version:set`.
+- Every page goes to the raw store (`gggtracker` / `activity`). A run that
+  finds nothing new writes no `docs` row. A failed page fails the run before
+  anything is stored. One attempt per run; the next hour is the retry.
+
+**`pnpm patch-note:add`** stores a note by hand, for one the feed missed or
+is too late for:
+
+```
+pnpm patch-note:add --url https://www.pathofexile.com/forum/view-thread/<id> \
+  --title "0.5.5h Patch Notes" --date 2026-11-17T15:23:33-08:00 --file note.html
+```
+
+- `--url` is the thread URL (not a `view-post` URL): the note shares its row
+  with the feed's. `--file` is `.html` (as copied from the page) or `.md`, at
+  most 1 MB; a relative path starts where you ran `pnpm`.
+- `--date` with a time confirms a release date like the feed; a date alone
+  (`2026-12-11`) gives an estimated one, which the feed's post time confirms
+  later.
+- A note the feed already stored is refused unless you pass `--replace`; the
+  feed then leaves your text alone, and a later paste of the thread keeps
+  that pin. Without `--replace` the feed replaces a pasted note with its own
+  text when it sees the thread.
+- It runs in this process, against `DATABASE_URL` and the raw store under
+  `RAW_STORE_PATH`, with no worker, no queue and no network request. The run
+  is logged as job `patch-notes-paste` with trigger `cli`.
+
 ## Run the worker
 
 ```
