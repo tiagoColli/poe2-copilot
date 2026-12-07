@@ -346,6 +346,7 @@ export function createRedactor(
         return UNREDACTABLE
       }
       if (rule === 'count') {
+        if (value === undefined || value === null) return value
         return typeof value === 'number' && Number.isFinite(value)
           ? value
           : REDACTED

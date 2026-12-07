@@ -807,6 +807,31 @@ describe('values that are not plain objects', () => {
     ])
   })
 
+  test('a Map key keeps the key-name rule when scrubbing the key hides the name', () => {
+    const secret = 'my-secret-pin-7c1e'
+    const r = createRedactor({ PIN: secret })
+    expect(
+      r.value(
+        new Map<unknown, unknown>([
+          [1, 'x'],
+          [secret, { pin: 1234 }],
+          ['https://u:password@h.test/', 43],
+        ]),
+      ),
+    ).toEqual([
+      [1, 'x'],
+      ['[REDACTED]', '[REDACTED]'],
+      ['https://h.test/', '[REDACTED]'],
+    ])
+  })
+
+  test('a token count of null or undefined is kept as it was', () => {
+    const r = createRedactor({})
+    expect(r.value({ inputTokens: null, outputTokens: undefined })).toEqual({
+      inputTokens: null,
+    })
+  })
+
   test('a __proto__ key is kept as a field', () => {
     const r = createRedactor({})
     const input = JSON.parse('{"__proto__":{"x":1},"y":2}') as unknown
