@@ -1,0 +1,29 @@
+[
+  {
+    "hash": "WEiUEN1455IDDz_xc8ZPc5bSwTuqnVbAf4yy6LYGqcE",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://repoe-fork.github.io/poe2/augments.min.json",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Thu, 19 Nov 2026 02:15:00 GMT",
+            "etag": "\"6afe5ba4-3255a\"",
+            "cache-control": "max-age=600",
+            "age": "0"
+          },
+          "body": "eyJNZXRhZGF0YS9JdGVtcy9Tb3VsQ29yZXMvQW1hbmFtdXNHYXplIjp7ImNhdGVnb3JpZXMiOnsiQm9keSBBcm1vdXIiOnsic3RhdF90ZXh0IjpbIisyIHRvIFtBcm1vdXJdIHBlciAxIFtTcGlyaXRdIl0sInN0YXRzIjpbeyJpZCI6ImFybW91cl8rX3Blcl8xX3NwaXJpdCIsImxvY2FsIjpmYWxzZX1dLCJ0YXJnZXQiOlsiQm9keSBBcm1vdXJzIl19LCJCb290cyI6eyJzdGF0X3RleHQiOlsiMSUgaW5jcmVhc2VkIE1vdmVtZW50IFNwZWVkIHBlciAxNSBbU3Bpcml0XSwgdXAgdG8gYSBtYXhpbXVtIG9mIDQwJVxuT3RoZXIgTW9kaWZpZXJzIHRvIE1vdmVtZW50IFNwZWVkIGV4Y2VwdCBmb3IgU3ByaW50aW5nIGRvIG5vdCBhcHBseSJdLCJzdGF0cyI6W3siaWQiOiJhYnlzc19zb2NrZXRhYmxlX21vdmVtZW50X3NwZWVkX2lzX29ubHlfYmFzZV8rJV9wZXJfMTVfc3Bpcml0X3VwX3RvXys0MCUiLCJsb2NhbCI6ZmFsc2V9XSwidGFyZ2V0IjpbIkJvb3RzIl19LCJIZWxtZXQiOnsic3RhdF90ZXh0IjpbIlJlbW92ZSBhIFtEYW1hZ2luZ0FpbG1lbnRzfERhbWFnaW5nIEFpbG1lbnRdIHdoZW4geW91IHVzZSBhIFtDb21tYW5kXSBTa2lsbCJdLCJzdGF0cyI6W3siaWQiOiJyZW1vdmVfZGFtYWdpbmdfYWlsbWVudF9vbl91c2luZ19jb21tYW5kX3NraWxsIiwibG9jYWwiOmZhbHNlfV0sInRhcmdldCI6WyJIZWxtZXRzIl19fSwibGltaXQiOiIxIFtBbmNpZW50fEFuY2llbnQgQXVnbWVudF0iLCJyZXF1aXJlZF9sZXZlbCI6NjAsInR5cGVfaWQiOiJBYnlzc2FsRXllIiwidHlwZV9uYW1lIjoiW0FieXNzYWxFeWV8QWJ5c3NhbCBFeWVdIn0sIk1ldGFkYXRhL0l0ZW1zL1NvdWxDb3Jlcy9BdWdtZW50QW5vaW50Ijp7ImNhdGVnb3JpZXMiOnsiSGVsbWV0Ijp7InN0YXRfdGV4dCI6WyJbUmF2ZW5Ub3VjaGVkfFJhdmVuLVRvdWNoZWRdIl0sInN0YXRzIjpbeyJpZCI6ImxvY2FsX2l0ZW1fY2FuX2JlX2luc3RpbGxlZCIsImxvY2FsIjp0cnVlfV0sInRhcmdldCI6WyJIZWxtZXRzIl19fSwibGltaXQiOiIxIiwicmVxdWlyZWRfbGV2ZWwiOjYwLCJ0eXBlX2lkIjoiQ29uZ2VhbGVkTWlzdCIsInR5cGVfbmFtZSI6IltDb25nZWFsZWRNaXN0fENvbmdlYWxlZCBNaXN0XSJ9fQ==",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T02:24:27.586Z"
+    }
+  }
+]
