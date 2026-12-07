@@ -129,18 +129,22 @@ describe('job control: the lazy pg-boss', () => {
     expect((error as Error).message).toBe(want)
   })
 
-  test('B5 a pg-boss error is logged as job control error and not thrown', async () => {
+  test('B5 a pg-boss error is logged as job control error, scrubbed, and not thrown', async () => {
     startResults = [new Error('stop here')]
-    const c = control()
+    const c = control({
+      redactor: createRedactor({ DATABASE_URL: 'postgres://u:pw-9f2c@h/db' }),
+    })
     await c.start('plain', {}, null).catch(() => undefined)
     expect(() =>
-      built[0]?.emit('error', new Error('lost connection')),
+      built[0]?.emit(
+        'error',
+        new Error('lost connection to postgres://u:pw-9f2c@h/db'),
+      ),
     ).not.toThrow()
     const line = out.lines().find(l => l.msg === 'job control error')
-    expect(line).toMatchObject({
-      level: 50,
-      err: { message: 'lost connection' },
-    })
+    expect(line).toMatchObject({ level: 50 })
+    expect(JSON.stringify(line)).toContain('lost connection to')
+    expect(JSON.stringify(line)).not.toContain('pw-9f2c')
   })
 
   test('B6 close twice stops pg-boss once', async () => {

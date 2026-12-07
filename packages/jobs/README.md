@@ -318,10 +318,13 @@ pnpm job status <run id>
 ```
 
 `pnpm job run` checks the params against the job's schema, refuses a key the
-schema does not name, writes a `queued` run (trigger `cli`, started by
+schema does not name and a string holding a NUL byte or a lone surrogate
+(Postgres cannot store either), writes a `queued` run (trigger `cli`, started by
 `$USER`) and sends the pg-boss job in one transaction, then prints the run
 id at once. The worker that takes the job runs it; until then
-`pnpm job status` says no worker has taken it yet. The CLI talks to
+`pnpm job status` says no worker has taken it yet. A queued run whose
+pg-boss job is gone (failed before any worker opened it, or deleted) shows as
+`abandoned`. The CLI talks to
 `DATABASE_URL` from `.env` and prints its host: run the local worker
 (`pnpm worker`), or use `ENV_FILE=.env.shared` to start a job on the hosted
 worker's database.
@@ -337,8 +340,8 @@ check.
 - A chat job (`chat: true`) takes ids or URLs as params, never free text, and
   its params are flat: no nested objects. Chat tools start it with trigger
   `tool`.
-- The first start after a deploy that adds a job fails with "the worker has
-  not registered job X yet" until the worker restarts.
+- The first start after a deploy that adds a job is refused (`queue_missing`:
+  "the worker has not registered job X yet") until the worker restarts.
 
 ## Database
 

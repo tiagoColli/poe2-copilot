@@ -30,7 +30,11 @@ const noop = defineJob({
 const video = defineJob({
   name: 'video',
   description: 'video',
-  data: z.object({ id: z.string(), token: z.string().optional() }),
+  data: z.object({
+    id: z.string(),
+    token: z.string().optional(),
+    note: z.string().optional(),
+  }),
   source: 'youtube',
   dataset: 'summary',
   chat: true,
@@ -137,6 +141,26 @@ describe('planStart: the key', () => {
 })
 
 describe('planStart: refusals', () => {
+  test.each([
+    ['a NUL byte', 'a\u0000b'],
+    ['a lone surrogate', 'a\uDC00b'],
+  ])(
+    'K18 a param holding %s is refused as invalid params, naming the field',
+    (_, bad) => {
+      const r = refused('video', { id: 'a', note: bad })
+      expect(r).toEqual({
+        refused: 'invalid_params',
+        message: 'invalid params for job video',
+        issues: [
+          {
+            path: ['note'],
+            message: 'not valid text (NUL or a lone surrogate)',
+          },
+        ],
+      })
+    },
+  )
+
   test('K5 params that fail the schema are refused with zod issues', () => {
     const r = refused('video', { id: 3 })
     expect(r).toMatchObject({
@@ -149,9 +173,9 @@ describe('planStart: refusals', () => {
   })
 
   test('K6 an unknown top-level key is refused', () => {
-    const r = refused('video', { id: 'x', note: 'text' })
+    const r = refused('video', { id: 'x', extra: 'text' })
     expect(r.refused).toBe('invalid_params')
-    expect(r.issues?.[0]?.message).toMatch(/note/)
+    expect(r.issues?.[0]?.message).toMatch(/extra/)
   })
 
   test('K7 a job that writes no run log cannot start on demand', () => {
@@ -185,6 +209,8 @@ describe('planStart: refusals', () => {
       },
       /no id/,
     ],
+    ['holding a NUL', () => 'a\u0000b', /it is not valid text/],
+    ['holding a lone surrogate', () => 'a\uD800b', /it is not valid text/],
   ])('K9 a runKey that is %s is a bad_run_key naming the job', (_, fn, why) => {
     const list = createJobList([keyed(fn)])
     const r = refused('keyed', { id: 'a' }, {}, list)
@@ -226,10 +252,10 @@ describe('planStart: who and what', () => {
     expect(p.queue.startedBy).toBeNull()
   })
 
-  test('K13 the queued params are redacted, the pg-boss data keeps them as given', () => {
-    const p = plan('video', { id: 'a', token: 'sekrit-value-123' })
-    expect(JSON.stringify(p.queue.params)).not.toContain('sekrit-value-123')
-    expect(p.data).toMatchObject({ id: 'a', token: 'sekrit-value-123' })
+  test('K13 a secret in a renamed field is redacted in the queued params, the pg-boss data keeps it as given', () => {
+    const p = plan('video', { id: 'a', note: 'sekrit-value-123' })
+    expect(p.queue.params).toEqual({ id: 'a', note: '[REDACTED]' })
+    expect(p.data).toMatchObject({ id: 'a', note: 'sekrit-value-123' })
   })
 
   test('K14 undefined params are {}', () => {

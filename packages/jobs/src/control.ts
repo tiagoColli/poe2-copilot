@@ -1,6 +1,7 @@
 import type { Logger, Redactor } from '@poe2/core'
 import {
   getRun,
+  isJobLive,
   JOB_SCHEMA,
   type Db,
   type RunTrigger,
@@ -16,7 +17,7 @@ import {
   type StartRefusal,
   type StartScope,
 } from './start-plan.ts'
-import { startJob, type StartedRun } from './start.ts'
+import { JobQueueMissing, startJob, type StartedRun } from './start.ts'
 
 export type StartResult = StartedRun | StartRefusal
 
@@ -25,7 +26,10 @@ export type RunStatusView = RunWithDetails & { waitingForWorker: boolean }
 export type JobControl = {
   list(): JobInfo[]
   start(name: string, params: unknown, by: string | null): Promise<StartResult>
-  status(runId: string): Promise<RunStatusView | undefined>
+  status(
+    runId: string,
+    options?: { eventLimit?: number },
+  ): Promise<RunStatusView | undefined>
   close(): Promise<void>
 }
 
@@ -103,14 +107,35 @@ export function createJobControl({
       })
       if (isRefusal(plan)) return plan
       const boss = await ready()
-      return startJob({ pool, boss, plan, bossSchema })
+      try {
+        return await startJob({ pool, boss, plan, bossSchema })
+      } catch (error) {
+        if (!(error instanceof JobQueueMissing)) throw error
+        return { refused: 'queue_missing', message: error.message }
+      }
     },
 
-    async status(runId) {
+    async status(runId, { eventLimit } = {}) {
       if (!UUID.test(runId)) return undefined
-      const found = await getRun(db, runId, now())
+      const found = await getRun(
+        db,
+        runId,
+        now(),
+        eventLimit === undefined ? {} : { eventLimit },
+      )
       if (found === undefined) return undefined
-      return { ...found, waitingForWorker: found.run.status === 'queued' }
+      const { run } = found
+      if (run.status !== 'queued') return { ...found, waitingForWorker: false }
+      const live =
+        run.jobId !== null &&
+        (await isJobLive(db, { name: run.job, jobId: run.jobId, bossSchema }))
+      return live
+        ? { ...found, waitingForWorker: true }
+        : {
+            ...found,
+            run: { ...run, status: 'abandoned' },
+            waitingForWorker: false,
+          }
     },
 
     close() {

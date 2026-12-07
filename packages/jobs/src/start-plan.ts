@@ -11,7 +11,12 @@ export type StartScope = 'all' | 'chat'
 export type StartIssue = { path: PropertyKey[]; message: string }
 
 export type StartRefusal = {
-  refused: 'unknown_job' | 'not_on_demand' | 'invalid_params' | 'bad_run_key'
+  refused:
+    | 'unknown_job'
+    | 'not_on_demand'
+    | 'invalid_params'
+    | 'bad_run_key'
+    | 'queue_missing'
   message: string
   issues?: StartIssue[]
 }
@@ -54,6 +59,27 @@ export function cleanStartedBy(by: string | null): string | null {
   return out === '' ? null : out
 }
 
+function isText(value: string): boolean {
+  return value.isWellFormed() && !value.includes('\u0000')
+}
+
+function badText(value: unknown, path: PropertyKey[] = []): StartIssue[] {
+  if (typeof value === 'string') {
+    return isText(value)
+      ? []
+      : [{ path, message: 'not valid text (NUL or a lone surrogate)' }]
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((item: unknown, i) => badText(item, [...path, i]))
+  }
+  if (isRecord(value)) {
+    return Object.entries(value).flatMap(([key, item]) =>
+      badText(item, [...path, key]),
+    )
+  }
+  return []
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -71,6 +97,7 @@ function runKeyOf(job: Job, data: JobData): string | null | StartRefusal {
     return bad(error instanceof Error ? error.message : String(error))
   }
   if (typeof key !== 'string' || key === '') return bad('it is empty')
+  if (!isText(key)) return bad('it is not valid text')
   if (key.length > MAX_RUN_KEY_LENGTH) {
     return bad(`it is longer than ${String(MAX_RUN_KEY_LENGTH)} characters`)
   }
@@ -101,6 +128,14 @@ export function planStart(
       message: issue.message,
     }))
     return refusal('invalid_params', `invalid params for job ${name}`, issues)
+  }
+  const textIssues = badText(given)
+  if (textIssues.length > 0) {
+    return refusal(
+      'invalid_params',
+      `invalid params for job ${name}`,
+      textIssues,
+    )
   }
   const fields = isRecord(given) ? given : {}
   const runKey = runKeyOf(job, parsed.data)

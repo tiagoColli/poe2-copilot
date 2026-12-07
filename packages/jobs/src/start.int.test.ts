@@ -26,7 +26,7 @@ import {
 } from './control.ts'
 import { defineJob } from './define.ts'
 import { createJobList } from './list.ts'
-import { JobQueueMissing } from './start.ts'
+import { isRefusal, planStart } from './start-plan.ts'
 
 loadEnvFile(process.env)
 const config = loadDatabaseConfig(process.env)
@@ -118,8 +118,10 @@ function wrappedBoss(
     real: PgBoss,
     ...args: Parameters<PgBoss['send']>
   ) => ReturnType<PgBoss['send']>,
+  seen: ConstructorOptions[] = [],
 ) {
   return (options: ConstructorOptions): ControlBoss => {
+    seen.push(options)
     const real = new PgBoss(options)
     return {
       start: () => real.start(),
@@ -211,19 +213,58 @@ describe('startJob through the job control', () => {
     expect(await bossJobs()).toHaveLength(1)
   })
 
-  test('X4 two starts at once from two controls enqueue one job', async () => {
-    const [a, b] = await Promise.all([
-      control().start('feed', {}, null),
-      control().start('feed', {}, null),
-    ])
+  test('X4 two starts at once from two controls wait on one lock and enqueue one job', async () => {
+    const lockPlan = planStart(
+      jobs,
+      'feed',
+      {},
+      {
+        trigger: 'cli',
+        by: null,
+        scope: 'all',
+        now: new Date(),
+        redactor: createRedactor({}),
+      },
+    )
+    if (isRefusal(lockPlan)) throw new Error('feed refused')
+    const lock = `job-start:${lockPlan.lockKey}`
+    const holder = await pool.connect()
+    try {
+      await holder.query('select pg_advisory_lock(hashtextextended($1, 0))', [
+        lock,
+      ])
+      const both = Promise.all([
+        control().start('feed', {}, null),
+        control().start('feed', {}, null),
+      ])
+      await vi.waitFor(
+        async () => {
+          const { rows } = await pool.query<{ waiting: number }>(
+            `select count(*)::int as waiting from pg_locks
+             where locktype = 'advisory' and not granted
+               and ((classid::bigint << 32) | objid::bigint)
+                 = hashtextextended($1, 0)`,
+            [lock],
+          )
+          expect(rows[0]?.waiting).toBe(2)
+        },
+        { timeout: 10_000, interval: 50 },
+      )
+      await holder.query('select pg_advisory_unlock(hashtextextended($1, 0))', [
+        lock,
+      ])
+      const [a, b] = await both
 
-    expect(started(a).runId).toBe(started(b).runId)
-    expect([started(a).started, started(b).started].sort()).toEqual([
-      false,
-      true,
-    ])
-    expect(await runs()).toHaveLength(1)
-    expect(await bossJobs()).toHaveLength(1)
+      expect(started(a).runId).toBe(started(b).runId)
+      expect([started(a).started, started(b).started].sort()).toEqual([
+        false,
+        true,
+      ])
+      expect(await runs()).toHaveLength(1)
+      expect(await bossJobs()).toHaveLength(1)
+    } finally {
+      holder.release()
+    }
   })
 
   test('X5 a start with a different runKey enqueues a new run', async () => {
@@ -236,16 +277,14 @@ describe('startJob through the job control', () => {
     expect(await bossJobs()).toHaveLength(2)
   })
 
-  test('X6 a job whose queue does not exist throws JobQueueMissing and writes no run', async () => {
-    const error: unknown = await control()
-      .start('unregistered', {}, null)
-      .catch((e: unknown) => e)
-
-    expect(error).toBeInstanceOf(JobQueueMissing)
-    expect((error as Error).message).toBe(
-      'the worker has not registered job unregistered yet: restart or deploy the worker',
-    )
+  test('X6 a job whose queue does not exist is refused as queue_missing and writes no run', async () => {
+    expect(await control().start('unregistered', {}, null)).toEqual({
+      refused: 'queue_missing',
+      message:
+        'the worker has not registered job unregistered yet: restart or deploy the worker',
+    })
     expect(await runs()).toEqual([])
+    expect(await bossJobs()).toEqual([])
   })
 
   test('X7 a send that fails after writing rolls back the run and the job', async () => {
@@ -303,7 +342,7 @@ describe('startJob through the job control', () => {
     })
   })
 
-  test('X10 a run that pg-boss no longer holds does not block a new start', async () => {
+  test('X12 a run that pg-boss no longer holds does not block a new start', async () => {
     const c = control()
     const first = started(await c.start('feed', {}, null))
     await admin.deleteJob('feed', first.jobId)
@@ -311,5 +350,47 @@ describe('startJob through the job control', () => {
     const second = started(await c.start('feed', {}, null))
     expect(second.started).toBe(true)
     expect(second.runId).not.toBe(first.runId)
+  })
+
+  test('X10 the control runs pg-boss over the given pool: no pool of its own, and a rolled-back send leaves no job', async () => {
+    const seen: ConstructorOptions[] = []
+    const c = control({
+      createBoss: wrappedBoss(async (real, ...args) => {
+        await real.send(...args)
+        throw new Error('send broke')
+      }, seen),
+    })
+
+    await expect(c.start('feed', {}, null)).rejects.toThrow('send broke')
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.db).toBeDefined()
+    expect(seen[0]?.connectionString).toBeUndefined()
+    expect(await bossJobs()).toEqual([])
+  })
+
+  test('X13 status of a queued run whose pg-boss job is gone shows abandoned, not waiting for a worker', async () => {
+    const c = control()
+    const run = started(await c.start('feed', {}, null))
+    await admin.deleteJob('feed', run.jobId)
+
+    const status = await c.status(run.runId)
+    expect(status?.run.status).toBe('abandoned')
+    expect(status?.waitingForWorker).toBe(false)
+  })
+
+  test('X14 status with eventLimit passes it to the run log', async () => {
+    const c = control()
+    const run = started(await c.start('feed', {}, null))
+    for (const message of ['one', 'two', 'three']) {
+      await pool.query(
+        `insert into ingest_events (run_id, time, level, step, message)
+         values ($1, now(), 'info', 's', $2)`,
+        [run.runId, message],
+      )
+    }
+
+    const status = await c.status(run.runId, { eventLimit: 2 })
+    expect(status?.events.map(e => e.message)).toEqual(['two', 'three'])
+    expect(status?.eventCount).toBe(3)
   })
 })
