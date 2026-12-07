@@ -3,7 +3,7 @@ import { PgBoss } from 'pg-boss'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import type { Db } from './client.ts'
 import { installJobSchema } from './jobs-schema.ts'
-import { findActiveRun, type ActiveRunKey } from './open-runs.ts'
+import { findActiveRun, isJobLive, type ActiveRunKey } from './open-runs.ts'
 import { ingestRuns } from './schema/index.ts'
 import { randomName, testConfig, testDatabaseUrl } from './test-databases.ts'
 import { createTestDb, withRollback } from './testing.ts'
@@ -285,4 +285,35 @@ describe('findActiveRun', () => {
       })
     })
   })
+
+  test('F15 pg-boss job states are the ones the active rule was written for', async () => {
+    const { rows } = await handle.pool.query<{ state: string }>(
+      `select unnest(enum_range(null::"${bossSchema}".job_state))::text as state`,
+    )
+    expect(rows.map(r => r.state)).toEqual([
+      'created',
+      'retry',
+      'active',
+      'completed',
+      'cancelled',
+      'failed',
+    ])
+  })
+
+  test.each([
+    ['created', true],
+    ['retry', true],
+    ['active', true],
+    ['failed', false],
+    ['completed', false],
+    ['gone', false],
+  ] as const)(
+    'F16 isJobLive of a %s pg-boss job is %s',
+    async (state, live) => {
+      const job = await bossJob(state)
+      expect(
+        await isJobLive(db, { name: job.name, jobId: job.id, bossSchema }),
+      ).toBe(live)
+    },
+  )
 })

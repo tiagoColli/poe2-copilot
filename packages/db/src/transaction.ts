@@ -20,6 +20,10 @@ export async function withClientTransaction<T>(
 ): Promise<T> {
   const client = await pool.connect()
   let broken: Error | undefined
+  const onError = (error: Error) => {
+    broken ??= error
+  }
+  client.on('error', onError)
   try {
     await client.query('BEGIN')
     const db = drizzle({ client, schema, casing })
@@ -31,10 +35,11 @@ export async function withClientTransaction<T>(
     return result
   } catch (error) {
     await client.query('ROLLBACK').catch((rollbackError: unknown) => {
-      broken = asError(rollbackError)
+      broken ??= asError(rollbackError)
     })
     throw error
   } finally {
     client.release(broken)
+    client.off('error', onError)
   }
 }

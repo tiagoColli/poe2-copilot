@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
-import { afterAll, describe, expect, test } from 'vitest'
+import type pg from 'pg'
+import { afterAll, describe, expect, test, vi } from 'vitest'
 import { createDb } from './client.ts'
 import { ingestRuns } from './schema/index.ts'
 import { testDatabaseUrl } from './test-databases.ts'
@@ -12,6 +13,14 @@ const { db, pool } = handle
 afterAll(async () => {
   await handle.close()
 })
+
+function holdNextClient(): () => pg.PoolClient | undefined {
+  let held: pg.PoolClient | undefined
+  pool.once('acquire', (client: pg.PoolClient) => {
+    held = client
+  })
+  return () => held
+}
 
 async function insertRun(tx: typeof db, jobId: string): Promise<void> {
   await tx.insert(ingestRuns).values({
@@ -101,5 +110,33 @@ describe('withClientTransaction', () => {
     )
     expect(after).not.toBe(pid)
     expect(pool.idleCount).toBe(pool.totalCount)
+  })
+
+  test('T5 a connection error while the client is held is caught and drops the client', async () => {
+    const held = holdNextClient()
+    const removed: unknown[] = []
+    const onRemove = (client: unknown) => removed.push(client)
+    pool.on('remove', onRemove)
+    const lost = new Error('connection lost')
+
+    await withClientTransaction(pool, () => {
+      expect(() => held()?.emit('error', lost)).not.toThrow()
+      return Promise.resolve()
+    })
+
+    await vi.waitFor(() => {
+      expect(removed).toContain(held())
+    })
+    pool.off('remove', onRemove)
+    expect(pool.idleCount).toBe(pool.totalCount)
+  })
+
+  test('T6 a released client keeps only the pool error listener', async () => {
+    const held = holdNextClient()
+    const before = await withClientTransaction(pool, () =>
+      Promise.resolve(held()?.listenerCount('error')),
+    )
+    expect(before).toBe(1)
+    expect(held()?.listenerCount('error')).toBe(1)
   })
 })

@@ -42,7 +42,9 @@ export type RunHealth = {
 
 export type RunWithDetails = {
   run: RunView
+  /** Oldest first; with `eventLimit`, only the newest that many. */
   events: RunEventRecord[]
+  eventCount: number
   children: RunView[]
 }
 
@@ -198,23 +200,33 @@ export async function getRun(
   db: Db,
   id: string,
   now: Date,
+  { eventLimit }: { eventLimit?: number } = {},
 ): Promise<RunWithDetails | undefined> {
   const [run] = await db
     .select(viewColumns(now))
     .from(ingestRuns)
     .where(eq(ingestRuns.id, id))
   if (run === undefined) return undefined
-  const events = await db
+  const newestFirst = db
     .select(eventColumns)
     .from(ingestEvents)
     .where(eq(ingestEvents.runId, id))
-    .orderBy(asc(ingestEvents.time), asc(ingestEvents.id))
+    .orderBy(desc(ingestEvents.time), desc(ingestEvents.id))
+  const events = (
+    await (eventLimit === undefined
+      ? newestFirst
+      : newestFirst.limit(eventLimit))
+  ).reverse()
+  const eventCount =
+    eventLimit === undefined || events.length < eventLimit
+      ? events.length
+      : await db.$count(ingestEvents, eq(ingestEvents.runId, id))
   const children = await db
     .select(viewColumns(now))
     .from(ingestRuns)
     .where(eq(ingestRuns.parentRunId, id))
     .orderBy(asc(ingestRuns.startedAt), asc(ingestRuns.id))
-  return { run, events, children }
+  return { run, events, eventCount, children }
 }
 
 export async function purgeRunEvents(db: Db, before: Date): Promise<number> {

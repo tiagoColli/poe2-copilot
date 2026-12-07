@@ -63,6 +63,7 @@ export {
 } from './leagues.ts'
 export {
   findActiveRun,
+  isJobLive,
   type ActiveRun,
   type ActiveRunKey,
 } from './open-runs.ts'

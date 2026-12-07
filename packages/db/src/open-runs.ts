@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import type { Db } from './client.ts'
 import { ingestRuns } from './schema/index.ts'
 
@@ -10,6 +10,26 @@ export type ActiveRunKey = {
 }
 
 export type ActiveRun = { runId: string; jobId: string }
+
+function liveJob(bossSchema: string, name: SQL, jobId: SQL): SQL {
+  return sql`select 1 from ${sql.identifier(bossSchema)}.job j
+    where j.name = ${name} and j.id = ${jobId}
+      and j.state in ('created', 'retry', 'active')`
+}
+
+export async function isJobLive(
+  db: Db,
+  {
+    name,
+    jobId,
+    bossSchema,
+  }: { name: string; jobId: string; bossSchema: string },
+): Promise<boolean> {
+  const result = await db.execute<{ live: boolean }>(
+    sql`select exists (${liveJob(bossSchema, sql`${name}`, sql`${jobId}::uuid`)}) as live`,
+  )
+  return result.rows[0]?.live === true
+}
 
 export async function findActiveRun(
   db: Db,
@@ -32,11 +52,7 @@ export async function findActiveRun(
       ${byName}
       and coalesce(r.run_key, '') = coalesce(${key.runKey}::text, '')
       and (
-        exists (
-          select 1 from ${sql.identifier(bossSchema)}.job j
-          where j.name = r.job and j.id = r.job_id
-            and j.state in ('created', 'retry', 'active')
-        )
+        exists (${liveJob(bossSchema, sql`r.job`, sql`r.job_id`)})
         or (r.status = 'running' and r.expires_at > ${now}::timestamptz)
       )
     order by r.started_at desc, r.id desc

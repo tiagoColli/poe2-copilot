@@ -447,6 +447,7 @@ const now = new Date()
 await runHealth(db, { now, job: 'noop' }) // last run, last success, failures in a row
 await runsBetween(db, { from, to, now, status: 'failed' }) // newest first
 await getRun(db, id, now) // the run, its events and its child runs
+await getRun(db, id, now, { eventLimit: 50 }) // only the newest 50 events; eventCount has them all
 ```
 
 `createRunStore(db)` writes the rows. It stores what it is given and redacts
@@ -462,11 +463,15 @@ dataset and `run_key` (the job name when the job has neither source nor
 dataset) that are not `succeeded`, and keeps one that pg-boss still holds
 (`created`, `retry` or `active`) or that is `running` and not past
 `expires_at`; the newest wins. It joins `<bossSchema>.job`, so pg-boss stays
-pinned to a version whose job table has that shape.
+pinned to a version whose job table has that shape (a test fails when its
+`job_state` values change). `isJobLive(db, { name, jobId, bossSchema })` asks
+the same of one pg-boss job.
 
 `withClientTransaction(pool, ({ db, executor }) => …)` runs one transaction on
 one pooled client, with a Drizzle `db` and a pg-boss `executor` over the same
-connection, so a row and a pg-boss job commit or roll back together.
+connection, so a row and a pg-boss job commit or roll back together. A
+connection error while the client is held drops the client instead of
+crashing the process.
 
 `EVENT_RETENTION_DAYS` (30) is how long events are meant to be kept;
 `purgeRunEvents(db, before)` deletes the events older than `before`. Runs are

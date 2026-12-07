@@ -543,6 +543,22 @@ describe('getRun', () => {
     })
   })
 
+  test('getRun with eventLimit keeps the newest events in order and counts them all', async () => {
+    await withRollback(db, async tx => {
+      const run = await insertRun(tx, 'ok', { startedAt: at(60) })
+      await insertEvent(tx, run, at(61), 'one')
+      const e2 = await insertEvent(tx, run, at(62), 'two')
+      const e3 = await insertEvent(tx, run, at(62), 'three')
+      const e4 = await insertEvent(tx, run, at(63), 'four')
+
+      const found = await getRun(tx, run, NOW, { eventLimit: 3 })
+
+      expect(found?.events.map(e => e.id)).toEqual([e2, e3, e4])
+      expect(found?.eventCount).toBe(4)
+      expect((await getRun(tx, run, NOW))?.eventCount).toBe(4)
+    })
+  })
+
   test('getRun of an unknown id returns undefined', async () => {
     await withRollback(db, async tx => {
       expect(await getRun(tx, randomUUID(), NOW)).toBeUndefined()
