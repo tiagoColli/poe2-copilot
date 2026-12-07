@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -184,6 +191,53 @@ describe('runRecord', () => {
     expect(await readFile(at('s/flaky.json'), 'utf8')).toBe(OLD)
     expect(errors).toEqual([
       's flaky (s/flaky.json): not saved: recorded 2 responses (503, 200)',
+    ])
+  })
+
+  test("an entry's scrub rewrites the saved response body", async () => {
+    const adapter = source('scrubbed', ['list'])
+    const scrubbedRows = '[{"id":"stand-in"}]'
+    const entry = recordEntry(adapter, 'list', {}, 'scrubbed/list.json', {
+      scrub: body => {
+        expect(body.toString()).toBe(ROWS)
+        return Buffer.from(scrubbedRows)
+      },
+    })
+    expect(await run([entry])).toBe(0)
+    const stored = (await parsed('scrubbed/list.json')) as {
+      snapshot: { responses: { body: string }[] }
+    }[]
+    const bodies = stored.flatMap(each =>
+      each.snapshot.responses.map(response =>
+        Buffer.from(response.body, 'base64').toString(),
+      ),
+    )
+    expect(bodies).toEqual([scrubbedRows])
+    expect(snapshotFileProblems(stored)).toEqual([])
+    const { http, close } = await replayClient(at('scrubbed/list.json'), {
+      adapters: [adapter],
+    })
+    try {
+      const { data } = await fetchSource(http, adapter, 'list', {})
+      expect(data).toEqual([{ id: 'stand-in' }])
+    } finally {
+      await close()
+    }
+  })
+
+  test('a scrub that throws keeps the earlier fixture and leaves no unscrubbed file', async () => {
+    const adapter = source('scrubbed', ['list'])
+    await putOld('scrubbed/list.json')
+    const entry = recordEntry(adapter, 'list', {}, 'scrubbed/list.json', {
+      scrub: () => {
+        throw new Error('not a page')
+      },
+    })
+    expect(await run([entry])).toBe(1)
+    expect(await readFile(at('scrubbed/list.json'), 'utf8')).toBe(OLD)
+    expect(await readdir(at('scrubbed'))).toEqual(['list.json'])
+    expect(errors).toEqual([
+      'scrubbed list (scrubbed/list.json): not saved: not a page',
     ])
   })
 

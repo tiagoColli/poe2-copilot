@@ -1,0 +1,197 @@
+{
+  "activity": [
+    {
+      "type": "reddit_comment",
+      "data": {
+        "id": "r1",
+        "author": "Someone_ggg",
+        "post_title": "Synthetic",
+        "time": "2026-11-18T10:00:00Z",
+        "post_id": "p1",
+        "subreddit": "PathOfExile2",
+        "body_html": "Synthetic."
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26900010,
+        "body_html": "<h3>Confused about buying beta, but not having early access</h3><br/>Synthetic body for post 26900010.",
+        "time": "2026-11-18T09:00:00-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016700,
+        "thread_title": "Confused about buying beta, but not having early access",
+        "forum_id": 584,
+        "forum_name": "Help and Information",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26900009,
+        "body_html": "<h3>0.5.5c パッチノート</h3><br/>Synthetic body for post 26900009.",
+        "time": "2026-11-18T08:00:00-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016699,
+        "thread_title": "0.5.5c パッチノート",
+        "forum_id": 2294,
+        "forum_name": "パッチノート",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26900008,
+        "body_html": "<h3>0.5.0b Incident Report</h3><br/>Synthetic body for post 26900008.",
+        "time": "2026-11-18T07:00:00-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016698,
+        "thread_title": "0.5.0b Incident Report",
+        "forum_id": 2211,
+        "forum_name": "Early Access Announcements",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26900007,
+        "body_html": "<h3>Server Maintenance</h3><br/>Synthetic body for post 26900007.",
+        "time": "2026-11-18T06:00:00-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016697,
+        "thread_title": "Server Maintenance",
+        "forum_id": 1374,
+        "forum_name": "PlayStation Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26900006,
+        "body_html": "<h3>[Xbox] 3.30.0e Patch Notes</h3><br/>Synthetic body for post 26900006.",
+        "time": "2026-11-18T05:00:00-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016696,
+        "thread_title": "[Xbox] 3.30.0e Patch Notes",
+        "forum_id": 723,
+        "forum_name": "Xbox Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26900005,
+        "body_html": "<h3>3.30.0e Patch Notes</h3><br/>Synthetic body for post 26900005.",
+        "time": "2026-11-18T04:00:00-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016695,
+        "thread_title": "3.30.0e Patch Notes",
+        "forum_id": 366,
+        "forum_name": "Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26900004,
+        "body_html": "<h3>Server Maintenance</h3><br/>Synthetic body for post 26900004.",
+        "time": "2026-11-18T03:00:00-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016694,
+        "thread_title": "Server Maintenance",
+        "forum_id": 2212,
+        "forum_name": "Early Access Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26893400,
+        "body_html": "Synthetic reply in the 0.5.5h thread.",
+        "time": "2026-11-17T16:00:00-08:00",
+        "poster": "Other_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016665,
+        "thread_title": "0.5.5h Patch Notes",
+        "forum_id": 2212,
+        "forum_name": "Early Access Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26893395,
+        "body_html": "<h3>0.5.5h Patch Notes</h3><br/>Synthetic body for post 26893395.",
+        "time": "2026-11-17T15:23:33-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4016665,
+        "thread_title": "0.5.5h Patch Notes",
+        "forum_id": 2212,
+        "forum_name": "Early Access Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26880148,
+        "body_html": "<h3>0.5.5 Hotfix 10</h3><br/>Synthetic body for post 26880148.",
+        "time": "2026-11-09T17:13:10-08:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 4013539,
+        "thread_title": "0.5.5 Hotfix 10",
+        "forum_id": 2212,
+        "forum_name": "Early Access Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26800000,
+        "body_html": "<h3>0.5.5 Patch Notes</h3><br/>intro<br/><br/><strong>Endgame Changes</strong><br/><br/><ul><li>Synthetic change one.</li></ul><br/><strong>Bug Fixes</strong><br/><br/><ul><li>Synthetic fix.</li></ul>",
+        "time": "2026-09-02T12:00:00-07:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 3990000,
+        "thread_title": "0.5.5 Patch Notes",
+        "forum_id": 2212,
+        "forum_name": "Early Access Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    },
+    {
+      "type": "forum_post",
+      "data": {
+        "id": 26639681,
+        "body_html": "<h3>Content Update 0.5.0 — Path of Exile 2: Return of the Ancients</h3><br/>Synthetic body for post 26639681.",
+        "time": "2026-05-21T16:30:00-07:00",
+        "poster": "Someone_GGG",
+        "poster_discriminator": 0,
+        "thread_id": 3932540,
+        "thread_title": "Content Update 0.5.0 — Path of Exile 2: Return of the Ancients",
+        "forum_id": 2212,
+        "forum_name": "Early Access Patch Notes",
+        "host": "www.pathofexile.com"
+      }
+    }
+  ],
+  "next": null
+}

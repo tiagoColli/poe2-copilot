@@ -220,6 +220,12 @@ a digit, holds only letters, digits, `.`, `_` and `-`, doesn't end in a dot
 and isn't a name Windows reserves (`CON`, `NUL`, …). A test checks that the
 files on disk are exactly the record list.
 
+An entry may pass `{ scrub }` as a fifth argument: a function from the
+response bytes to the bytes to keep. It runs on each saved response body
+before the file is written back, so a source whose text we may not commit
+(gggtracker's post bodies) is recorded with its real shape and synthetic
+text. The replay test still checks the scrubbed body against the schema.
+
 When a source changes:
 
 1. Run `pnpm fixtures:record`. It saves the new response and exits 1 with
@@ -266,3 +272,27 @@ The `poeNinja` adapter follows poe.ninja's API rules:
 
 It has one endpoint, `leagues`: the list of `{ id, name }` that every
 economy call needs.
+
+## gggtracker
+
+The `gggtracker` adapter reads `https://gggtracker.com/activity.json`, a
+feed of Grinding Gear Games staff posts on the Path of Exile forum and on
+Reddit. It is how the patch notes reach us: the forum itself is never
+fetched (see Rules).
+
+- calls are sent at least 2 seconds apart and are never cached (each run
+  wants the live page);
+- one endpoint, `activity`, with an optional `next` cursor (letters, digits,
+  `_` and `-`, at most 200) for the next, older page;
+- the response is `{ activity, next }`. `next` is missing or `null` on the
+  last page;
+- an item is `{ type, data }`. A `forum_post` must have `id`, `thread_id`,
+  `forum_id` (integers), `thread_title`, `forum_name`, `poster`, `body_html`,
+  `host` (strings) and `time` (ISO 8601 with an offset), or the page fails
+  with `SourceSchemaError`. Other types (`reddit_comment`, a new one) pass
+  untouched; `isForumPostItem(item)` tells them apart.
+
+The recorded fixture `gggtracker/activity.json` keeps the page's real ids,
+threads, forums, posters, titles and times, but every `body_html` is
+replaced by a short synthetic stand-in when it is recorded: no GGG text is
+committed.

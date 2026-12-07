@@ -39,7 +39,9 @@ describe('committed fixtures', () => {
       const { http, close } = await replayClient(file, { adapters: [adapter] })
       try {
         const result = await fetchSource(http, adapter, endpoint, params)
-        expect(result.cache).toBe('miss')
+        const ttl =
+          adapter.endpoints[endpoint]?.cacheTtlMs ?? adapter.cacheTtlMs
+        expect(result.cache).toBe(ttl === 0 ? 'bypass' : 'miss')
         expect(
           adapter.endpoints[endpoint]?.response.parse(result.data),
         ).toEqual(result.data)
