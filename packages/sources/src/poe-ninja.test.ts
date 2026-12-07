@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -835,6 +835,22 @@ describe('poe.ninja recorded overviews', () => {
     const lineIds = new Set(currency.lines.map(line => line.id))
     for (const item of currency.items ?? []) {
       expect(lineIds).toContain(item.id)
+    }
+  })
+
+  test('every committed poe-ninja fixture body is at most 10 kB', async () => {
+    const files = await readdir(fixturePath('poe-ninja'))
+    expect(files.length).toBeGreaterThanOrEqual(4)
+    for (const file of files) {
+      const stored = await storedOf(`poe-ninja/${file}`)
+      for (const { snapshot } of stored) {
+        for (const response of snapshot.responses) {
+          expect(
+            Buffer.from(response.body, 'base64').length,
+            file,
+          ).toBeLessThanOrEqual(10_000)
+        }
+      }
     }
   })
 
