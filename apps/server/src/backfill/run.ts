@@ -40,6 +40,7 @@ export const MAX_FAILURES_IN_A_ROW = 20
 export const MAX_DAILY_HISTORY_PAGES = 10
 const KNOWN_SHOWN = 10
 const PROGRESS_EVERY = 100
+const STORE_STOP = 'stopped after a store failure'
 
 type Overview = {
   source: BackfillSourceName
@@ -73,7 +74,61 @@ class StoreFailure extends Error {
 
 class Halted extends Error {}
 
-class SourceStop extends Error {}
+class SourceStop extends Error {
+  readonly recorded: boolean
+
+  constructor(message: string, recorded = false) {
+    super(message)
+    this.recorded = recorded
+  }
+}
+
+class Stop extends Error {
+  readonly reason: string
+  readonly putBack: Job | undefined
+
+  constructor(reason: string, putBack: Job | undefined) {
+    super(reason)
+    this.reason = reason
+    this.putBack = putBack
+  }
+}
+
+type Step = {
+  dataset: string
+  outcome: JobOutcome
+  next: Child[]
+  withoutId: number
+}
+
+const failed = (reason: string): JobOutcome => ({ status: 'failed', reason })
+
+function followUp(job: Job, outcome: JobOutcome): Omit<Step, 'dataset'> {
+  if (outcome.status === 'failed') return { outcome, next: [], withoutId: 0 }
+  const { key } = job
+  const children = childIds(
+    job.source,
+    key.kind,
+    outcome.value,
+    key.kind === 'daily-history' ? key.before : undefined,
+  )
+  if (!children.ok) {
+    return { outcome: failed(children.reason), next: [], withoutId: 0 }
+  }
+  const { ids, withoutId } = children
+  if (
+    key.kind === 'daily-history' &&
+    ids.length > 0 &&
+    (job.page ?? 1) >= MAX_DAILY_HISTORY_PAGES
+  ) {
+    return {
+      outcome: failed(`more than ${String(MAX_DAILY_HISTORY_PAGES)} pages`),
+      next: [],
+      withoutId,
+    }
+  }
+  return { outcome, next: ids, withoutId }
+}
 
 async function storeCall<T>(call: () => Promise<T>): Promise<T> {
   try {
@@ -272,35 +327,86 @@ export async function runBackfill({
     }
   }
 
+  /**
+   * The one stop decision: records the failing job unless it is already
+   * recorded or another source's store failure halted the run first, and
+   * says whether the job goes back as not attempted.
+   */
+  function stopped(error: unknown, job: Job, dataset: string): Stop {
+    const firstStoreFailure = error instanceof StoreFailure && !halted
+    if (error instanceof StoreFailure) halted = true
+    if (firstStoreFailure) {
+      record(job, dataset, failed(error.message))
+      return new Stop(STORE_STOP, undefined)
+    }
+    if (error instanceof StoreFailure || error instanceof Halted) {
+      return new Stop(STORE_STOP, job)
+    }
+    if (error instanceof SourceStop) {
+      if (!error.recorded) record(job, dataset, failed(error.message))
+      return new Stop(errorText(error), undefined)
+    }
+    return new Stop(errorText(error), job)
+  }
+
   async function leagueNames(
     source: BackfillSourceName,
     wanted: readonly string[],
   ): Promise<string[]> {
     const job = leaguesJob(source)
     const dataset = datasetName(job.key)
-    let outcome = await obtain(job, dataset)
-    let known = namesOf(source, outcome)
-    if (outcome.status === 'already' && wanted.some(n => !known.includes(n))) {
-      outcome = await fetched(job, dataset)
-      known = namesOf(source, outcome)
+    try {
+      let outcome = await obtain(job, dataset)
+      let known = namesOf(source, outcome)
+      if (
+        outcome.status === 'already' &&
+        wanted.some(n => !known.includes(n))
+      ) {
+        outcome = await fetched(job, dataset)
+        known = namesOf(source, outcome)
+      }
+      record(job, dataset, outcome)
+      if (outcome.status === 'failed') {
+        throw new SourceStop(`leagues list: ${outcome.reason}`, true)
+      }
+      const missing = wanted.filter(name => !known.includes(name))
+      if (missing.length > 0) {
+        throw new SourceStop(
+          `${missing.map(name => JSON.stringify(name)).join(', ')} not in the leagues list (known: ${listed(known)})`,
+          true,
+        )
+      }
+      return [...wanted]
+    } catch (error) {
+      throw stopped(error, job, dataset)
     }
-    record(job, dataset, outcome)
-    if (outcome.status === 'failed') {
-      throw new SourceStop(`leagues list: ${outcome.reason}`)
-    }
-    const missing = wanted.filter(name => !known.includes(name))
-    if (missing.length > 0) {
-      throw new SourceStop(
-        `${missing.map(name => JSON.stringify(name)).join(', ')} not in the leagues list (known: ${listed(known)})`,
-      )
-    }
-    return [...wanted]
   }
 
   function namesOf(source: BackfillSourceName, outcome: JobOutcome): string[] {
     if (outcome.status === 'failed') return []
     const children = childIds(source, 'leagues', outcome.value)
     return children.ok ? children.ids.map(({ id }) => id) : []
+  }
+
+  async function processJob(job: Job): Promise<Step> {
+    let dataset: string
+    try {
+      dataset = datasetName(job.key)
+    } catch (error) {
+      return {
+        dataset: keyLabel(job.key),
+        outcome: failed(errorText(error)),
+        next: [],
+        withoutId: 0,
+      }
+    }
+    let outcome: JobOutcome
+    try {
+      outcome = await obtain(job, dataset)
+    } catch (error) {
+      throw stopped(error, job, dataset)
+    }
+    return { dataset, ...followUp(job, outcome) }
   }
 
   async function pipeline(
@@ -337,122 +443,49 @@ export async function runBackfill({
       }
     }
 
-    const stopAfterTooManyFailures = () => {
-      if (inARow >= MAX_FAILURES_IN_A_ROW) {
-        throw new SourceStop(
-          `${String(MAX_FAILURES_IN_A_ROW)} failures in a row`,
-        )
+    const enqueue = (job: Job, next: Child[]) => {
+      if (next.length === 0) return
+      const overview: Overview = job.overview ?? {
+        source,
+        league: job.league,
+        type: job.type,
+        open: 0,
+        stored: 0,
+        already: 0,
+        failed: 0,
       }
+      overview.open += next.length
+      queue.unshift(...next.map(child => childJob(job, child, overview)))
     }
 
     try {
-      let names: string[]
-      try {
-        names = await leagueNames(source, wanted)
-      } catch (error) {
-        if (error instanceof StoreFailure && !halted) {
-          halted = true
-          const job = leaguesJob(source)
-          record(job, datasetName(job.key), {
-            status: 'failed',
-            reason: error.message,
-          })
-        }
-        throw error
-      }
+      const names = await leagueNames(source, wanted)
       queue.push(...names.flatMap(league => firstJobs(source, league)))
       for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
-        let dataset: string
-        try {
-          dataset = datasetName(job.key)
-        } catch (error) {
-          record(job, keyLabel(job.key), {
-            status: 'failed',
-            reason: errorText(error),
-          })
-          finish(job, 'failed')
-          stopAfterTooManyFailures()
-          continue
-        }
-        let outcome: JobOutcome
-        try {
-          outcome = await obtain(job, dataset)
-        } catch (error) {
-          if (
-            error instanceof SourceStop ||
-            (error instanceof StoreFailure && !halted)
-          ) {
-            if (error instanceof StoreFailure) halted = true
-            record(job, dataset, { status: 'failed', reason: error.message })
-          } else {
-            queue.unshift(job)
-          }
-          throw error
-        }
-        const children =
-          outcome.status === 'failed'
-            ? undefined
-            : childIds(
-                source,
-                job.key.kind,
-                outcome.value,
-                job.key.kind === 'daily-history' ? job.key.before : undefined,
-              )
-        if (children !== undefined && !children.ok) {
-          outcome = { status: 'failed', reason: children.reason }
-        } else if (
-          job.key.kind === 'daily-history' &&
-          children?.ok === true &&
-          children.ids.length > 0 &&
-          (job.page ?? 1) >= MAX_DAILY_HISTORY_PAGES
-        ) {
-          outcome = {
-            status: 'failed',
-            reason: `more than ${String(MAX_DAILY_HISTORY_PAGES)} pages`,
-          }
-        }
+        const { dataset, outcome, next, withoutId } = await processJob(job)
         record(job, dataset, outcome)
-        if (
-          outcome.status !== 'failed' &&
-          children?.ok === true &&
-          children.ids.length > 0
-        ) {
-          const overview: Overview = job.overview ?? {
-            source,
-            league: job.league,
-            type: job.type,
-            open: 0,
-            stored: 0,
-            already: 0,
-            failed: 0,
-          }
-          overview.open += children.ids.length
-          queue.unshift(
-            ...children.ids.map(child => childJob(job, child, overview)),
-          )
-        }
-        if (children?.ok === true && children.withoutId > 0) {
+        enqueue(job, next)
+        if (withoutId > 0) {
           tally.warn(
-            `${source} ${dataset}: ${String(children.withoutId)} items without detailsId`,
+            `${source} ${dataset}: ${String(withoutId)} items without detailsId`,
           )
         }
         finish(job, outcome.status)
-        stopAfterTooManyFailures()
+        if (inARow >= MAX_FAILURES_IN_A_ROW) {
+          throw new Stop(
+            `${String(MAX_FAILURES_IN_A_ROW)} failures in a row`,
+            undefined,
+          )
+        }
       }
     } catch (error) {
-      if (error instanceof StoreFailure || error instanceof Halted) {
-        tally.stop(source, 'stopped after a store failure')
-      } else {
-        tally.stop(source, errorText(error))
-      }
+      const stop =
+        error instanceof Stop ? error : new Stop(errorText(error), undefined)
+      if (stop.putBack !== undefined) queue.unshift(stop.putBack)
+      tally.stop(source, stop.reason)
       for (const job of queue) {
         tally.record(
-          {
-            source,
-            league: job.league,
-            type: job.type,
-            dataset: '-',
-          },
+          { source, league: job.league, type: job.type, dataset: '-' },
           'not attempted',
         )
       }
