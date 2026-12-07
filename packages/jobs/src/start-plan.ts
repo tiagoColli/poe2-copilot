@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Redactor } from '@poe2/core'
 import type { ActiveRunKey, RunQueue, RunTrigger } from '@poe2/db'
 import type { Job } from './define.ts'
@@ -37,7 +38,7 @@ export type StartOptions = {
   by: string | null
   scope: StartScope
   now: Date
-  redactor: Pick<Redactor, 'value' | 'text'>
+  redactor: Pick<Redactor, 'value'>
 }
 
 function refusal(
@@ -89,6 +90,10 @@ function badText(value: unknown, path: PropertyKey[] = []): StartIssue[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function digest(key: string): string {
+  return createHash('sha256').update(key).digest('hex')
 }
 
 type JobData = Parameters<NonNullable<Job['runKey']>>[0]
@@ -147,7 +152,7 @@ export function planStart(
   const fields = isRecord(given) ? given : {}
   const rawKey = runKeyOf(job, parsed.data)
   if (rawKey !== null && typeof rawKey !== 'string') return rawKey
-  const runKey = rawKey === null ? null : redactor.text(rawKey)
+  const runKey = rawKey === null ? null : digest(rawKey)
 
   const source = job.source ?? null
   const dataset = job.dataset ?? null

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import {
   createLogger,
   createRedactor,
@@ -205,10 +205,15 @@ async function holdingFeedLock(
       await holder.query('rollback')
     })
   } finally {
-    await holder.query('rollback')
-    holder.release()
+    const broken = await holder
+      .query('rollback')
+      .then(() => undefined)
+      .catch((error: unknown) => error as Error)
+    holder.release(broken)
   }
 }
+
+const sha256 = (key: string) => createHash('sha256').update(key).digest('hex')
 
 function started(result: Awaited<ReturnType<JobControl['start']>>) {
   if ('refused' in result) throw new Error(`refused: ${result.message}`)
@@ -297,7 +302,9 @@ describe('startJob through the job control', () => {
     const b = started(await c.start('video', { id: 'b' }, null))
 
     expect(b.runId).not.toBe(a.runId)
-    expect((await runs()).map(r => r.runKey).sort()).toEqual(['a', 'b'])
+    expect((await runs()).map(r => r.runKey).sort()).toEqual(
+      [sha256('a'), sha256('b')].sort(),
+    )
     expect(await bossJobs()).toHaveLength(2)
   })
 
@@ -433,24 +440,29 @@ describe('startJob through the job control', () => {
 
   test('X17 a queued run that finishes while status reads it shows its final status, not abandoned', async () => {
     const run = started(await control().start('feed', {}, null))
+    let finished = 0
     const finishing = new Proxy(db, {
       get(target, prop, receiver) {
         if (prop !== 'execute') {
           return Reflect.get(target, prop, receiver) as unknown
         }
         return async (...args: Parameters<typeof db.execute>) => {
-          await pool.query(
-            `update ingest_runs set status = 'succeeded', attempt = 1,
-               finished_at = now() where id = $1`,
-            [run.runId],
-          )
-          await admin.deleteJob('feed', run.jobId)
+          if (finished === 0) {
+            await pool.query(
+              `update ingest_runs set status = 'succeeded', attempt = 1,
+                 finished_at = now() where id = $1 and status = 'queued'`,
+              [run.runId],
+            )
+            await admin.deleteJob('feed', run.jobId)
+          }
+          finished += 1
           return target.execute(...args)
         }
       },
     })
 
     const status = await control({ db: finishing }).status(run.runId)
+    expect(finished).toBe(1)
     expect(status?.run.status).toBe('succeeded')
     expect(status?.waitingForWorker).toBe(false)
   })

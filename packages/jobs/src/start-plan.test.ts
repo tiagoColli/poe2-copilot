@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createRedactor } from '@poe2/core'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
@@ -93,6 +94,8 @@ function refused(
 
 const lockParts = (p: StartPlan) => JSON.parse(p.lockKey) as unknown[]
 
+const digest = (key: string) => createHash('sha256').update(key).digest('hex')
+
 describe('planStart: the key', () => {
   test('K1 a job with a source and dataset is keyed by them', () => {
     const p = plan('feed', {})
@@ -116,11 +119,11 @@ describe('planStart: the key', () => {
     })
   })
 
-  test('K3 a job with runKey adds it to the key and the lock', () => {
+  test('K3 a job with runKey adds its sha256 to the key, the lock and the queued run', () => {
     const p = plan('video', { id: 'x1' })
-    expect(lockParts(p)).toEqual([['youtube', 'summary'], 'x1'])
-    expect(p.key.runKey).toBe('x1')
-    expect(p.queue.runKey).toBe('x1')
+    expect(lockParts(p)).toEqual([['youtube', 'summary'], digest('x1')])
+    expect(p.key.runKey).toBe(digest('x1'))
+    expect(p.queue.runKey).toBe(digest('x1'))
   })
 
   test('K4 the lock key is JSON, so separators in names cannot collide', () => {
@@ -256,7 +259,9 @@ describe('planStart: refusals', () => {
 
   test('K9 a runKey of exactly 200 chars is accepted', () => {
     const list = createJobList([keyed(() => 'k'.repeat(200))])
-    expect(plan('keyed', { id: 'a' }, {}, list).key.runKey).toHaveLength(200)
+    expect(plan('keyed', { id: 'a' }, {}, list).key.runKey).toBe(
+      digest('k'.repeat(200)),
+    )
   })
 
   test.each([[[1]], ['x'], [null]])('K15 params %j are refused', params => {
@@ -293,12 +298,19 @@ describe('planStart: who and what', () => {
     expect(p.data).toMatchObject({ id: 'a', note: 'sekrit-value-123' })
   })
 
-  test('K20 a secret in the run key is redacted in the lock, the lookup and the queued run; the pg-boss data keeps it as given', () => {
+  test('K20 a secret in the run key never reaches the lock, the lookup or the queued run; the pg-boss data keeps it as given', () => {
     const p = plan('video', { id: 'sekrit-value-123' })
-    expect(lockParts(p)[1]).toBe('[REDACTED]')
-    expect(p.key.runKey).toBe('[REDACTED]')
-    expect(p.queue.runKey).toBe('[REDACTED]')
+    const stored = JSON.stringify([p.lockKey, p.key, p.queue.runKey])
+    expect(stored).not.toContain('sekrit-value-123')
+    expect(p.queue.runKey).toBe(digest('sekrit-value-123'))
     expect(p.data).toMatchObject({ id: 'sekrit-value-123' })
+  })
+
+  test('K21 URL run keys that differ only in their query stay different', () => {
+    const page = (n: number) =>
+      plan('video', { id: `https://h.test/guide?page=${String(n)}` })
+    expect(page(1).key.runKey).not.toBe(page(2).key.runKey)
+    expect(page(1).lockKey).not.toBe(page(2).lockKey)
   })
 
   test('K14 undefined params are {}', () => {
@@ -318,7 +330,7 @@ describe('planStart: who and what', () => {
       startedBy: null,
       params: { id: 'a' },
       startedAt: NOW,
-      runKey: 'a',
+      runKey: digest('a'),
     })
   })
 

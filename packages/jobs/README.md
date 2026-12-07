@@ -332,10 +332,10 @@ worker's database.
 A job is not started twice: while a run with the same source and dataset (the
 job name when it has neither) and the same `runKey` is queued, running, or
 waiting for a pg-boss retry, another start returns that run instead. The
-`runKey` is redacted like the params before it is stored and compared, so a
-secret never reaches the run log. Runs a
-cron schedule has sent but no worker has picked up yet are not seen by this
-check.
+run log stores and compares the sha256 of the `runKey`, never the key itself,
+so a secret in it never reaches the run log; read the key from the run's
+params. Runs a cron schedule has sent but no worker has picked up yet are not
+seen by this check.
 
 - A job with `runLog: false` cannot be started on demand (nothing would take
   over its queued run).
