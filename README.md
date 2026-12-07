@@ -174,6 +174,28 @@ error, a database error included, is still "Tool failed" with a request id.
 
 - The `ping` tool answers `{ pong: true, at }` and echoes an optional
   `message`. It is not the MCP protocol's own `ping` request.
+- The `kb_search` tool searches the knowledge base (patch notes, notes, video
+  summaries, guide links) with Postgres full-text search; it needs
+  `DATABASE_URL`. Input: `query` (1–300 characters, any word matches, a phrase
+  goes in double quotes), optional `kind` (`patch_note`, `note`, `video`,
+  `guide_link`), optional `gameVersion` (any label with one version number,
+  such as `0.5.5` or `0.5`) and `limit` (1–20, default 5). It answers
+  `{ results, newestGameVersion }`, one result per document, best first. A
+  result has `title`, `kind`, `url`, `author`, `publishedAt`, `status`,
+  `headingPath` and `snippet` (from the best chunk; a match on the title only
+  has `headingPath: null` and a snippet of the summary, or `null` without one;
+  a guide link has neither), `gameVersion`, `versionAge`, `source` and
+  `fetchedAt`. `versionAge` is `current` for the newest game version we know,
+  `older` for any before it and `unknown` for a document with no version.
+  `statusNote` appears on a `stale` result and on an `unreviewed` one that is
+  not a patch note, and `meta` on a `guide_link`. Only the first 20 distinct
+  words or phrases of a query are searched. A question nothing matches returns an
+  empty list. An empty or over-long query, a `limit` outside 1–20 and a kind
+  that does not exist are refused with the reason; so is a `gameVersion` that is
+  not a version label or is not stored (the message names the newest one). Word
+  forms match only through stemming (`freezing` finds `freeze`, `frozen` does
+  not), and there are no synonyms: how documents are scored is in
+  [`packages/db/README.md`](packages/db/README.md#searching-documents).
 - Each tool call writes one `tool call` log line with `tool`, `transport`,
   `durationMs`, `ok` and `requestId`, never the input or the result. In stdio
   mode logs go to stderr, since stdout carries the protocol.
