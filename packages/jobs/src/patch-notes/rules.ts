@@ -16,9 +16,9 @@ export const ACCEPTED_HOSTS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * The first forum-2212 thread opened on or after 2026-05-01 (`0.4.0k Patch
- * Notes`, 2026-05-07). Thread ids grow with time, so a lower id is a thread
- * opened before the first-run floor.
+ * The first forum-2212 thread opened on or after the first-run floor,
+ * 2026-05-01. Thread ids grow with time, so a lower id is a thread opened
+ * before the floor.
  */
 export const FLOOR_THREAD_ID = 3930451
 
@@ -53,7 +53,7 @@ function readTitle(raw: string): TitleRead {
   const plain = PLAIN_TITLE.exec(title)
   const update = plain === null ? CONTENT_UPDATE_TITLE.exec(title) : null
   const match = plain ?? update
-  const label = match?.[1]
+  const label = match?.[1]?.toLowerCase()
   if (match === null || label === undefined) return { skip: 'title' }
   if (Number(label.split('.')[0]) > 2) return { skip: 'title' }
   let parsed

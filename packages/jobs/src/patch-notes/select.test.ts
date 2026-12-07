@@ -92,6 +92,14 @@ describe('selectNotes', () => {
     expect(result).toEqual({ notes: [], skipped: { reply: 0, pinned: 1 } })
   })
 
+  test('S12: a pinned row counts as pinned, not reply, when its post id is lower', () => {
+    const result = selectNotes(
+      [note(10)],
+      stored({ 'thread:1': { postId: 5, via: 'paste', pinned: true } }),
+    )
+    expect(result).toEqual({ notes: [], skipped: { reply: 0, pinned: 1 } })
+  })
+
   test('S7: notes at the same time are ordered by post id', () => {
     const { notes } = selectNotes(
       [note(3, 3), note(1, 1), note(2, 2)],

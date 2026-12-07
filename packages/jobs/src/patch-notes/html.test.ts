@@ -97,9 +97,9 @@ describe('htmlToMarkdown', () => {
   })
 
   test('H21: bold in emphasis inside a sentence stays inline', () => {
-    expect(
-      htmlToMarkdown('text <em><strong>Mid</strong></em> more<br/>'),
-    ).toBe('text _**Mid**_ more')
+    expect(htmlToMarkdown('text <em><strong>Mid</strong></em> more<br/>')).toBe(
+      'text _**Mid**_ more',
+    )
   })
 
   test('H22: bold alone in emphasis on its own line is a heading', () => {
@@ -116,7 +116,9 @@ describe('htmlToMarkdown', () => {
 
   test('H24: a bold Return to top link is removed, not made a heading', () => {
     expect(
-      htmlToMarkdown('text<br/><strong><a href="#top">Return to top</a></strong>'),
+      htmlToMarkdown(
+        'text<br/><strong><a href="#top">Return to top</a></strong>',
+      ),
     ).toBe('text')
   })
 
@@ -194,6 +196,18 @@ describe('htmlToMarkdown', () => {
 
   test('H16: four breaks leave at most one blank line', () => {
     expect(htmlToMarkdown('a<br/><br/><br/><br/>b')).toBe('a\n\nb')
+  })
+
+  test('H31: lines of only non-breaking spaces leave at most one blank line', () => {
+    expect(htmlToMarkdown('a<br/>&nbsp;<br/>&nbsp;<br/>b')).toBe('a\n\nb')
+  })
+
+  test('H32: bold heading text inside a list item stays bold, even on its own line', () => {
+    expect(
+      htmlToMarkdown(
+        '<ul><li><strong>Ice Nova</strong><br/>now does things</li></ul>',
+      ),
+    ).toBe('- **Ice Nova**\n  now does things')
   })
 
   test('a single break is a new line, two are a paragraph', () => {

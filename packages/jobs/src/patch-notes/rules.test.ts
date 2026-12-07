@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { gggtracker, type ActivityItem } from '@poe2/sources'
+import { gggtracker, isForumPostItem, type ActivityItem } from '@poe2/sources'
 import { describe, expect, test } from 'vitest'
 import {
   classifyPost,
@@ -77,6 +77,7 @@ describe('matchPatchNoteTitle', () => {
     ['T20', '0.5.5 Patch Notes Preview', '0.5.5', '0.5.5', 'release', false],
     ['T23', '0.5.0b Incident Report', '0.5.0b', '0.5.0', 'letter', false],
     ['T24', '0.5 Patch Notes', '0.5', '0.5.0', 'release', true],
+    ['T25', '0.5.5H Patch Notes', '0.5.5h', '0.5.5', 'letter', false],
     [
       'content update with a hyphen',
       'Content Update 0.5.0 - x',
@@ -119,6 +120,7 @@ describe('matchPatchNoteTitle', () => {
 describe('forum, host and thread rules', () => {
   test.each([
     ['R1', 2212, 'Early Access Patch Notes', true],
+    ['R1b', 2212, '', true],
     ['R2', 366, 'Patch Notes', true],
     ['R3', 723, 'Xbox Patch Notes', false],
     ['R4', 1374, 'PlayStation Patch Notes', false],
@@ -186,7 +188,7 @@ describe('forum, host and thread rules', () => {
   })
 })
 
-describe('the AC3 fixture', () => {
+describe('the filter fixture', () => {
   const page = gggtracker.endpoints.activity.response.parse(
     JSON.parse(
       readFileSync(
@@ -196,13 +198,18 @@ describe('the AC3 fixture', () => {
     ),
   )
 
-  test('the AC3 fixture keeps exactly the PoE2 notes', () => {
+  test('the filter fixture keeps exactly the PoE2 notes', () => {
     const kept: PatchNotePost[] = []
-    const skips: string[] = []
+    const skips: [string, string][] = []
     for (const item of page.activity) {
       const result = classifyPost(item)
       if ('note' in result) kept.push(result.note)
-      else skips.push(result.skip)
+      else {
+        const name = isForumPostItem(item)
+          ? `${item.data.thread_title} (${String(item.data.forum_id)})`
+          : item.type
+        skips.push([name, result.skip])
+      }
     }
     const { notes, skipped } = selectNotes(kept, new Map())
     expect(notes.map(note => note.post.thread_title)).toEqual([
@@ -215,17 +222,18 @@ describe('the AC3 fixture', () => {
       26639681, 26800000, 26880148, 26893395,
     ])
     expect(skipped).toEqual({ reply: 1, pinned: 0 })
-    expect(skips.sort()).toEqual(
+    expect(skips).toEqual([
+      ['reddit_comment', 'type'],
       [
-        'type',
+        'Confused about buying beta, but not having early access (584)',
         'forum',
-        'forum',
-        'forum',
-        'forum',
-        'forum',
-        'title',
-        'title',
-      ].sort(),
-    )
+      ],
+      ['0.5.5c パッチノート (2294)', 'forum'],
+      ['0.5.0b Incident Report (2211)', 'forum'],
+      ['Server Maintenance (1374)', 'forum'],
+      ['[Xbox] 3.30.0e Patch Notes (723)', 'forum'],
+      ['3.30.0e Patch Notes (366)', 'title'],
+      ['Server Maintenance (2212)', 'title'],
+    ])
   })
 })
