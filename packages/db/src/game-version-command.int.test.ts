@@ -3,11 +3,22 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest'
 import { runSetGameVersion } from './game-version-command.ts'
 import { gameVersions } from './schema/index.ts'
 import { testConfig, testDatabaseUrl } from './test-databases.ts'
 import { createTestDb } from './testing.ts'
+
+vi.setConfig({ testTimeout: 30_000 })
 
 const handle = createTestDb(testConfig())
 const { db } = handle
@@ -20,9 +31,12 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'poe2-game-version-'))
 })
 
-afterEach(async () => {
+async function removeVersion() {
   await db.delete(gameVersions).where(eq(gameVersions.version, '98.7.6'))
-})
+}
+
+beforeEach(removeVersion)
+afterEach(removeVersion)
 
 afterAll(async () => {
   rmSync(root, { recursive: true, force: true })

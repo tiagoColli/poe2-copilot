@@ -57,6 +57,15 @@ function warnings(out: Capture) {
   return out.lines().filter(line => line['level'] === 40)
 }
 
+function failingCommit(tx: Db): Db {
+  const transaction: Db['transaction'] = (run, config) =>
+    tx.transaction(async inner => {
+      await run(inner)
+      throw new Error('commit failed')
+    }, config)
+  return Object.assign(Object.create(tx) as Db, { transaction })
+}
+
 describe('ensureGameVersion', () => {
   test('ensureGameVersion creates a missing version with an estimated date', async () => {
     await withRollback(db, async tx => {
@@ -267,8 +276,40 @@ describe('ensureGameVersion', () => {
   })
 })
 
+describe('moved-date warnings', () => {
+  test('a moved estimate is not logged when its transaction does not commit', async () => {
+    await withRollback(db, async tx => {
+      await setGameVersion(tx, '1.0.0', dec11, quiet)
+      const { log, out } = logger()
+      const attempt = ensureGameVersion(failingCommit(tx), '0.5.5.10', {
+        releasedAt: dec12,
+        estimated: true,
+        log,
+      })
+      await expect(attempt).rejects.toThrow('commit failed')
+      expect(await stored(tx, '0.5.5')).toBeUndefined()
+      expect(out.lines()).toEqual([])
+    })
+  })
+
+  test('moved neighbours are not logged when the transaction does not commit', async () => {
+    await withRollback(db, async tx => {
+      await ensureGameVersion(tx, '0.5.5.10', {
+        releasedAt: dec12,
+        estimated: true,
+        log: quiet,
+      })
+      const { log, out } = logger()
+      const attempt = setGameVersion(failingCommit(tx), '1.0.0', dec11, log)
+      await expect(attempt).rejects.toThrow('commit failed')
+      expect((await stored(tx, '0.5.5'))?.releasedAt).toEqual(dec12)
+      expect(out.lines()).toEqual([])
+    })
+  })
+})
+
 describe('setGameVersion', () => {
-  test('setGameVersion replaces a confirmed date by hand, keeping version order', async () => {
+  test('setGameVersion replaces a confirmed date by hand', async () => {
     await withRollback(db, async tx => {
       await setGameVersion(tx, '1.0.0', dec11, quiet)
       const later = new Date(dec11.getTime() + 3_600_000)
@@ -325,22 +366,110 @@ describe('setGameVersion', () => {
       ])
     })
   })
+
+  test.each([
+    {
+      side: 'below',
+      estimates: [
+        ['0.4.0', -3],
+        ['0.4.1', -2],
+        ['0.4.2', -1],
+      ],
+      confirm: ['0.5.0', -2],
+      expected: [
+        ['0.4.0', -5],
+        ['0.4.1', -4],
+        ['0.4.2', -3],
+        ['0.5.0', -2],
+      ],
+    },
+    {
+      side: 'above',
+      estimates: [
+        ['0.5.0', 1],
+        ['0.5.1', 2],
+        ['0.5.2', 3],
+      ],
+      confirm: ['0.4.0', 2],
+      expected: [
+        ['0.4.0', 2],
+        ['0.5.0', 3],
+        ['0.5.1', 4],
+        ['0.5.2', 5],
+      ],
+    },
+  ] as const)(
+    'a confirmed date moves estimated versions 1 ms apart $side it without two rows on one instant',
+    async ({ estimates, confirm, expected }) => {
+      await withRollback(db, async tx => {
+        for (const [label, offset] of estimates) {
+          await ensureGameVersion(tx, label, {
+            releasedAt: at(offset),
+            estimated: true,
+            log: quiet,
+          })
+        }
+        await setGameVersion(tx, confirm[0], at(confirm[1]), quiet)
+        const dates = []
+        for (const [version] of expected) {
+          dates.push([version, (await stored(tx, version))?.releasedAt])
+        }
+        expect(dates).toEqual(
+          expected.map(([version, offset]) => [version, at(offset)]),
+        )
+      })
+    },
+  )
+})
+
+describe('game_versions constraints', () => {
+  test('two versions on the same released_at violate game_versions_releasedAt_unique', async () => {
+    await withRollback(db, async tx => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('game_versions'))`,
+      )
+      await tx
+        .insert(gameVersions)
+        .values({ version: '97.0.0', releasedAt: dec11 })
+      const cause = await tx
+        .transaction(inner =>
+          inner
+            .insert(gameVersions)
+            .values({ version: '97.0.1', releasedAt: dec11 }),
+        )
+        .then(
+          () => undefined,
+          (error: unknown) => (error as { cause?: unknown }).cause,
+        )
+      expect(cause).toMatchObject({
+        code: '23505',
+        constraint: 'game_versions_releasedAt_unique',
+      })
+    })
+  })
 })
 
 describe('the game_versions lock', () => {
-  async function tryLock(): Promise<boolean | undefined> {
-    const result = await other.db.execute<{ locked: boolean }>(
-      sql`select pg_try_advisory_xact_lock(hashtext('game_versions')) as locked`,
+  async function holdsLock(on: Db, pid: number): Promise<boolean> {
+    const result = await on.execute<{ held: boolean }>(
+      sql`select exists (
+        select 1 from pg_locks
+        where locktype = 'advisory' and granted and objsubid = 1
+          and pid = ${pid}
+          and classid::bigint = (hashtext('game_versions')::bigint >> 32) & 4294967295
+          and objid::bigint = hashtext('game_versions')::bigint & 4294967295
+      ) as held`,
     )
-    return result.rows[0]?.locked
+    return result.rows[0]?.held === true
   }
 
-  async function freeSoon(): Promise<boolean | undefined> {
-    for (let attempt = 0; attempt < 50; attempt++) {
-      if (await tryLock()) return true
-      await new Promise(resolve => setTimeout(resolve, 100))
-    }
-    return tryLock()
+  async function backendPid(tx: Db): Promise<number> {
+    const result = await tx.execute<{ pid: number }>(
+      sql`select pg_backend_pid() as pid`,
+    )
+    const pid = result.rows[0]?.pid
+    if (pid === undefined) throw new Error('no backend pid')
+    return pid
   }
 
   test('ensureGameVersion and setGameVersion hold the game_versions lock until their transaction ends', async () => {
@@ -354,12 +483,18 @@ describe('the game_versions lock', () => {
       tx => setGameVersion(tx, '0.5.5', at(0), quiet),
     ]
     for (const call of calls) {
-      const heldInside = await withRollback(db, async tx => {
-        await call(tx)
-        return tryLock()
-      })
-      expect(heldInside).toBe(false)
-      expect(await freeSoon()).toBe(true)
+      const { pid, heldBefore, heldInside } = await withRollback(
+        db,
+        async tx => {
+          const pid = await backendPid(tx)
+          const heldBefore = await holdsLock(tx, pid)
+          await call(tx)
+          return { pid, heldBefore, heldInside: await holdsLock(tx, pid) }
+        },
+      )
+      expect(heldBefore).toBe(false)
+      expect(heldInside).toBe(true)
+      expect(await holdsLock(other.db, pid)).toBe(false)
     }
   })
 })

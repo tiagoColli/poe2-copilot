@@ -196,7 +196,6 @@ async function store(
   rows: readonly GameVersion[],
   request: VersionDate,
   existing: GameVersion | undefined,
-  log: Logger,
 ): Promise<{ row: GameVersion; placement: Placement }> {
   const placement = placeReleaseDate(
     request,
@@ -207,6 +206,35 @@ async function store(
       .update(gameVersions)
       .set({ releasedAt: neighbour.to })
       .where(eq(gameVersions.version, neighbour.version))
+  }
+  const values = {
+    releasedAt: placement.releasedAt,
+    releasedAtEstimated: request.estimated,
+  }
+  const [row] =
+    existing === undefined
+      ? await tx
+          .insert(gameVersions)
+          .values({ version: request.version, ...values })
+          .returning()
+      : await tx
+          .update(gameVersions)
+          .set(values)
+          .where(eq(gameVersions.id, existing.id))
+          .returning()
+  if (row === undefined) {
+    throw new ReferenceDataError(`game version ${request.version} vanished`)
+  }
+  return { row, placement }
+}
+
+function logMoves(
+  log: Logger,
+  request: VersionDate,
+  placement: Placement | undefined,
+): void {
+  if (placement === undefined) return
+  for (const neighbour of placement.neighbours) {
     log.warn(
       {
         version: neighbour.version,
@@ -228,25 +256,6 @@ async function store(
       'release date moved to keep version order',
     )
   }
-  const values = {
-    releasedAt: placement.releasedAt,
-    releasedAtEstimated: request.estimated,
-  }
-  const [row] =
-    existing === undefined
-      ? await tx
-          .insert(gameVersions)
-          .values({ version: request.version, ...values })
-          .returning()
-      : await tx
-          .update(gameVersions)
-          .set(values)
-          .where(eq(gameVersions.id, existing.id))
-          .returning()
-  if (row === undefined) {
-    throw new ReferenceDataError(`game version ${request.version} vanished`)
-  }
-  return { row, placement }
 }
 
 export type EnsureGameVersionOptions = {
@@ -276,15 +285,18 @@ export async function ensureGameVersion(
     )
   }
   const request = { version: parsed.version, releasedAt, estimated }
-  return db.transaction(async tx => {
+  const { result, placement } = await db.transaction(async tx => {
     const rows = await lockedVersions(tx)
     const existing = rows.find(row => row.version === parsed.version)
     const unchanged = (gameVersion: GameVersion) => ({
-      gameVersion,
-      parsed,
-      outcome: 'unchanged' as const,
-      requestedAt: releasedAt,
-      neighboursMoved: [],
+      result: {
+        gameVersion,
+        parsed,
+        outcome: 'unchanged' as const,
+        requestedAt: releasedAt,
+        neighboursMoved: [],
+      },
+      placement: undefined,
     })
     if (existing !== undefined && !existing.releasedAtEstimated) {
       if (
@@ -303,18 +315,26 @@ export async function ensureGameVersion(
       return unchanged(existing)
     }
     if (existing !== undefined && estimated) return unchanged(existing)
-    const { row, placement } = await store(tx, rows, request, existing, log)
+    const { row, placement } = await store(tx, rows, request, existing)
     return {
-      gameVersion: row,
-      parsed,
-      outcome: existing === undefined ? 'created' : 'confirmed',
-      requestedAt: releasedAt,
-      ...(placement.movedBy === undefined
-        ? {}
-        : { movedTo: placement.releasedAt }),
-      neighboursMoved: placement.neighbours,
+      result: {
+        gameVersion: row,
+        parsed,
+        outcome:
+          existing === undefined
+            ? ('created' as const)
+            : ('confirmed' as const),
+        requestedAt: releasedAt,
+        ...(placement.movedBy === undefined
+          ? {}
+          : { movedTo: placement.releasedAt }),
+        neighboursMoved: placement.neighbours,
+      },
+      placement,
     }
   })
+  logMoves(log, request, placement)
+  return result
 }
 
 export type SetGameVersionResult = {
@@ -336,30 +356,41 @@ export async function setGameVersion(
     )
   }
   const request = { version: parsed.version, releasedAt, estimated: false }
-  return db.transaction(async tx => {
-    const rows = await lockedVersions(tx)
-    const existing = rows.find(row => row.version === parsed.version)
-    if (
-      existing !== undefined &&
-      !existing.releasedAtEstimated &&
-      existing.releasedAt.getTime() === releasedAt.getTime()
-    ) {
-      return {
-        gameVersion: existing,
-        outcome: 'unchanged',
-        neighboursMoved: [],
+  const { result, placement } = await db.transaction(
+    async (
+      tx,
+    ): Promise<{ result: SetGameVersionResult; placement?: Placement }> => {
+      const rows = await lockedVersions(tx)
+      const existing = rows.find(row => row.version === parsed.version)
+      if (
+        existing !== undefined &&
+        !existing.releasedAtEstimated &&
+        existing.releasedAt.getTime() === releasedAt.getTime()
+      ) {
+        return {
+          result: {
+            gameVersion: existing,
+            outcome: 'unchanged',
+            neighboursMoved: [],
+          },
+        }
       }
-    }
-    const { row, placement } = await store(tx, rows, request, existing, log)
-    return {
-      gameVersion: row,
-      outcome:
-        existing === undefined
-          ? 'created'
-          : existing.releasedAtEstimated
-            ? 'confirmed'
-            : 'updated',
-      neighboursMoved: placement.neighbours,
-    }
-  })
+      const { row, placement } = await store(tx, rows, request, existing)
+      return {
+        result: {
+          gameVersion: row,
+          outcome:
+            existing === undefined
+              ? 'created'
+              : existing.releasedAtEstimated
+                ? 'confirmed'
+                : 'updated',
+          neighboursMoved: placement.neighbours,
+        },
+        placement,
+      }
+    },
+  )
+  logMoves(log, request, placement)
+  return result
 }

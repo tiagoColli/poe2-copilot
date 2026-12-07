@@ -31,7 +31,20 @@ function parseDate(text: string): Date {
   if (Number.isNaN(time)) {
     throw new UsageError(`not a date with a time zone: "${text}"`)
   }
+  if (!isCalendarDate(text.slice(0, 10))) {
+    throw new UsageError(`not a calendar date: "${text}"`)
+  }
   return new Date(time)
+}
+
+function isCalendarDate(day: string): boolean {
+  const [year, month, date] = day.split('-').map(Number)
+  if (year === undefined || month === undefined || date === undefined) {
+    return false
+  }
+  return (
+    new Date(Date.UTC(year, month - 1, date)).toISOString().slice(0, 10) === day
+  )
 }
 
 export function parseSetArgs(argv: readonly string[]): {
