@@ -164,6 +164,51 @@ The date is `YYYY-MM-DD` (00:00 UTC) or an ISO timestamp with `Z` or an
 offset. The command uses `DATABASE_URL`, logs the version, date and outcome,
 and exits 1 with the reason on stderr.
 
+## Knowledge documents
+
+`docs` holds one row per document: a patch note, a KB note, a video or a guide
+link. `doc_chunks` holds its sections, split by heading, and `doc_mentions`
+links a chunk to a reference row (filled later). Both full-text columns
+(`docs.search` over title and summary, `doc_chunks.search` over heading path
+and text) are generated from the row's `language`: `en` uses the `english`
+config, `pt` uses `portuguese`, anything else or none uses `simple`. The
+title and heading path weigh `A`, the summary and text `B`.
+
+**`upsertDoc(db, input)`** writes one document, keyed by `source` +
+`sourceKey`, and returns `{ doc, outcome, chunksWritten }` with outcome
+`inserted`, `updated` or `unchanged`.
+
+- `body` (or `summary` when there is no body) is Markdown with ATX headings
+  (`#`, `##`). The caller strips front matter and turns any bold-only section
+  lines into headings first. Each heading starts a chunk whose path is its
+  headings joined with `>` (`Skill Gems > Ice Nova`); empty sections are
+  dropped.
+- `language` is the language of the stored text: `pt-BR` is stored as `pt`;
+  a value that is not a language code throws `DocStoreError` before any query.
+- `gameVersion` is a stored version (`0.5.5`), not a source label: an
+  importer passes `(await ensureGameVersion(...)).gameVersion.version`. An
+  unknown version, or a label such as `0.5.5.10`, throws `DocStoreError`.
+- "Changed" is a hash over kind, title, url, author, language, game version,
+  `publishedAt`, body, summary and `meta` as JSON stores it (key order
+  ignored; a `Date` counts as its ISO string). `source`,
+  `sourceKey`, `fetchedAt` and `status` are not part of it.
+- Unchanged content writes nothing: `updated_at`, `fetched_at` and `status`
+  stay. Changed content updates the row and sets `status` to the value passed,
+  or `unreviewed`.
+- On a change the stored chunks are compared with the new ones; they are kept
+  when equal (a title-only change) and replaced otherwise, which also drops
+  their mentions. An unchanged document keeps its stored chunks, so a later
+  change to `splitMarkdown` ships with its own step that re-chunks every
+  document.
+
+**`deleteMissingDocs(db, source, keepKeys, { allowEmpty? })`** deletes the
+source's documents whose key is not in `keepKeys` (one array parameter, any
+length), with their chunks. An empty list throws unless `allowEmpty: true`.
+
+The database refuses a `guide_link` with a body or a summary
+(`docs_guide_link_no_text`) and a `video` with a body (`docs_video_no_body`):
+a video is stored with its summary only.
+
 ## HTTP cache
 
 `http_cache` holds the HTTP client's response cache (`getCached` in
