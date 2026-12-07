@@ -37,24 +37,29 @@ function escapeHtml(text: string): string {
 
 type ActivityPage = { activity?: { type?: unknown; data?: unknown }[] }
 
-/** Replaces every `body_html` of a gggtracker page with a short stand-in. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * Replaces each forum post's `body_html` with a short stand-in and keeps only
+ * the `id` of every other item, so no GGG or Reddit text is kept.
+ */
 export function scrubActivityBodies(body: Buffer): Buffer {
   const page = JSON.parse(body.toString('utf8')) as ActivityPage
   for (const item of page.activity ?? []) {
     const data = item.data
-    if (data === null || typeof data !== 'object' || !('body_html' in data)) {
-      continue
+    if (item.type === 'forum_post' && isRecord(data)) {
+      data.body_html = activityStandIn(
+        String(data.thread_title),
+        String(data.id),
+      )
+    } else {
+      item.data = isRecord(data) && 'id' in data ? { id: data.id } : {}
     }
-    const post = data as Record<string, unknown>
-    post.body_html =
-      item.type === 'forum_post'
-        ? activityStandIn(String(post.thread_title), String(post.id))
-        : OTHER_STAND_IN
   }
   return Buffer.from(JSON.stringify(page))
 }
-
-export const OTHER_STAND_IN = 'Synthetic.'
 
 export function activityStandIn(threadTitle: string, id: string): string {
   return `<h3>${escapeHtml(threadTitle)}</h3><br/>Synthetic body for post ${id}.`

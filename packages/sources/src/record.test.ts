@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -216,6 +223,22 @@ describe('runRecord', () => {
     } finally {
       await close()
     }
+  })
+
+  test('a scrub that throws keeps the earlier fixture and leaves no unscrubbed file', async () => {
+    const adapter = source('scrubbed', ['list'])
+    await putOld('scrubbed/list.json')
+    const entry = recordEntry(adapter, 'list', {}, 'scrubbed/list.json', {
+      scrub: () => {
+        throw new Error('not a page')
+      },
+    })
+    expect(await run([entry])).toBe(1)
+    expect(await readFile(at('scrubbed/list.json'), 'utf8')).toBe(OLD)
+    expect(await readdir(at('scrubbed'))).toEqual(['list.json'])
+    expect(errors).toEqual([
+      'scrubbed list (scrubbed/list.json): not saved: not a page',
+    ])
   })
 
   test('a 404 saves nothing and exits 1', async () => {

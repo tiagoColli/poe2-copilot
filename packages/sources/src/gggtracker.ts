@@ -3,6 +3,8 @@ import { defineEndpoint, defineSource } from './define.ts'
 
 const ORIGIN = 'https://gggtracker.com'
 
+const cursor = z.string().regex(/^[A-Za-z0-9_-]{1,200}$/)
+
 export const forumPostSchema = z.object({
   id: z.int(),
   thread_id: z.int(),
@@ -48,19 +50,14 @@ export const gggtracker = defineSource({
   cacheTtlMs: 0,
   endpoints: {
     activity: defineEndpoint({
-      params: z.object({
-        next: z
-          .string()
-          .regex(/^[A-Za-z0-9_-]{1,200}$/)
-          .optional(),
-      }),
+      params: z.object({ next: cursor.optional() }),
       url: ({ next }) =>
         next === undefined
           ? `${ORIGIN}/activity.json`
           : `${ORIGIN}/activity.json?next=${encodeURIComponent(next)}`,
       response: z.object({
         activity: z.array(activityItem),
-        next: z.string().nullish(),
+        next: cursor.nullish(),
       }),
     }),
   },

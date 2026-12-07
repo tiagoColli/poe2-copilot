@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ZodError } from 'zod'
 import { SourceSchemaError } from './errors.ts'
 import { fetchSource, type SourceHttp } from './fetch.ts'
-import { activityStandIn, fixturePath, OTHER_STAND_IN } from './fixtures.ts'
+import {
+  activityStandIn,
+  fixturePath,
+  scrubActivityBodies,
+} from './fixtures.ts'
 import { gggtracker, isForumPostItem } from './gggtracker.ts'
 import { replayClient } from './test-replay.ts'
 
@@ -93,15 +97,53 @@ describe('gggtracker recorded page', () => {
 
   test('the recorded page holds no GGG text', () => {
     const { activity } = recordedPage()
-    expect(activity.length).toBeGreaterThan(0)
-    for (const { type, data } of activity) {
-      if (!('body_html' in data)) continue
-      const expected =
-        type === 'forum_post'
-          ? activityStandIn(String(data.thread_title), String(data.id))
-          : OTHER_STAND_IN
-      expect(data.body_html).toBe(expected)
+    const posts = activity.filter(item => item.type === 'forum_post')
+    expect(posts.length).toBeGreaterThan(0)
+    for (const { data } of posts) {
+      expect(data.body_html).toBe(
+        activityStandIn(String(data.thread_title), String(data.id)),
+      )
     }
+    for (const { data } of activity.filter(item => item.type !== 'forum_post')) {
+      expect(Object.keys(data)).toEqual(['id'])
+    }
+  })
+})
+
+describe('scrubActivityBodies', () => {
+  test('replaces each post body, keeps every other field and keeps only the id of other items', () => {
+    const post = forumPost({
+      thread_title: 'A <b> & "c"',
+      body_html: '<p>real GGG text</p>',
+    })
+    const page = {
+      activity: [
+        { type: 'forum_post', data: post },
+        {
+          type: 'reddit_comment',
+          data: { id: 'r1', body: 'real reddit text', author: 'someone' },
+        },
+        { type: 'something_new', data: [1, 2] },
+      ],
+      next: 'AGsPZg0AAZqlkg',
+    }
+    const scrubbed = JSON.parse(
+      scrubActivityBodies(Buffer.from(JSON.stringify(page))).toString('utf8'),
+    ) as typeof page
+    expect(scrubbed).toEqual({
+      activity: [
+        {
+          type: 'forum_post',
+          data: {
+            ...post,
+            body_html: `<h3>A &lt;b&gt; &amp; "c"</h3><br/>Synthetic body for post ${post.id}.`,
+          },
+        },
+        { type: 'reddit_comment', data: { id: 'r1' } },
+        { type: 'something_new', data: {} },
+      ],
+      next: 'AGsPZg0AAZqlkg',
+    })
   })
 })
 
@@ -201,6 +243,26 @@ describe('gggtracker activity', () => {
       {},
     )
     expect(data.next ?? undefined).toBeUndefined()
+  })
+
+  test.each([
+    ['empty', ''],
+    ['with a dot', '../x'],
+    ['over 200 characters', 'a'.repeat(201)],
+  ])(
+    'a page whose next cursor is %s fails the schema naming gggtracker',
+    async (_name, next) => {
+      const error = await schemaFailure({ activity: [], next })
+      expect(error.source).toBe('gggtracker')
+      expect(error.message).toContain('next')
+    },
+  )
+
+  test('the adapter is never cached and asks at most once every 2 s', () => {
+    expect(gggtracker.cacheTtlMs).toBe(0)
+    expect(gggtracker.rateLimit).toEqual({
+      rules: [{ hits: 1, periodS: 2, restrictS: 0 }],
+    })
   })
 
   test('G8: a next param of ../x is refused before a request', async () => {

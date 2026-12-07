@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import {
   createHttpClient,
   createLogger,
@@ -97,6 +97,24 @@ async function scrubFile(
   await writeFile(path, JSON.stringify(stored, null, 2))
 }
 
+async function saveScrubbed(
+  recorder: SnapshotRecorder,
+  path: string,
+  scrub: (body: Buffer) => Buffer,
+): ReturnType<SnapshotRecorder['save']> {
+  const unscrubbed = `${path}.unscrubbed`
+  try {
+    const result = await recorder.save(unscrubbed)
+    if (result.saved) {
+      await scrubFile(unscrubbed, scrub)
+      await rename(unscrubbed, path)
+    }
+    return result
+  } finally {
+    await rm(unscrubbed, { force: true })
+  }
+}
+
 async function recordOne(
   { recorder, http }: Session,
   { adapter, endpoint, params, file, scrub }: RecordEntry,
@@ -109,8 +127,10 @@ async function recordOne(
     failure = error
   }
   const path = fixturePath(file, dir)
-  const result = await recorder.save(path)
-  if (result.saved && scrub !== undefined) await scrubFile(path, scrub)
+  const result =
+    scrub === undefined
+      ? await recorder.save(path)
+      : await saveScrubbed(recorder, path, scrub)
   if (!result.saved) {
     return failure === undefined || failure instanceof SourceError
       ? `not saved: ${result.reason}`
