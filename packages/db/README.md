@@ -87,6 +87,15 @@ The RePoE tables, one per dataset, with their keys:
 | `ref_keywords`            | `keyword_id`                                                 |
 | `ref_tag_details`         | `tag`                                                        |
 
+The trade site's static data (`trade2-data` source), one table per dataset:
+
+| Table               | Keys                                                                      |
+| ------------------- | ------------------------------------------------------------------------- |
+| `ref_trade_stats`   | `stat_id`, `text` (one stat id can have several texts)                    |
+| `ref_trade_items`   | `type`, `name`, `disc` (`name` and `disc` are `''` when an item has none) |
+| `ref_trade_static`  | `static_id` (currency and the like; the `sep` rows are left out)          |
+| `ref_trade_filters` | `filter_id`                                                               |
+
 ```ts
 import { importCurrent, refMods } from '@poe2/db'
 
@@ -113,6 +122,27 @@ exactly `rows`, in one transaction:
 - A failed database step rolls everything back and throws a
   `ReferenceDataError` naming the table and the step (the chunk, the delete),
   whose `cause` is the Postgres error. It never carries the rows.
+
+### Trade site data
+
+```ts
+import { tradeStats, tradeItems, tradeStatic, tradeFilters } from '@poe2/db'
+
+const stats = await tradeStats(db)
+```
+
+`tradeStats`, `tradeItems`, `tradeStatic` and `tradeFilters` return every
+current row of their table, ordered by the key columns, as
+`{ <key columns>, group, entry }`. The tables hold no game version: the version
+is only the label of the run that wrote them. An empty table gives `[]`.
+
+A row's `data` is `{ group, entry }`: the group the trade site listed the entry
+in (`{ id, label? }`; for filters `{ id, title?, hidden }`) and the entry exactly
+as the site sent it, unknown fields kept. The group is stored because it can
+differ from the entry (a rune stat is listed under `rune` but its `type` is
+`augment`). The types are `TradeRowData`, `TradeStatEntry`, `TradeItemEntry`,
+`TradeStaticEntry` and `TradeFilterEntry`; the importer builds its rows with
+them, so the writer and these readers cannot drift apart.
 
 ### Mods on a base
 
@@ -189,6 +219,9 @@ the version order: a higher version has a later date.
   not confirm a date and throws `ReferenceDataError` before any query. A
   confirmed date is never changed by an importer: the call returns `unchanged`
   and logs a `warn` when its date differs.
+- **`newestGameVersion(db)`** returns the row with the latest `released_at`.
+  With no row it throws `NoGameVersionError` (a `ReferenceDataError` without a
+  `cause`) whose message points at `pnpm game-version:set`.
 - **`setGameVersion(db, label, releasedAt, log)`** is for a person. The label
   must be a `release`. It creates the version or sets its date, confirmed,
   and may change a date that is already confirmed (`updated`).

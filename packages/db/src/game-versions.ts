@@ -4,9 +4,9 @@ import {
   type Logger,
   type ParsedGameVersion,
 } from '@poe2/core'
-import { eq, sql } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import type { Db } from './client.ts'
-import { ReferenceDataError } from './reference-error.ts'
+import { NoGameVersionError, ReferenceDataError } from './reference-error.ts'
 import { gameVersions } from './schema/game-versions.ts'
 
 export type GameVersion = typeof gameVersions.$inferSelect
@@ -175,6 +175,17 @@ export async function findGameVersion(
   if (row === undefined) {
     throw new ReferenceDataError(`unknown game version "${version}"`)
   }
+  return row
+}
+
+/** The game version with the latest release date. */
+export async function newestGameVersion(db: Db): Promise<GameVersion> {
+  const [row] = await db
+    .select()
+    .from(gameVersions)
+    .orderBy(desc(gameVersions.releasedAt))
+    .limit(1)
+  if (row === undefined) throw new NoGameVersionError()
   return row
 }
 

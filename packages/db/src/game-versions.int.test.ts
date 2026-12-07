@@ -3,8 +3,12 @@ import { capture, type Capture } from '@poe2/core/testing'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, test, vi } from 'vitest'
 import type { Db } from './client.ts'
-import { ensureGameVersion, setGameVersion } from './game-versions.ts'
-import { ReferenceDataError } from './reference-error.ts'
+import {
+  ensureGameVersion,
+  newestGameVersion,
+  setGameVersion,
+} from './game-versions.ts'
+import { NoGameVersionError, ReferenceDataError } from './reference-error.ts'
 import { gameVersions } from './schema/index.ts'
 import { testConfig } from './test-databases.ts'
 import { createTestDb, withRollback } from './testing.ts'
@@ -498,5 +502,41 @@ describe('the game_versions lock', () => {
       expect(heldInside).toBe(true)
       expect(await holdsLock(other.db, pid)).toBe(false)
     }
+  })
+})
+
+describe('newestGameVersion', () => {
+  async function insert(tx: Db, version: string, releasedAt: string) {
+    await tx
+      .insert(gameVersions)
+      .values({ version, releasedAt: new Date(releasedAt) })
+  }
+
+  test('G1: no game version row throws NoGameVersionError, a ReferenceDataError without a cause', async () => {
+    await withRollback(db, async tx => {
+      const error: unknown = await newestGameVersion(tx).catch(
+        (thrown: unknown) => thrown,
+      )
+      expect(error).toBeInstanceOf(NoGameVersionError)
+      expect(error).toBeInstanceOf(ReferenceDataError)
+      expect((error as Error).cause).toBeUndefined()
+      expect((error as Error).message).toContain('pnpm game-version:set')
+    })
+  })
+
+  test('G2: the newest of three rows by released_at, not by insert order', async () => {
+    await withRollback(db, async tx => {
+      await insert(tx, '0.5.5', '2026-09-02T00:00:00Z')
+      await insert(tx, '0.5.3', '2026-06-01T00:00:00Z')
+      await insert(tx, '0.5.6', '2026-11-01T00:00:00Z')
+      expect((await newestGameVersion(tx)).version).toBe('0.5.6')
+    })
+  })
+
+  test('G3: a single row is the newest', async () => {
+    await withRollback(db, async tx => {
+      await insert(tx, '0.5.5', '2026-09-02T00:00:00Z')
+      expect((await newestGameVersion(tx)).version).toBe('0.5.5')
+    })
   })
 })
