@@ -87,8 +87,17 @@ export {
   type StoredRun,
 } from './run-store.ts'
 export {
+  searchDocs,
+  SearchFailedError,
+  UnknownGameVersionError,
+  type DocHit,
+  type SearchDocsParams,
+  type SearchDocsResult,
+} from './search-docs.ts'
+export {
   EVENT_LEVELS,
   docChunks,
+  docKinds,
   docMentions,
   docs,
   gameVersions,
