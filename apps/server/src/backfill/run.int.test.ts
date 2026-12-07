@@ -188,10 +188,18 @@ describe('runBackfill with the real raw store', () => {
 
   test('a second run over the real store requests nothing', () =>
     withRollback(handle.db, async tx => {
-      await run(tx)
+      const before = await run(tx)
       const first = served.length
+      const rows = (await rowsOf(tx)).length
       const { summary } = await run(tx)
       expect(served).toHaveLength(first)
       expect(summary.rows.every(row => row.stored === 0)).toBe(true)
+      const total = (key: 'stored' | 'already', list: typeof summary.rows) =>
+        list.reduce((sum, row) => sum + row[key], 0)
+      expect(total('stored', before.summary.rows)).toBeGreaterThan(0)
+      expect(total('already', summary.rows)).toBe(
+        total('stored', before.summary.rows),
+      )
+      expect(await rowsOf(tx)).toHaveLength(rows)
     }))
 })

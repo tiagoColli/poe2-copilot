@@ -43,10 +43,12 @@ async function cli({
   env = {},
   argv = ['--ninja', 'Runes of Aldur'],
   run = cleanRun,
+  http,
 }: {
   env?: Record<string, string | undefined>
   argv?: string[]
   run?: Run
+  http?: ReturnType<typeof createRuntime>['http']
 } = {}) {
   const out: string[] = []
   const err: string[] = []
@@ -72,6 +74,7 @@ async function cli({
       const runtime = createRuntime(options)
       return {
         ...runtime,
+        ...(http === undefined ? {} : { http }),
         close: async () => {
           closed += 1
           await runtime.close()
@@ -159,6 +162,40 @@ describe('runBackfillCli', () => {
     expect(err).toMatch(/^backfill failed: boom/)
     expect(err).not.toContain('secret-pw-91')
     expect(closed).toBe(1)
+  })
+
+  test('each source is fetched through the runtime client from its own origin', async () => {
+    const asked: { source: string; url: string; endpoint: string }[] = []
+    const http = {
+      getCached: (source: string, url: string, init: { endpoint: string }) => {
+        asked.push({ source, url, endpoint: init.endpoint })
+        return Promise.resolve({
+          statusCode: 200,
+          headers: { 'content-type': 'application/json' },
+          body: Buffer.from('[]'),
+          fetchedAt: new Date(0),
+          cache: 'bypass' as const,
+        })
+      },
+    } as unknown as ReturnType<typeof createRuntime>['http']
+    const run: Run = async options => {
+      await options.fetch('poe-ninja', 'leagues', {})
+      await options.fetch('poe2scout', 'leagues', {})
+      return cleanRun(options)
+    }
+    await cli({ run, http })
+    expect(asked).toEqual([
+      {
+        source: 'poe-ninja',
+        url: expect.stringMatching(/^https:\/\/poe\.ninja\//) as string,
+        endpoint: 'leagues',
+      },
+      {
+        source: 'poe2scout',
+        url: 'https://api.poe2scout.com/poe2/Leagues',
+        endpoint: 'leagues',
+      },
+    ])
   })
 
   test('builds one runtime with both backfill adapters and passes the leagues', async () => {

@@ -335,6 +335,17 @@ describe('runBackfill: resume', () => {
     const summary = await second.run({ ninja: [RoA], scout: [RoA] })
     expect(second.calls).toHaveLength(0)
     expect(summary.rows.every(row => row.stored === 0)).toBe(true)
+    const already = (source: string) =>
+      summary.rows
+        .filter(row => row.source === source)
+        .reduce((sum, row) => sum + row.already, 0)
+    expect(already('poe-ninja')).toBe(1 + 14 + 9 + 2)
+    expect(already('poe2scout')).toBe(1 + 1 + 2)
+    expect(
+      summary.rows.find(
+        row => row.source === 'poe-ninja' && row.type === 'Currency',
+      ),
+    ).toMatchObject({ already: 3 })
     expect(summary.exitCode).toBe(0)
   })
 
@@ -787,5 +798,214 @@ describe('runBackfill: what it stores', () => {
       .find(each => each.dataset === `exchange-overview:${RoA}:Currency`)
     expect(row?.hash).toBe(sha256Hex(Buffer.from(body)))
     expect((await t.store.get(row?.hash ?? '')).toString()).toBe(body)
+  })
+})
+
+describe('runBackfill: more failure and stop paths', () => {
+  const ioError = () =>
+    new RawObjectIoError('0'.repeat(64), 'memory', 'read', 'EIO')
+
+  test('a stored file that cannot be read stops both sources', async () => {
+    const first = setup({ answers: { 'poe2scout|items': scoutItems([1]) } })
+    await first.run({ ninja: [RoA], scout: [RoA] })
+    const store = first.store
+    Object.assign(store, { get: () => Promise.reject(ioError()) })
+    const second = setup({}, { store })
+    const summary = await second.run({ ninja: [RoA], scout: [RoA] })
+    expect(second.calls).toHaveLength(0)
+    expect(summary.failures).toHaveLength(1)
+    expect(summary.failures[0]?.reason).toMatch(/^store failed: /)
+    expect(summary.stops.map(stop => stop.source).sort()).toEqual([
+      'poe-ninja',
+      'poe2scout',
+    ])
+    expect(summary.exitCode).toBe(1)
+  })
+
+  test.each([
+    ['a 500', served(500, ''), /^leagues list: HTTP 500$/],
+    [
+      'an HTML page',
+      served(200, '<html>challenge</html>'),
+      /^leagues list: not JSON/,
+    ],
+    ['an empty list', [], /^leagues list: empty list$/],
+    [
+      'a 403',
+      new HttpAuthError('poe-ninja', 403, 'https://poe.ninja/x'),
+      /403/,
+    ],
+  ])(
+    'a leagues list that is %s stops that source only',
+    async (_name, answer, reason) => {
+      const t = setup({
+        answers: {
+          'poe-ninja|leagues': answer,
+          'poe2scout|items': scoutItems([1, 2]),
+        },
+      })
+      const summary = await t.run({ ninja: [RoA], scout: [RoA] })
+      expect(
+        t.calls
+          .filter(call => call.source === 'poe-ninja')
+          .map(c => c.endpoint),
+      ).toEqual(['leagues'])
+      expect(summary.stops).toEqual([
+        {
+          source: 'poe-ninja',
+          reason: expect.stringMatching(reason) as string,
+        },
+      ])
+      expect(requested(t.calls, 'daily-history')).toHaveLength(2)
+      expect(summary.exitCode).toBe(1)
+    },
+  )
+
+  test('an item whose id cannot name a dataset fails alone', async () => {
+    const t = setup({
+      answers: {
+        [`poe-ninja|exchange-overview|${RoA}|Currency`]: exchange([
+          'a',
+          'b:c',
+          'd',
+        ]),
+      },
+    })
+    const summary = await t.run({ ninja: [RoA] })
+    expect(
+      requested(t.calls, 'exchange-details').map(call => call.params.id),
+    ).toEqual(['a', 'd'])
+    expect(summary.failures).toEqual([
+      expect.objectContaining({
+        reason: expect.stringMatching(/backfill dataset/) as string,
+      }),
+    ])
+    expect(summary.rows.find(row => row.type === 'Currency')).toMatchObject({
+      stored: 3,
+      failed: 1,
+    })
+  })
+
+  test('a store failure while reading the leagues list stops both sources', async () => {
+    const store = createMemoryRawStore(rawRegistry)
+    const latest = store.latest.bind(store)
+    Object.assign(store, {
+      latest: (source: string, dataset: string) =>
+        source === 'poe-ninja' && dataset === 'leagues'
+          ? Promise.reject(ioError())
+          : latest(source, dataset),
+    })
+    const t = setup(
+      {
+        delayMs: 1,
+        answers: {
+          'poe2scout|items': scoutItems(
+            Array.from({ length: 20 }, (_, i) => i + 1),
+          ),
+        },
+      },
+      { store },
+    )
+    const summary = await t.run({ ninja: [RoA], scout: [RoA] })
+    expect(t.calls.filter(call => call.source === 'poe-ninja')).toHaveLength(0)
+    expect(requested(t.calls, 'daily-history').length).toBeLessThan(20)
+    expect(summary.failures).toEqual([
+      expect.objectContaining({ source: 'poe-ninja', dataset: 'leagues' }),
+    ])
+    expect(summary.stops).toHaveLength(2)
+  })
+
+  test('a plain database error from put stops both sources', async () => {
+    const store = createMemoryRawStore(rawRegistry)
+    const put = store.put.bind(store)
+    Object.assign(store, {
+      put: (...args: Parameters<typeof put>) =>
+        args[1].startsWith('exchange-overview')
+          ? Promise.reject(new Error('Connection terminated unexpectedly'))
+          : put(...args),
+    })
+    const t = setup({}, { store })
+    const summary = await t.run({ ninja: [RoA], scout: [RoA] })
+    expect(requested(t.calls, 'exchange-overview')).toHaveLength(1)
+    expect(summary.failures).toEqual([
+      expect.objectContaining({
+        reason: 'store failed: Connection terminated unexpectedly',
+      }),
+    ])
+    expect(summary.stops).toHaveLength(2)
+  })
+
+  test('two store errors in flight at once are recorded once', async () => {
+    const store = createMemoryRawStore(rawRegistry)
+    const put = store.put.bind(store)
+    let failing = 0
+    Object.assign(store, {
+      put: async (...args: Parameters<typeof put>) => {
+        if (args[1] === 'leagues') return put(...args)
+        failing += 1
+        await new Promise(resolve => setTimeout(resolve, 5))
+        throw ioError()
+      },
+    })
+    const t = setup({ delayMs: 1 }, { store })
+    const summary = await t.run({ ninja: [RoA], scout: [RoA] })
+    expect(failing).toBe(2)
+    expect(summary.failures).toHaveLength(1)
+    expect(summary.stops).toHaveLength(2)
+    const notAttempted = summary.rows.reduce(
+      (sum, row) => sum + row.notAttempted,
+      0,
+    )
+    expect(notAttempted).toBeGreaterThan(0)
+  })
+
+  test('a unique history waiting for 00:40 UTC is not fetched once the run halts', async () => {
+    let sleeping: () => void = () => undefined
+    const asleep = new Promise<void>(resolve => {
+      sleeping = resolve
+    })
+    let halt: () => void = () => undefined
+    const halted = new Promise<void>(resolve => {
+      halt = resolve
+    })
+    let now = Date.UTC(2026, 11, 6, 23, 55)
+    const clock: Clock = {
+      now: () => now,
+      async sleep(ms) {
+        sleeping()
+        await halted
+        now += ms
+      },
+    }
+    const store = createMemoryRawStore(rawRegistry)
+    const put = store.put.bind(store)
+    Object.assign(store, {
+      put: async (...args: Parameters<typeof put>) => {
+        if (args[0] !== 'poe2scout' || args[1] === 'leagues') {
+          return put(...args)
+        }
+        await asleep
+        setTimeout(halt, 0)
+        throw ioError()
+      },
+    })
+    const fake = fakeFetch(() => now, {
+      answers: {
+        [`poe-ninja|unique-overview|${RoA}|UniqueArmours`]: uniques([7]),
+      },
+    })
+    const summary = await runBackfill({
+      fetch: fake.fetch,
+      store,
+      clock,
+      leagues: { ninja: [RoA], scout: [RoA] },
+      log: { info: () => undefined },
+      env: {},
+    })
+    expect(requested(fake.calls, 'unique-history')).toHaveLength(0)
+    expect(summary.stops).toHaveLength(2)
+    expect(summary.failures).toEqual([
+      expect.objectContaining({ source: 'poe2scout' }),
+    ])
   })
 })

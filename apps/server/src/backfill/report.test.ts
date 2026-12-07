@@ -181,6 +181,12 @@ describe('createTally', () => {
     expect(formatReport(summary).match(/HTTP 403/g)).toHaveLength(1)
   })
 
+  test('a not attempted row alone exits 1', () => {
+    const tally = createTally({})
+    tally.record(item('Currency'), 'not attempted')
+    expect(tally.summary().exitCode).toBe(1)
+  })
+
   test('a store-failure stop with no other failure exits 1', () => {
     const tally = createTally({})
     tally.record(item('Currency'), 'stored')

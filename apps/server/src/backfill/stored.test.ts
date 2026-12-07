@@ -107,6 +107,12 @@ describe('readStored', () => {
       'unknown league',
     ],
     [
+      'an exchange overview with rates but no core items',
+      'exchange-overview',
+      { core: { items: [], rates: CORE.rates }, lines: [], items: [] },
+      'unknown league',
+    ],
+    [
       'an exchange overview with lines but no items',
       'exchange-overview',
       { core: CORE, lines: [{ id: 'x' }], items: [] },
