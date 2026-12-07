@@ -21,6 +21,15 @@ const sources: JobContext['sources'] = {
   fetch: () => Promise.reject(new Error('this test context has no sources')),
 }
 
+const noRawStore = () =>
+  Promise.reject(new Error('this test context has no raw store'))
+
+const rawStore: JobContext['rawStore'] = {
+  put: noRawStore,
+  get: noRawStore,
+  sameAsLast: noRawStore,
+}
+
 const db = new Proxy(
   {},
   {
@@ -38,8 +47,8 @@ export type TestJobContext = JobContext & {
 }
 
 /**
- * A job context for tests. Pass `http`, `sources` or `db` when the job uses
- * them. `run` writes to a memory store with no secrets.
+ * A job context for tests. Pass `http`, `sources`, `db` or `rawStore` when
+ * the job uses them. `run` writes to a memory store with no secrets.
  */
 export function testJobContext(
   overrides: Partial<JobContext> = {},
@@ -79,6 +88,7 @@ export function testJobContext(
     http,
     sources,
     db,
+    rawStore,
     run: handle.log,
     ...overrides,
     runStore,
@@ -95,7 +105,7 @@ export function testJobContext(
   }
 }
 
-/** A runtime for a runner in tests: no http, sources or database, a memory run store and no secrets. */
+/** A runtime for a runner in tests: no http, sources, database or raw store, a memory run store and no secrets. */
 export function testJobRuntime(
   overrides: Partial<Omit<JobRuntime, 'runStore'>> = {},
 ): JobRuntime & { runStore: MemoryRunStore } {
@@ -103,6 +113,7 @@ export function testJobRuntime(
     http,
     sources,
     db,
+    rawStore,
     redactor: createRedactor({}),
     ...overrides,
     runStore: createMemoryRunStore(),

@@ -69,7 +69,7 @@ const http = createHttpClient({
   sources: { ...defaultSources, ...sourceSettings([demo]) },
   cache: { store },
 })
-const { data, fetchedAt, cache } = await fetchSource(http, demo, 'item', {
+const { data, body, fetchedAt, cache } = await fetchSource(http, demo, 'item', {
   id: 'a',
 })
 ```
@@ -94,7 +94,10 @@ the result as `ctx.sources` and never build a client of their own.
 
 `fetchSource` parses the params, builds the URL, calls `http.getCached` (or
 `http.request` for a POST), checks the status, parses the JSON and validates
-it. `data` is typed from the endpoint's schema. A POST result always has
+it. `data` is typed from the endpoint's schema; `body` is the bytes `data` was
+parsed from, for a job that puts them in the raw store: the response as
+received, or on a cache `hit` or `revalidated` the stored bytes of the pull
+that filled the cache. A POST result always has
 `cache: 'bypass'`. An unknown endpoint name or wrong params are compile
 errors; if a cast gets past the types, they throw a plain `Error` or zod's
 `ZodError` before any request.
@@ -114,7 +117,8 @@ the response body is in either error.
 The client's own errors pass through unchanged: `HttpAuthError` (401/403),
 `HttpStatusError` (retries used up), `RateLimitWaitError`, `HttpRequestError`
 (unknown source), `HttpOriginError` (the URL is not on the adapter's origin;
-nothing was sent) and `HttpNetworkError` (the source could not be reached, or
+nothing was sent), `HttpForbiddenUrlError` (the URL is on the Path of Exile
+forum; nothing was sent) and `HttpNetworkError` (the source could not be reached, or
 the connection broke while the body was read).
 
 ## Rules
@@ -142,6 +146,12 @@ the connection broke while the body was read).
   limit, reads the cache or sends anything. The error names the source and
   its origin, never the refused URL. A redirect is not followed: it comes
   back as a `SourceResponseError`.
+- **No request to the Path of Exile forum.** A URL on `pathofexile.com` or
+  `pathofexile2.com` (any subdomain) whose first path segment is `forum` is
+  refused with `HttpForbiddenUrlError` (`POE2_HTTP_FORBIDDEN_URL`), by
+  `fetchSource` right after `url()` and again by the client before it sends
+  anything. The site's terms forbid automated access to the forum; patch
+  notes come from gggtracker instead.
 - One adapter is one origin. A source that lives on two hosts is two
   adapters, each with its own name, rate limit and cache settings.
 - Use `fetchedAt` for freshness. Never read the `Age` header; `fetchSource`

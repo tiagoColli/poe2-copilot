@@ -42,7 +42,8 @@ export const refreshLeagues = defineJob({
 | `handler`     | Gets the parsed data and the job context (below). Throw to fail the run; pg-boss retries it.                                          |
 
 **The job context** is `{ logger, jobId, retryCount, signal, http, sources,
-db, run }`. The worker builds one HTTP client and one database pool at startup,
+db, rawStore, run }`. The worker builds one HTTP client, one database pool
+and one raw store at startup,
 shares them between all jobs and closes them on shutdown, after the running
 jobs have finished or the 30 s stop limit has passed. A job never builds a client or a pool.
 
@@ -50,6 +51,13 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   `http` is the client itself, for a call an adapter does not cover (pass
   `signal` to stop it when the job is cancelled).
 - `db` is always there: the worker does not start without `DATABASE_URL`.
+- `rawStore.put(source, dataset, label, bytes, { contentType })` keeps the
+  bytes a job read (`SourceResult.body`) and returns their hash. The worker
+  stores files under `RAW_STORE_PATH` (default `data/raw`, relative to the
+  repo root) and indexes them in `raw_objects`; the (source, dataset) pair
+  must be registered in `rawRegistry` (`@poe2/sources`). On the Fly worker
+  that folder is the machine's own disk and is lost on restart, until the
+  R2 backend is wired.
 - **One statement may run for 60 s.** Past that Postgres cancels it, the
   run fails with the database error and pg-boss retries the job. There is
   no per-job setting yet, and `set local statement_timeout` does not lift
@@ -63,8 +71,8 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   what the `job failed` line and pg-boss's job output hold (no stack, cause or
   extra fields).
 - In a job's test, build the context with `testJobContext({ sources, db })`
-  from `@poe2/jobs/testing`. Its `http`, `sources` and `db` fail with a clear
-  message until you pass your own. Its `run` writes to a memory store:
+  from `@poe2/jobs/testing`. Its `http`, `sources`, `db` and `rawStore` fail with
+  a clear message until you pass your own. Its `run` writes to a memory store:
   `await ctx.closeRun()` closes the run and returns it with its events.
   `testJobRuntime()` is the same for a test that starts a runner.
 

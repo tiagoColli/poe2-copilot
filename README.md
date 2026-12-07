@@ -244,7 +244,10 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   code, such as `ECONNREFUSED`, and `cause` the original error),
   `HttpOriginError` (the source is pinned to an origin and the URL is on
   another scheme, host or port; nothing was sent, and the error holds the
-  pinned origin, never the refused URL) and
+  pinned origin, never the refused URL), `HttpForbiddenUrlError` (the URL
+  is on the Path of Exile forum, `pathofexile.com/forum` or
+  `pathofexile2.com/forum` on any subdomain, which no source may fetch;
+  nothing was sent) and
   `HttpRequestError` (invalid URL or unknown source). Other statuses come
   back as a response. `readBody(response, { source, url })` reads a
   `request` body with the same `HttpNetworkError`.

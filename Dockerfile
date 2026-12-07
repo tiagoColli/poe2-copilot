@@ -24,5 +24,6 @@ COPY packages/db/migrations packages/db/migrations
 COPY packages/jobs/src packages/jobs/src
 COPY packages/sources/src packages/sources/src
 COPY packages/tools/src packages/tools/src
+RUN mkdir -p data/raw && chown node:node data/raw
 USER node
 CMD ["node", "apps/server/src/worker-main.ts"]

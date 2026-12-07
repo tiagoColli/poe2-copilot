@@ -1,4 +1,6 @@
 import {
+  HttpForbiddenUrlError,
+  isForbiddenUrl,
   isSecureUrl,
   readBody,
   scrubUrl,
@@ -15,6 +17,8 @@ import {
 
 export type SourceResult<T> = {
   data: T
+  /** The response bytes as received. */
+  body: Buffer
   fetchedAt: Date
   cache: CachedResponse['cache']
 }
@@ -103,6 +107,9 @@ export async function fetchSource<
       `${adapter.name} ${endpoint}: url() must return an absolute https URL`,
     )
   }
+  if (isForbiddenUrl(url)) {
+    throw new HttpForbiddenUrlError(adapter.name, `${adapter.name} ${endpoint}`)
+  }
   const response: Fetched =
     definition.method === 'POST'
       ? await post(
@@ -139,6 +146,7 @@ export async function fetchSource<
   }
   return {
     data: parsed.data as z.output<E[K]['response']>,
+    body: response.body,
     fetchedAt,
     cache,
   }

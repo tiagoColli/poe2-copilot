@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   HttpAuthError,
   HttpClientError,
+  HttpForbiddenUrlError,
   HttpOriginError,
   HttpStatusError,
   RateLimitWaitError,
@@ -57,6 +58,23 @@ describe('HTTP client errors', () => {
       'poe-ninja: request refused, the URL is not on https://poe.ninja',
     )
     expect(error).not.toHaveProperty('url')
+  })
+
+  test('HttpForbiddenUrlError names the source, or where it was refused, and no URL', () => {
+    const plain = new HttpForbiddenUrlError('ggg')
+    expect(plain).toBeInstanceOf(HttpClientError)
+    expect(plain).toMatchObject({
+      name: 'HttpForbiddenUrlError',
+      code: 'POE2_HTTP_FORBIDDEN_URL',
+      source: 'ggg',
+    })
+    expect(plain.message).toBe(
+      'ggg: request refused, the Path of Exile forum may not be fetched',
+    )
+    expect(plain).not.toHaveProperty('url')
+    expect(new HttpForbiddenUrlError('ggg', 'ggg page').message).toBe(
+      'ggg page: request refused, the Path of Exile forum may not be fetched',
+    )
   })
 
   test('HttpStatusError carries status and attempts', () => {

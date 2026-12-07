@@ -6,6 +6,7 @@ import { capture, type Capture } from '../test-capture.ts'
 import { createHttpClient, type HttpClient } from './client.ts'
 import {
   HttpAuthError,
+  HttpForbiddenUrlError,
   HttpNetworkError,
   HttpOriginError,
   HttpRequestError,
@@ -882,6 +883,32 @@ describe('origin pin', () => {
     expect(refused).toBeInstanceOf(HttpOriginError)
     await ok(http.get('pinned', `${PINNED}/list`))
     expect(dispatched).toEqual([{ origin: PINNED, path: '/list', at: 0 }])
+  })
+
+  test('refuses a pathofexile.com forum URL before any request', async () => {
+    const url = 'https://www.pathofexile.com/forum/view-thread/1?k=tok-q'
+    for (const call of [
+      () => http.get('fast', url),
+      () => http.request('fast', url, { method: 'POST', body: '{}' }),
+      () => http.getCached('fast', url),
+    ]) {
+      const error = await failure(call())
+      expect(error).toBeInstanceOf(HttpForbiddenUrlError)
+      expect(error).toMatchObject({
+        code: 'POE2_HTTP_FORBIDDEN_URL',
+        source: 'fast',
+      })
+      expect((error as Error).message).not.toContain('tok-q')
+    }
+    expect(dispatched).toEqual([])
+  })
+
+  test('the forum guard runs before the origin pin', async () => {
+    const error = await failure(
+      http.get('pinned', 'https://pathofexile.com/forum'),
+    )
+    expect(error).toBeInstanceOf(HttpForbiddenUrlError)
+    expect(dispatched).toEqual([])
   })
 
   test('an unknown source and a URL that does not parse are still request errors', async () => {

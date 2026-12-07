@@ -95,6 +95,18 @@ export class HttpOriginError extends HttpClientError {
   }
 }
 
+export class HttpForbiddenUrlError extends HttpClientError {
+  override name = 'HttpForbiddenUrlError'
+  readonly code = 'POE2_HTTP_FORBIDDEN_URL'
+
+  constructor(source: string, where?: string) {
+    super(
+      source,
+      `${where ?? source}: request refused, the Path of Exile forum may not be fetched`,
+    )
+  }
+}
+
 export class HttpRequestError extends HttpClientError {
   override name = 'HttpRequestError'
   readonly code = 'POE2_HTTP_REQUEST'

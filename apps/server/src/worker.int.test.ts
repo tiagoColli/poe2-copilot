@@ -1,6 +1,12 @@
 import { Writable } from 'node:stream'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadDatabaseConfig, loadEnvFile, type HttpClient } from '@poe2/core'
@@ -206,6 +212,23 @@ describe('a job uses the worker’s runtime', () => {
     },
   })
 
+  const storing = defineJob({
+    name: `w15-raw-${randomBytes(4).toString('hex')}`,
+    description: 'Puts bytes in the raw store and writes their hash.',
+    data: z.object({ text: z.string() }),
+    retry: { retryLimit: 0 },
+    handler: async ({ text }, ctx) => {
+      const hash = await ctx.rawStore.put(
+        'poe-ninja',
+        'leagues',
+        null,
+        Buffer.from(text),
+        { contentType: 'text/plain' },
+      )
+      await ctx.db.execute(sql`insert into ${notes} (note) values (${hash})`)
+    },
+  })
+
   function counting() {
     const state = { built: 0, closed: 0, onClose: () => Promise.resolve() }
     const createCounted: typeof createRuntime = options => {
@@ -231,15 +254,18 @@ describe('a job uses the worker’s runtime', () => {
     return rows.map(row => row.note)
   }
 
-  async function worker(createCounted: typeof createRuntime) {
+  async function worker(
+    createCounted: typeof createRuntime,
+    env: Record<string, string> = {},
+  ) {
     const errors: string[] = []
     const out = capture()
     const result = await startWorker({
-      env: { ...workerEnv(), DATABASE_URL: database.url },
+      env: { ...workerEnv(), DATABASE_URL: database.url, ...env },
       root,
       destination: out.stream,
       stderr: message => errors.push(message),
-      jobs: createJobList([fetching, sleeping, setting]),
+      jobs: createJobList([fetching, sleeping, setting, storing]),
       createRuntime: createCounted,
     })
     if (result.code !== 0) throw new Error(errors.join('\n'))
@@ -297,6 +323,35 @@ describe('a job uses the worker’s runtime', () => {
       await result.close()
     }
     expect(state).toMatchObject({ built: 1, closed: 1 })
+  }, 30_000)
+
+  test('the worker gives jobs a raw store under RAW_STORE_PATH', async () => {
+    const rawRoot = realpathSync(mkdtempSync(join(tmpdir(), 'poe2-raw-')))
+    const { createCounted } = counting()
+    const { result } = await worker(createCounted, {
+      RAW_STORE_PATH: rawRoot,
+    }).catch((error: unknown) => {
+      rmSync(rawRoot, { recursive: true, force: true })
+      throw error
+    })
+    try {
+      await sendJob(sender, storing, { text: 'raw bytes' })
+      await expect.poll(savedNotes, { timeout: 15_000 }).toHaveLength(1)
+      const [hash] = (await savedNotes()) as string[]
+      if (hash === undefined) throw new Error('no hash saved')
+      const file = join(rawRoot, 'sha256', hash.slice(0, 2), hash)
+      expect(existsSync(file)).toBe(true)
+      expect(readFileSync(file, 'utf8')).toBe('raw bytes')
+      const rows = await scratchQuery<{ source: string; dataset: string }>(
+        database.url,
+        'select source, dataset from raw_objects where hash = $1',
+        [hash],
+      )
+      expect(rows).toEqual([{ source: 'poe-ninja', dataset: 'leagues' }])
+    } finally {
+      await result.close()
+      rmSync(rawRoot, { recursive: true, force: true })
+    }
   }, 30_000)
 
   test('close waits for a running job before closing the client', async () => {
