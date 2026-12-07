@@ -2,8 +2,8 @@
 
 Background jobs on [pg-boss](https://github.com/timgit/pg-boss), stored in the
 same Postgres as everything else. pg-boss does the queues, retries, backoff,
-expiry and cron. This package adds typed job definitions, one log line per run
-and a schedule list declared in code.
+expiry and cron. This package adds typed job definitions, a run log row and one
+log line per run, and a schedule list declared in code.
 
 ## Define a job
 
@@ -18,8 +18,12 @@ export const refreshLeagues = defineJob({
   data: z.object({ force: z.boolean().default(false) }),
   retry: { retryLimit: 5 },
   cron: '15 * * * *',
-  handler: async ({ force }, { logger, signal, sources, db }) => {
+  source: 'poe-ninja',
+  dataset: 'leagues',
+  handler: async ({ force }, { logger, signal, sources, db, run }) => {
     const { data } = await sources.fetch(poeNinja, 'leagues', {})
+    run.count({ fetched: data.length })
+    await run.event('info', 'fetch', 'leagues fetched', { count: data.length })
     // …
   },
 })
@@ -32,10 +36,13 @@ export const refreshLeagues = defineJob({
 | `data`        | zod object schema. `sendJob` checks data against it before sending, and each run parses it again.                                     |
 | `retry`       | Optional. Defaults: `retryLimit: 2`, `retryDelay: 1` (seconds), `retryBackoff: true`, `retryDelayMax: null`, `expireInSeconds: 900`.  |
 | `cron`        | Optional. A pg-boss cron expression, evaluated in **UTC**. A job with a `cron` must accept `{}` as data, since a schedule sends `{}`. |
+| `source`      | Optional. The source the job imports from, stored on its runs (`poe-ninja`, `ggg`, …).                                                |
+| `dataset`     | Optional. The dataset the job imports, stored on its runs.                                                                            |
+| `runLog`      | Optional. `false` writes no run for the job (for housekeeping like `purge-run-events`); then `source` and `dataset` are refused.      |
 | `handler`     | Gets the parsed data and the job context (below). Throw to fail the run; pg-boss retries it.                                          |
 
 **The job context** is `{ logger, jobId, retryCount, signal, http, sources,
-db }`. The worker builds one HTTP client and one database pool at startup,
+db, run }`. The worker builds one HTTP client and one database pool at startup,
 shares them between all jobs and closes them on shutdown, after the running
 jobs have finished or the 30 s stop limit has passed. A job never builds a client or a pool.
 
@@ -50,11 +57,63 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   statement into batches. Never run a session-level `set statement_timeout`:
   it stays on the pooled connection for whoever borrows it next.
 - A source error (`SourceSchemaError`, `HttpNetworkError`, …) is **not**
-  turned into a `ToolError` as it is for a tool. It fails the run as it is,
-  is logged with `job failed`, and pg-boss retries the job.
+  turned into a `ToolError` as it is for a tool. It fails the run, and pg-boss
+  retries the job. Like every error a handler throws, it leaves the runner
+  redacted, as an `Error` with only its `name`, `code` and `message`: that is
+  what the `job failed` line and pg-boss's job output hold (no stack, cause or
+  extra fields).
 - In a job's test, build the context with `testJobContext({ sources, db })`
   from `@poe2/jobs/testing`. Its `http`, `sources` and `db` fail with a clear
-  message until you pass your own.
+  message until you pass your own. Its `run` writes to a memory store:
+  `await ctx.closeRun()` closes the run and returns it with its events.
+  `testJobRuntime()` is the same for a test that starts a runner.
+
+## The run log
+
+Every run of a job writes one row in `ingest_runs` (see
+[`packages/db/README.md`](../db/README.md)), opened before the handler and
+closed after it: `succeeded`, `failed` (the handler threw, or the data failed
+its schema) or `expired` (pg-boss gave up on it at `expireInSeconds`, or the
+worker stopped before the handler finished). A retry
+resumes the same row as the next `attempt`. A run left `running` past its
+expiry reads as `abandoned`.
+
+`ctx.run` is what the handler adds to it:
+
+| Call                                             | What                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event(level, step, message, data?)`             | One event (`debug`, `info`, `warn`, `error`). Written in call order; a failed write is logged, never thrown.                                                                                                                                                                     |
+| `count({ fetched, upserted, deleted, skipped })` | Adds to the run's counts, written when the run closes. Non-negative integers; a run's total per count stays at most 2,147,483,647.                                                                                                                                               |
+| `setLabel(label)`                                | The source's version label (`0.3.1`, a patch name). Last call wins.                                                                                                                                                                                                              |
+| `setRawHash(hash)`                               | The hash of the raw data imported. Last call wins.                                                                                                                                                                                                                               |
+| `addCost({ key: amount })`                       | Money or tokens spent, summed per key. Written at once and kept across retries. At most 64 keys per run, 64 characters each.                                                                                                                                                     |
+| `dataset(name, fn)`                              | Runs `fn(childRun)` as a child run of one dataset, closed with `fn`'s outcome; its counts and cost add to the parent. Rethrows `fn`'s error. **Await it.** A name is 1 to 200 characters and runs once per attempt (a retry resumes it); a child run has no datasets of its own. |
+| `protect(text)`                                  | Keeps `text`, and any 32-character run of it, out of every later write of this run.                                                                                                                                                                                              |
+
+**Call `protect` as soon as you hold text you must not store** (a transcript,
+a document's body). It does not reach back to what was already written, and a
+fragment shorter than 32 characters is not caught. It covers the run log and
+the error the job throws; it does **not** cover lines you write with
+`ctx.logger`.
+
+**Never put such text in the job's data**: pass an id and load the text in the
+handler. The data (without `_run`) is stored as the run's `params` before the
+handler starts, so `protect` cannot reach it.
+
+Everything written is redacted first: secret values from the config, keys like
+`password` or `token`, URL query values, and long strings are cut (`params`
+over 8 KB is stored as its size only). An error is stored as
+`{ name, code?, message }`, without its stack.
+
+**Who started a run** comes from the `_run` key of the job's data:
+`{ trigger: 'cron' | 'admin' | 'cli' | 'tool', by?: string }` (`by` at most
+200 characters, stored redacted). The runner takes
+it out before parsing the data, so a job's schema never sees it and may not
+declare it. Without `_run` the run is `cron`. A `_run` that isn't valid fails
+the run before the handler, with an `invalid _run metadata` event.
+
+`purge-run-events` (daily, 03:30 UTC) deletes events older than 30 days. Runs
+are kept.
 
 The `retry` options are applied to the job's queue on every worker start. An
 option you remove goes back to its default.
@@ -88,9 +147,10 @@ running jobs finish (at most 30 s). `pnpm` doesn't pass `SIGTERM` on to the
 worker: a process manager should run `node apps/server/src/worker-main.ts`
 directly.
 
-- Each run writes one `job run` line with `job`, `jobId`, `retryCount`,
+- Each run writes its run log row (above) and one `job run` line with `job`, `jobId`, `retryCount`,
   `durationMs` and `outcome` (`completed` or `failed`), plus an `error` line
-  when it fails. Job data and results are never logged.
+  when it fails. Job data and results are never logged; the data is stored,
+  redacted, as the run's `params`.
 - **Schedules** come from the `cron` fields. On every start the worker
   schedules each job with a `cron` and removes every other stored schedule
   (jobs that no longer have one, and extra keyed schedules), so a deleted
@@ -128,4 +188,5 @@ await boss.stop()
 ```
 
 The worker logs a `job run` line with `outcome: completed` within a few
-seconds.
+seconds, and `ingest_runs` has a `succeeded` run for `noop` with one
+`nothing to do` event.

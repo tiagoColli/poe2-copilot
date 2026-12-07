@@ -1,20 +1,28 @@
 import { setTimeout } from 'node:timers/promises'
-import { createLogger, type Logger } from '@poe2/core'
+import { createLogger, createRedactor, type Logger } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
+import type { RunStore } from '@poe2/db'
+import {
+  createMemoryRunStore,
+  type MemoryRunStore,
+} from '@poe2/db/run-store-testing'
 import type { Job as PgJob } from 'pg-boss'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { SourceSchemaError } from '@poe2/sources'
 import { z } from 'zod'
-import { defineJob, type JobContext } from './define.ts'
+import { defineJob, type JobContext, type JobRuntime } from './define.ts'
 import { wrap } from './run.ts'
 import { testJobContext } from './test-context.ts'
 
 let out: Capture
 let logger: Logger
+let store: MemoryRunStore
+let runtime: JobRuntime
 const { http, sources, db } = testJobContext()
-const runtime = { http, sources, db }
 
 beforeEach(() => {
+  store = createMemoryRunStore()
+  runtime = { http, sources, db, runStore: store, redactor: createRedactor({}) }
   out = capture()
   logger = createLogger(
     { level: 'debug', nodeEnv: 'test', secrets: {} },
@@ -84,7 +92,7 @@ describe('wrap', () => {
         logger,
         runtime,
       )([pgJob()]),
-    ).rejects.toBe(boom)
+    ).rejects.toMatchObject({ name: 'Error', message: 'boom' })
     expect(runLines()).toEqual([
       expect.objectContaining({ jobId: 'job-1', outcome: 'failed' }),
     ])
@@ -101,7 +109,7 @@ describe('wrap', () => {
     const handler = vi.fn()
     await expect(
       wrap(probe(handler), logger, runtime)([pgJob({ data: { n: 'x' } })]),
-    ).rejects.toBeInstanceOf(z.ZodError)
+    ).rejects.toMatchObject({ name: 'ZodError' })
     expect(handler).not.toHaveBeenCalled()
     expect(runLines()).toEqual([expect.objectContaining({ outcome: 'failed' })])
   })
@@ -136,7 +144,7 @@ describe('wrap', () => {
         logger,
         runtime,
       )([pgJob({ data: { n: 'data-secret-61' } })]),
-    ).rejects.toBeInstanceOf(z.ZodError)
+    ).rejects.toMatchObject({ name: 'ZodError' })
     expect(errorLines()).toHaveLength(1)
     expect(out.text()).not.toContain('data-secret-61')
   })
@@ -216,12 +224,13 @@ describe('wrap: the context a handler gets', () => {
       'jobId',
       'logger',
       'retryCount',
+      'run',
       'signal',
       'sources',
     ])
   })
 
-  test('a source error from a handler is rethrown unchanged', async () => {
+  test('a source error from a handler is rethrown with its name, code and redacted message only', async () => {
     const drift = new SourceSchemaError({
       source: 'demo',
       endpoint: 'list',
@@ -237,8 +246,14 @@ describe('wrap: the context a handler gets', () => {
       logger,
       runtime,
     )([pgJob()]).catch((error: unknown) => error)
-    expect(failed).toBe(drift)
-    expect((failed as Error).name).toBe('SourceSchemaError')
+    expect(failed).toBeInstanceOf(Error)
+    expect(failed).not.toBe(drift)
+    expect(failed).toMatchObject({
+      name: 'SourceSchemaError',
+      message: drift.message,
+    })
+    expect(failed).not.toHaveProperty('issues')
+    expect(failed).not.toHaveProperty('cause')
     expect(errorLines()).toEqual([
       expect.objectContaining({ msg: 'job failed', job: 'probe' }),
     ])
@@ -257,5 +272,478 @@ describe('testJobContext', () => {
     ).rejects.toThrow('this test context has no sources')
     expect(() => ctx.db.select()).toThrow('this test context has no database')
     expect(testJobContext({ jobId: 'j-9' }).jobId).toBe('j-9')
+  })
+})
+
+const onlyRun = () => {
+  const runs = store.runs().filter(run => run.parentRunId === null)
+  expect(runs).toHaveLength(1)
+  return runs[0] as NonNullable<(typeof runs)[0]>
+}
+
+const eventsOf = async (runId: string) =>
+  (await store.get(runId))?.events.map(e => e.message) ?? []
+
+describe('wrap: the run log', () => {
+  test('opens a run before the handler and closes it succeeded with counts, label, raw hash and finished_at', async () => {
+    let openDuringHandler: unknown
+    await wrap(
+      defineJob({
+        name: 'probe',
+        description: 'probe',
+        data: z.object({ n: z.number() }),
+        source: 'ninja',
+        dataset: 'leagues',
+        handler: async (_data, ctx) => {
+          openDuringHandler = onlyRun().status
+          ctx.run.count({ fetched: 4, upserted: 3 })
+          ctx.run.setLabel('0.3.1')
+          ctx.run.setRawHash('f'.repeat(64))
+          await setTimeout(20)
+        },
+      }),
+      logger,
+      runtime,
+    )([pgJob({ id: 'job-5', data: { n: 2 }, expireInSeconds: 60 })])
+    expect(openDuringHandler).toBe('running')
+    const run = onlyRun()
+    expect(run).toMatchObject({
+      jobId: 'job-5',
+      job: 'probe',
+      source: 'ninja',
+      dataset: 'leagues',
+      trigger: 'cron',
+      startedBy: null,
+      params: { n: 2 },
+      status: 'succeeded',
+      attempt: 1,
+      fetched: 4,
+      upserted: 3,
+      sourceVersion: '0.3.1',
+      rawHash: 'f'.repeat(64),
+      error: null,
+    })
+    const ms = (run.finishedAt?.getTime() ?? 0) - run.startedAt.getTime()
+    expect(ms).toBeGreaterThanOrEqual(15)
+    expect(ms).toBeLessThan(1000)
+    expect(run.expiresAt.getTime() - run.startedAt.getTime()).toBe(60_000)
+    expect(runLines()).toEqual([
+      expect.objectContaining({ outcome: 'completed' }),
+    ])
+  })
+
+  test('closes the run failed with the scrubbed error and still rethrows for pg-boss', async () => {
+    const secret = 'pw-secret-7781'
+    runtime = { ...runtime, redactor: createRedactor({ DB_PASSWORD: secret }) }
+    const boom = new Error(`connect with ${secret} failed`)
+    await expect(
+      wrap(
+        probe(() => {
+          throw boom
+        }),
+        logger,
+        runtime,
+      )([pgJob()]),
+    ).rejects.toMatchObject({
+      name: 'Error',
+      message: 'connect with [REDACTED] failed',
+    })
+    expect(onlyRun()).toMatchObject({
+      status: 'failed',
+      error: { name: 'Error', message: 'connect with [REDACTED] failed' },
+    })
+    expect(JSON.stringify(store.runs())).not.toContain(secret)
+  })
+
+  test('closes the run failed when the job data fails its schema, without calling the handler', async () => {
+    const handler = vi.fn()
+    await expect(
+      wrap(probe(handler), logger, runtime)([pgJob({ data: { n: 'x' } })]),
+    ).rejects.toMatchObject({ name: 'ZodError' })
+    expect(handler).not.toHaveBeenCalled()
+    expect(onlyRun()).toMatchObject({
+      status: 'failed',
+      error: { name: 'ZodError' },
+      params: { n: 'x' },
+    })
+  })
+
+  test('_run is removed before a strict schema parses the data', async () => {
+    const seen: unknown[] = []
+    await wrap(
+      defineJob({
+        name: 'probe',
+        description: 'probe',
+        data: z.strictObject({ n: z.number() }),
+        handler: data => seen.push(data),
+      }),
+      logger,
+      runtime,
+    )([pgJob({ data: { _run: { trigger: 'cli', by: 'tiago' }, n: 1 } })])
+    expect(seen).toEqual([{ n: 1 }])
+    expect(onlyRun()).toMatchObject({
+      trigger: 'cli',
+      startedBy: 'tiago',
+      params: { n: 1 },
+      status: 'succeeded',
+    })
+  })
+
+  test('an invalid _run fails the run as cron with an event, without calling the handler', async () => {
+    const handler = vi.fn()
+    await expect(
+      wrap(
+        probe(handler),
+        logger,
+        runtime,
+      )([pgJob({ data: { _run: { trigger: 'nope', token: 'tk-1' }, n: 1 } })]),
+    ).rejects.toMatchObject({ name: 'InvalidRunMeta' })
+    expect(handler).not.toHaveBeenCalled()
+    const run = onlyRun()
+    expect(run).toMatchObject({
+      trigger: 'cron',
+      startedBy: null,
+      status: 'failed',
+      error: { name: 'InvalidRunMeta', message: 'invalid _run metadata' },
+    })
+    const stored = await store.get(run.id)
+    expect(stored?.events).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        message: 'invalid _run metadata',
+        data: { _run: { trigger: 'nope', token: '[REDACTED]' } },
+      }),
+    ])
+  })
+
+  test('a run the store cannot open fails the job without calling the handler', async () => {
+    const handler = vi.fn()
+    const refusing: RunStore = {
+      ...store,
+      open: () => Promise.reject(new Error('db down')),
+    }
+    await expect(
+      wrap(probe(handler), logger, { ...runtime, runStore: refusing })([
+        pgJob(),
+      ]),
+    ).rejects.toThrow('db down')
+    expect(handler).not.toHaveBeenCalled()
+    expect(runLines()).toEqual([expect.objectContaining({ outcome: 'failed' })])
+  })
+
+  test('a run the store cannot close is logged and the job still completes', async () => {
+    const failing: RunStore = {
+      ...store,
+      close: () => Promise.reject(new Error('db down')),
+    }
+    await wrap(
+      probe(() => 'ok'),
+      logger,
+      { ...runtime, runStore: failing },
+    )([pgJob()])
+    expect(out.lines()).toContainEqual(
+      expect.objectContaining({
+        level: 50,
+        msg: 'run log close failed',
+        errorName: 'Error',
+      }),
+    )
+    expect(runLines()).toEqual([
+      expect.objectContaining({ outcome: 'completed' }),
+    ])
+    expect(onlyRun().status).toBe('running')
+  })
+
+  test('a retry writes the event attempt 2 started on the same run', async () => {
+    const job = probe(() => {
+      throw new Error('first')
+    })
+    await expect(
+      wrap(job, logger, runtime)([pgJob({ id: 'job-r', retryCount: 0 })]),
+    ).rejects.toThrow('first')
+    await wrap(
+      probe(() => 'ok'),
+      logger,
+      runtime,
+    )([pgJob({ id: 'job-r', retryCount: 1 })])
+    const run = onlyRun()
+    expect(run).toMatchObject({ attempt: 2, status: 'succeeded', error: null })
+    expect(await eventsOf(run.id)).toEqual(['attempt 2 started'])
+  })
+
+  test('a job with runLog false writes no run and its ctx.run throws', async () => {
+    const calls: string[] = []
+    const watching: RunStore = new Proxy(store, {
+      get(target, key: string) {
+        calls.push(key)
+        return Reflect.get(target, key) as unknown
+      },
+    })
+    let thrown: unknown
+    await wrap(
+      defineJob({
+        name: 'quiet',
+        description: 'quiet',
+        data: z.strictObject({}),
+        runLog: false,
+        handler: (_data, ctx) => {
+          try {
+            void ctx.run.event('info', 's', 'm')
+          } catch (error) {
+            thrown = error
+          }
+        },
+      }),
+      logger,
+      { ...runtime, runStore: watching },
+    )([pgJob({ data: { _run: { trigger: 'admin' } } })])
+    expect(calls).toEqual([])
+    expect(store.runs()).toEqual([])
+    expect(thrown).toEqual(new Error('this job has runLog: false'))
+  })
+
+  test('three events fired without waiting are all written before the close, in order', async () => {
+    await wrap(
+      probe((_data, ctx) => {
+        void ctx.run.event('info', 's', 'one')
+        void ctx.run.event('info', 's', 'two')
+        void ctx.run.event('info', 's', 'three')
+      }),
+      logger,
+      runtime,
+    )([pgJob()])
+    const run = onlyRun()
+    expect(run.status).toBe('succeeded')
+    expect(await eventsOf(run.id)).toEqual(['one', 'two', 'three'])
+  })
+
+  test('params holding a secret in a renamed field are stored redacted', async () => {
+    const secret = 'sk-live-99887766'
+    runtime = { ...runtime, redactor: createRedactor({ API_KEY: secret }) }
+    await wrap(
+      defineJob({
+        name: 'probe',
+        description: 'probe',
+        data: z.object({ auth: z.string(), password: z.string() }),
+        handler: () => null,
+      }),
+      logger,
+      runtime,
+    )([pgJob({ data: { auth: secret, password: 'hunter2-long' } })])
+    expect(onlyRun().params).toEqual({
+      auth: '[REDACTED]',
+      password: '[REDACTED]',
+    })
+    expect(JSON.stringify(store.runs())).not.toContain(secret)
+  })
+
+  test('a handler that settles after the signal aborted closes the run expired', async () => {
+    const controller = new AbortController()
+    await wrap(
+      probe(() => {
+        controller.abort(new Error('job expired'))
+      }),
+      logger,
+      runtime,
+    )([pgJob({ signal: controller.signal })])
+    expect(onlyRun()).toMatchObject({
+      status: 'expired',
+      error: { name: 'Expired', message: 'job expired' },
+    })
+  })
+
+  test('a handler that throws after the signal aborted closes the run expired, not failed', async () => {
+    const controller = new AbortController()
+    await expect(
+      wrap(
+        probe(() => {
+          controller.abort(new Error('job expired'))
+          throw new Error('late failure')
+        }),
+        logger,
+        runtime,
+      )([pgJob({ signal: controller.signal })]),
+    ).rejects.toMatchObject({ message: 'late failure' })
+    expect(onlyRun()).toMatchObject({
+      status: 'expired',
+      error: { name: 'Expired', message: 'job expired' },
+    })
+  })
+
+  test('a signal aborted while pending events are written keeps the run succeeded', async () => {
+    const controller = new AbortController()
+    const abortingStore: RunStore = {
+      ...store,
+      event: async (runId, input) => {
+        await new Promise(resolve => setImmediate(resolve))
+        controller.abort(new Error('resolved'))
+        return store.event(runId, input)
+      },
+    }
+    await wrap(
+      probe((_data, ctx) => {
+        void ctx.run.event('info', 's', 'written after the handler returned')
+      }),
+      logger,
+      { ...runtime, runStore: abortingStore },
+    )([pgJob({ signal: controller.signal })])
+    expect(controller.signal.aborted).toBe(true)
+    expect(onlyRun()).toMatchObject({ status: 'succeeded', error: null })
+  })
+
+  test('a protected text in a thrown error reaches neither the log lines nor the rethrown error', async () => {
+    const transcript =
+      'the quick brown fox jumps over the lazy dog again and again'
+    const failed: unknown = await wrap(
+      probe((_data, ctx) => {
+        ctx.run.protect(transcript)
+        throw Object.assign(new Error(`llm rejected: ${transcript}`), {
+          cause: new Error(transcript),
+        })
+      }),
+      logger,
+      runtime,
+    )([pgJob()]).catch((error: unknown) => error)
+    expect(failed).toMatchObject({
+      name: 'Error',
+      message: 'llm rejected: [REDACTED]: [REDACTED]',
+    })
+    expect(failed).not.toHaveProperty('cause')
+    expect(String((failed as Error).stack)).not.toContain(transcript)
+    expect(out.text()).not.toContain(transcript.slice(0, 32))
+    expect(errorLines()).toEqual([
+      expect.objectContaining({
+        msg: 'job failed',
+        err: expect.objectContaining({
+          message: 'llm rejected: [REDACTED]: [REDACTED]',
+        }) as unknown,
+      }),
+    ])
+  })
+
+  test('the cause messages of a thrown error stay in the rethrown and logged message, redacted', async () => {
+    const secret = 'pw-cause-3307'
+    const failed: unknown = await wrap(
+      probe(() => {
+        throw new Error('Failed query: select 1', {
+          cause: new Error(`canceling statement for ${secret}`, {
+            cause: new Error('root reason'),
+          }),
+        })
+      }),
+      logger,
+      { ...runtime, redactor: createRedactor({ DB_PASSWORD: secret }) },
+    )([pgJob()]).catch((error: unknown) => error)
+    const message =
+      'Failed query: select 1: canceling statement for [REDACTED]: root reason'
+    expect(failed).toMatchObject({ message })
+    expect(errorLines()).toEqual([
+      expect.objectContaining({
+        msg: 'job failed',
+        err: expect.objectContaining({ message }) as unknown,
+      }),
+    ])
+    expect(out.text()).not.toContain(secret)
+  })
+
+  test('a store that cannot open the run fails the job with a redacted error', async () => {
+    const secret = 'pw-open-5521'
+    const refusing: RunStore = {
+      ...store,
+      open: () => Promise.reject(new Error(`no route to ${secret}`)),
+    }
+    await expect(
+      wrap(probe(vi.fn()), logger, {
+        ...runtime,
+        runStore: refusing,
+        redactor: createRedactor({ DB_PASSWORD: secret }),
+      })([pgJob()]),
+    ).rejects.toMatchObject({ message: 'no route to [REDACTED]' })
+    expect(out.text()).not.toContain(secret)
+  })
+
+  test('a runLog false job rethrows and logs its error with secrets redacted', async () => {
+    const secret = 'pw-quiet-8810'
+    await expect(
+      wrap(
+        defineJob({
+          name: 'quiet',
+          description: 'quiet',
+          data: z.strictObject({}),
+          runLog: false,
+          handler: () => {
+            throw new Error(`login with ${secret} failed`)
+          },
+        }),
+        logger,
+        { ...runtime, redactor: createRedactor({ DB_PASSWORD: secret }) },
+      )([pgJob()]),
+    ).rejects.toMatchObject({ message: 'login with [REDACTED] failed' })
+    expect(out.text()).not.toContain(secret)
+  })
+
+  test('a failing handler with a failing close rethrows the handler error and logs the close failure', async () => {
+    const failing: RunStore = {
+      ...store,
+      close: () => Promise.reject(new Error('db down')),
+    }
+    await expect(
+      wrap(
+        probe(() => {
+          throw new Error('handler broke')
+        }),
+        logger,
+        { ...runtime, runStore: failing },
+      )([pgJob()]),
+    ).rejects.toMatchObject({ message: 'handler broke' })
+    expect(out.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: 'run log close failed',
+        errorName: 'Error',
+      }),
+    )
+    expect(runLines()).toEqual([expect.objectContaining({ outcome: 'failed' })])
+  })
+
+  test('text protected by one run is not scrubbed from the next run of the same worker', async () => {
+    const transcript =
+      'the quick brown fox jumps over the lazy dog again and again'
+    await wrap(
+      probe(async (data, ctx) => {
+        if (data.n === 1) ctx.run.protect(transcript)
+        await ctx.run.event('info', 's', transcript)
+      }),
+      logger,
+      runtime,
+    )([
+      pgJob({ id: 'job-a', data: { n: 1 } }),
+      pgJob({ id: 'job-b', data: { n: 2 } }),
+    ])
+    const byJob = new Map<string | null, string[]>()
+    for (const run of store.runs()) byJob.set(run.jobId, await eventsOf(run.id))
+    expect(byJob.get('job-a')).toEqual(['[REDACTED]'])
+    expect(byJob.get('job-b')).toEqual([transcript])
+  })
+
+  test('who started a run is stored redacted, without NUL', async () => {
+    const secret = 'pw-by-4410'
+    await wrap(
+      probe(() => null),
+      logger,
+      {
+        ...runtime,
+        redactor: createRedactor({ DB_PASSWORD: secret }),
+      },
+    )([
+      pgJob({ id: 'job-s', data: { _run: { trigger: 'admin', by: secret } } }),
+      pgJob({
+        id: 'job-n',
+        data: { _run: { trigger: 'admin', by: 'ti\u0000ago' } },
+      }),
+    ])
+    const by = new Map(store.runs().map(run => [run.jobId, run.startedBy]))
+    expect(by.get('job-s')).toBe('[REDACTED]')
+    expect(by.get('job-n')).not.toContain('\u0000')
+    expect(by.get('job-n')).toMatch(/^ti.ago$/)
   })
 })

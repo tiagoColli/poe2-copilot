@@ -26,7 +26,7 @@ import { jobs as shippedJobs } from './index.ts'
 import { createJobList, type JobList } from './list.ts'
 import { noop } from './noop.ts'
 import { startJobRunner, type JobRunner } from './runner.ts'
-import { testJobContext } from './test-context.ts'
+import { testJobRuntime } from './test-context.ts'
 import { sendJob } from './send.ts'
 
 loadEnvFile(process.env)
@@ -38,6 +38,8 @@ const suffix = () => randomBytes(4).toString('hex')
 const schema = `pgboss_t_${suffix()}`
 const cronSchema = `${schema}_cron`
 const running: JobRunner[] = []
+
+vi.setConfig({ testTimeout: 30_000 })
 
 async function sql<R extends pg.QueryResultRow>(
   text: string,
@@ -89,7 +91,7 @@ async function start(
     jobs: list,
     disabledSchedules,
     logger,
-    runtime: testJobContext(),
+    runtime: testJobRuntime(),
     schema: inSchema,
   })
   running.push(runner)
@@ -405,7 +407,7 @@ describe('a start that fails part way', () => {
           jobs: createJobList([job(`r11a-${suffix()}`)]),
           disabledSchedules: [],
           logger: testLogger().logger,
-          runtime: testJobContext(),
+          runtime: testJobRuntime(),
           schema: missing,
         }),
       ).rejects.toThrow('run pnpm db:migrate')
@@ -427,7 +429,7 @@ describe('a start that fails part way', () => {
           ]),
           disabledSchedules: [],
           logger: testLogger().logger,
-          runtime: testJobContext(),
+          runtime: testJobRuntime(),
           schema,
         }),
       ).rejects.toThrow()

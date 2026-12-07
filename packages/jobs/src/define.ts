@@ -1,8 +1,9 @@
-import type { HttpClient, Logger } from '@poe2/core'
-import type { Db } from '@poe2/db'
+import type { HttpClient, Logger, Redactor } from '@poe2/core'
+import type { Db, RunStore } from '@poe2/db'
 import type { SourceName, Sources } from '@poe2/sources'
 import type { QueueOptions } from 'pg-boss'
 import type { z } from 'zod'
+import type { RunLog } from './run-log.ts'
 
 /**
  * What a handler gets from the worker. `http`, `sources` and `db` are shared
@@ -16,9 +17,14 @@ export type JobContext = {
   http: HttpClient<SourceName>
   sources: Sources<SourceName>
   db: Db
+  /** The run log of this job: events, counts, cost, datasets and protected text. */
+  run: RunLog
 }
 
-export type JobRuntime = Pick<JobContext, 'http' | 'sources' | 'db'>
+export type JobRuntime = Pick<JobContext, 'http' | 'sources' | 'db'> & {
+  runStore: RunStore
+  redactor: Redactor
+}
 
 export type RetryOptions = Pick<
   QueueOptions,
@@ -36,6 +42,12 @@ export type Job<S extends z.ZodObject = z.ZodObject> = {
   retry?: RetryOptions
   /** pg-boss cron expression, evaluated in UTC. */
   cron?: string
+  /** The source this job imports from, stored on its runs. */
+  source?: string
+  /** The dataset this job imports, stored on its runs. */
+  dataset?: string
+  /** `false` writes no run for this job; `ctx.run` then throws on use. */
+  runLog?: false
   handler(data: z.output<S>, ctx: JobContext): unknown
 }
 

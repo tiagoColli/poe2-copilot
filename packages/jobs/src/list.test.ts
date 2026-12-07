@@ -103,3 +103,56 @@ describe('resolveRetry', () => {
     })
   })
 })
+
+describe('createJobList: run log fields', () => {
+  test('rejects a data schema that uses the reserved key _run', () => {
+    const job = defineJob({
+      name: 'x',
+      description: 'x',
+      data: z.object({ _run: z.any() }),
+      handler: () => null,
+    })
+    expect(() => createJobList([job])).toThrow(
+      'job "x" data must not use the reserved key _run',
+    )
+  })
+
+  test.each([{ source: 'ninja' }, { dataset: 'mods' }])(
+    'rejects runLog false with %j',
+    extra => {
+      const job = defineJob({
+        name: 'x',
+        description: 'x',
+        data: z.object({}),
+        runLog: false,
+        ...extra,
+        handler: () => null,
+      })
+      expect(() => createJobList([job])).toThrow(
+        'job "x" has runLog false, so it cannot set a source or dataset',
+      )
+    },
+  )
+
+  test('accepts source and dataset when runLog is absent', () => {
+    const job = defineJob({
+      name: 'x',
+      description: 'x',
+      data: z.object({}),
+      source: 'ninja',
+      dataset: 'mods',
+      handler: () => null,
+    })
+    expect(createJobList([job]).get('x')).toBe(job)
+  })
+
+  test('the shipped list is noop and purge-run-events, and the purge writes no run', async () => {
+    const { jobs } = await import('./index.ts')
+    expect(jobs.list().map(job => job.name)).toEqual([
+      'noop',
+      'purge-run-events',
+    ])
+    expect(jobs.get('purge-run-events')?.runLog).toBe(false)
+    expect(jobs.get('noop')?.runLog).toBeUndefined()
+  })
+})

@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Writable } from 'node:stream'
-import type { JobList } from '@poe2/jobs'
+import type { JobList, JobRunnerOptions } from '@poe2/jobs'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { createRuntime } from './runtime.ts'
 import { startWorker } from './worker.ts'
@@ -113,5 +113,42 @@ describe('startWorker', () => {
     expect(err).toContain('cannot use')
     expect(err).not.toContain(DUMMY_URL)
     expect(err).not.toContain('secret-pw-91')
+  })
+
+  test('passes a run store and a redactor built from the config’s secrets', async () => {
+    const seen: JobRunnerOptions[] = []
+    let stopped = 0
+    const result = await startWorker({
+      env: {
+        NODE_ENV: 'test',
+        HTTP_CONTACT: 'dev@example.com',
+        DATABASE_URL: DUMMY_URL,
+      },
+      root,
+      destination: new Writable({
+        write(_chunk, _encoding, callback) {
+          callback()
+        },
+      }),
+      startJobRunner: options => {
+        seen.push(options)
+        return Promise.resolve({
+          boss: {} as never,
+          stop: () => {
+            stopped += 1
+            return Promise.resolve()
+          },
+        })
+      },
+    })
+    expect(result.code).toBe(0)
+    if (result.code === 0) await result.close()
+    expect(seen).toHaveLength(1)
+    const runtime = seen[0]?.runtime
+    expect(typeof runtime?.runStore.open).toBe('function')
+    expect(runtime?.redactor.text(`dial ${DUMMY_URL} now`)).toBe(
+      'dial [REDACTED] now',
+    )
+    expect(stopped).toBe(1)
   })
 })
