@@ -19,6 +19,7 @@ import { capture } from '@poe2/core/testing'
 import { installJobSchema, migrateDatabase } from '@poe2/db'
 import {
   createScratchDatabase,
+  DROP_DATABASE_MS,
   queryDatabase as scratchQuery,
   type ScratchDatabase,
 } from '@poe2/db/testing'
@@ -303,9 +304,12 @@ describe('a job uses the worker’s runtime', () => {
   }, 60_000)
 
   afterAll(async () => {
-    await sender.stop({ graceful: false })
-    await database.drop()
-  })
+    try {
+      await sender.stop({ graceful: false })
+    } finally {
+      await database.drop()
+    }
+  }, DROP_DATABASE_MS)
 
   beforeEach(async () => {
     source = await startSourceServer()
@@ -522,10 +526,13 @@ describe('refresh-reference through the worker', () => {
   }, 60_000)
 
   afterAll(async () => {
-    await sender.stop({ graceful: false })
-    await database.drop()
-    rmSync(rawRoot, { recursive: true, force: true })
-  })
+    try {
+      await sender.stop({ graceful: false })
+    } finally {
+      await database.drop()
+      rmSync(rawRoot, { recursive: true, force: true })
+    }
+  }, DROP_DATABASE_MS)
 
   test('refresh-reference runs on demand', async () => {
     const replay = await replayClient(repoeFixtureFiles(), {

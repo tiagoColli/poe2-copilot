@@ -15,6 +15,7 @@ import {
   urlForDatabase,
 } from './test-databases.ts'
 import { createTableSql, fixtureTable } from './test-fixture.ts'
+import { DROP_DATABASE_MS } from './test-scratch-db.ts'
 import { createTestDb, prepareTestDatabase, withRollback } from './testing.ts'
 
 const handle = createTestDb(testConfig())
@@ -173,7 +174,7 @@ describe('prepareTestDatabase', { timeout: 30_000 }, () => {
   afterAll(async () => {
     rmSync(root, { recursive: true, force: true })
     await dropDatabase(serverUrl, name)
-  }, 30_000)
+  }, DROP_DATABASE_MS)
 
   test('prepareTestDatabase creates a missing _test database and migrates it', async () => {
     const env = { TEST_DATABASE_URL: url }

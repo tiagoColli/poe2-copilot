@@ -118,6 +118,7 @@ export async function prepareTestDatabase(
 
 export {
   createScratchDatabase,
+  DROP_DATABASE_MS,
   queryDatabase,
   type ScratchDatabase,
 } from './test-scratch-db.ts'

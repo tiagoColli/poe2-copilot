@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { migrateDatabase, runMigrate } from './migrate.ts'
+import { DROP_DATABASE_MS } from './test-scratch-db.ts'
 import {
   createDatabase,
   dropDatabase,
@@ -49,8 +50,8 @@ beforeAll(() => {
 
 afterAll(async () => {
   rmSync(root, { recursive: true, force: true })
-  for (const name of created) await dropDatabase(serverUrl, name)
-}, FRESH_DATABASE_MS)
+  await Promise.all(created.map(name => dropDatabase(serverUrl, name)))
+}, DROP_DATABASE_MS)
 
 describe('migrateDatabase', { timeout: FRESH_DATABASE_MS }, () => {
   test('migrations alone build a fresh database: vector extension installed', async () => {

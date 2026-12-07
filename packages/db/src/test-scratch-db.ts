@@ -16,6 +16,9 @@ export async function queryDatabase<R extends pg.QueryResultRow>(
   }
 }
 
+// dropping a database is slow when several checkouts share one Postgres
+export const DROP_DATABASE_MS = 120_000
+
 export type ScratchDatabase = { url: string; drop: () => Promise<void> }
 
 /**
