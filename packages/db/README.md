@@ -426,8 +426,9 @@ The run log is two tables:
   started, finished and expires, the counts (`fetched`, `upserted`, `deleted`,
   `skipped`), the source version label, the raw hash, the cost and the error.
   A retry of the same job resumes its row. `source`, `dataset` and `run_key`
-  are null or non-empty. `run_key` is what a parameterized job works on (a
-  video id, a URL hash), so two starts of it on different inputs are two runs.
+  are null or non-empty. `run_key` is the sha256 of what a parameterized
+  job works on (a video id, a URL), so two starts of it on different inputs are
+  two runs, and the key itself is never stored.
 - `ingest_events`: the steps of a run, by time.
 
 Stored statuses are `queued`, `running`, `succeeded`, `failed` and `expired`.
