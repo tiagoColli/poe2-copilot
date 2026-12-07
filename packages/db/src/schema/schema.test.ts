@@ -34,6 +34,11 @@ describe('game_versions and leagues', () => {
     expect(sql).toContain('"ends_at" timestamp with time zone,')
     expect(sql).toContain('"active" boolean NOT NULL,')
     expect(sql).toContain('"game_version_id" uuid,')
+    expect(sql).toContain('"hardcore" boolean DEFAULT false NOT NULL,')
+    expect(sql).toContain(
+      '"starts_at_estimated" boolean DEFAULT true NOT NULL,',
+    )
+    expect(sql).toContain('"last_seen_at" timestamp with time zone,')
     expect(sql).toMatch(/UNIQUE\("name","realm"\)/)
     expect(sql).toMatch(
       /FOREIGN KEY \("game_version_id"\) REFERENCES "public"\."game_versions"\("id"\)/,
