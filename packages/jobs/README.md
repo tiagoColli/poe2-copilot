@@ -38,6 +38,8 @@ export const refreshLeagues = defineJob({
 | `cron`        | Optional. A pg-boss cron expression, evaluated in **UTC**. A job with a `cron` must accept `{}` as data, since a schedule sends `{}`. |
 | `source`      | Optional. The source the job imports from, stored on its runs (`poe-ninja`, `ggg`, …).                                                |
 | `dataset`     | Optional. The dataset the job imports, stored on its runs.                                                                            |
+| `chat`        | Optional, `true`. The chat tools (`list_jobs`, `run_job`) can see and start the job. A job with `runLog: false` cannot set it.        |
+| `runKey`      | Optional. `data => string`: what one run works on (a video id, a URL hash). Two starts with different keys are two runs.              |
 | `runLog`      | Optional. `false` writes no run for the job (for housekeeping like `purge-run-events`); then `source` and `dataset` are refused.      |
 | `handler`     | Gets the parsed data and the job context (below). Throw to fail the run; pg-boss retries it, unless the error is a `FinalJobError`.   |
 
@@ -306,6 +308,37 @@ directly.
 - `JOBS_DISABLED=refresh-reference,trade2-reference` turns the schedule off and keeps this
   worker from taking the job: one sent waits in its queue for another worker.
   A name that isn't in the list stops the worker with an error.
+
+## Running a job on demand
+
+```
+pnpm job list                                   # every job, its schedule, source, dataset and params
+pnpm job run refresh-leagues --data '{"force":true}'
+pnpm job status <run id>
+```
+
+`pnpm job run` checks the params against the job's schema, refuses a key the
+schema does not name, writes a `queued` run (trigger `cli`, started by
+`$USER`) and sends the pg-boss job in one transaction, then prints the run
+id at once. The worker that takes the job runs it; until then
+`pnpm job status` says no worker has taken it yet. The CLI talks to
+`DATABASE_URL` from `.env` and prints its host: run the local worker
+(`pnpm worker`), or use `ENV_FILE=.env.shared` to start a job on the hosted
+worker's database.
+
+A job is not started twice: while a run with the same source and dataset (the
+job name when it has neither) and the same `runKey` is queued, running, or
+waiting for a pg-boss retry, another start returns that run instead. Runs a
+cron schedule has sent but no worker has picked up yet are not seen by this
+check.
+
+- A job with `runLog: false` cannot be started on demand (nothing would take
+  over its queued run).
+- A chat job (`chat: true`) takes ids or URLs as params, never free text, and
+  its params are flat: no nested objects. Chat tools start it with trigger
+  `tool`.
+- The first start after a deploy that adds a job fails with "the worker has
+  not registered job X yet" until the worker restarts.
 
 ## Database
 

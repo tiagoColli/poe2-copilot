@@ -7,7 +7,8 @@
     "./testing": "./src/test-context.ts"
   },
   "scripts": {
-    "patch-note:add": "node src/patch-notes/paste-cli.ts"
+    "patch-note:add": "node src/patch-notes/paste-cli.ts",
+    "job": "node src/job-cli.ts"
   },
   "dependencies": {
     "@poe2/core": "workspace:*",

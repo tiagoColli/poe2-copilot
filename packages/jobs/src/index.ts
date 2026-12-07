@@ -20,7 +20,15 @@ export {
   runLeagueSync,
   type LeagueSyncSummary,
 } from './leagues/job.ts'
-export { createJobList, type JobList } from './list.ts'
+export {
+  createJobControl,
+  type ControlBoss,
+  type JobControl,
+  type JobControlOptions,
+  type RunStatusView,
+  type StartResult,
+} from './control.ts'
+export { createJobList, type JobInfo, type JobList } from './list.ts'
 export { noop } from './noop.ts'
 export { patchNotes } from './patch-notes/feed-job.ts'
 export { patchNotesPaste } from './patch-notes/paste-job.ts'
@@ -36,6 +44,14 @@ export {
   type JobRunnerOptions,
 } from './runner.ts'
 export { sendJob } from './send.ts'
+export {
+  MAX_RUN_KEY_LENGTH,
+  planStart,
+  type StartIssue,
+  type StartRefusal,
+  type StartScope,
+} from './start-plan.ts'
+export { JobQueueMissing, startJob, type StartedRun } from './start.ts'
 
 // Adding a job: one file in this folder and one entry in this list.
 export const jobs = createJobList([
