@@ -187,6 +187,37 @@ describe('runRecord', () => {
     ])
   })
 
+  test("an entry's scrub rewrites the saved response body", async () => {
+    const adapter = source('scrubbed', ['list'])
+    const scrubbedRows = '[{"id":"stand-in"}]'
+    const entry = recordEntry(adapter, 'list', {}, 'scrubbed/list.json', {
+      scrub: body => {
+        expect(body.toString()).toBe(ROWS)
+        return Buffer.from(scrubbedRows)
+      },
+    })
+    expect(await run([entry])).toBe(0)
+    const stored = (await parsed('scrubbed/list.json')) as {
+      snapshot: { responses: { body: string }[] }
+    }[]
+    const bodies = stored.flatMap(each =>
+      each.snapshot.responses.map(response =>
+        Buffer.from(response.body, 'base64').toString(),
+      ),
+    )
+    expect(bodies).toEqual([scrubbedRows])
+    expect(snapshotFileProblems(stored)).toEqual([])
+    const { http, close } = await replayClient(at('scrubbed/list.json'), {
+      adapters: [adapter],
+    })
+    try {
+      const { data } = await fetchSource(http, adapter, 'list', {})
+      expect(data).toEqual([{ id: 'stand-in' }])
+    } finally {
+      await close()
+    }
+  })
+
   test('a 404 saves nothing and exits 1', async () => {
     expect(await run(entriesOf('s', ['missing']))).toBe(1)
     expect(await exists('s/missing.json')).toBe(false)

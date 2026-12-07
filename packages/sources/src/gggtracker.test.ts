@@ -1,0 +1,232 @@
+import { readFileSync } from 'node:fs'
+import type { CachedResponse } from '@poe2/core'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { ZodError } from 'zod'
+import { SourceSchemaError } from './errors.ts'
+import { fetchSource, type SourceHttp } from './fetch.ts'
+import { activityStandIn, fixturePath, OTHER_STAND_IN } from './fixtures.ts'
+import { gggtracker, isForumPostItem } from './gggtracker.ts'
+import { replayClient } from './test-replay.ts'
+
+const FIXTURE = 'gggtracker/activity.json'
+
+type Stored = { snapshot: { responses: { body: string }[] } }[]
+
+function recordedPage(): {
+  activity: { type: string; data: Record<string, unknown> }[]
+} {
+  const stored = JSON.parse(
+    readFileSync(fixturePath(FIXTURE), 'utf8'),
+  ) as Stored
+  const body = stored[0]?.snapshot.responses[0]?.body
+  if (body === undefined) throw new Error('the fixture has no response')
+  return JSON.parse(Buffer.from(body, 'base64').toString('utf8')) as never
+}
+
+function forumPost(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 26916602,
+    thread_id: 4022086,
+    thread_title: '0.5.5h Patch Notes',
+    forum_id: 2212,
+    forum_name: 'Early Access Patch Notes',
+    poster: 'Someone_GGG',
+    poster_discriminator: 0,
+    time: '2026-11-17T15:23:33-08:00',
+    body_html: '<h3>0.5.5h Patch Notes</h3>',
+    host: 'www.pathofexile.com',
+    ...overrides,
+  }
+}
+
+function serving(page: unknown, urls: string[] = []) {
+  const http: SourceHttp<'gggtracker'> = {
+    getCached: (_source, url) => {
+      urls.push(url)
+      const response: CachedResponse = {
+        statusCode: 200,
+        headers: {},
+        body: Buffer.from(JSON.stringify(page)),
+        fetchedAt: new Date(0),
+        cache: 'bypass',
+      }
+      return Promise.resolve(response)
+    },
+    request: () => Promise.reject(new Error('no POST expected')),
+  }
+  return http
+}
+
+async function schemaFailure(page: unknown): Promise<SourceSchemaError> {
+  const error = await fetchSource(serving(page), gggtracker, 'activity', {})
+    .then(() => undefined)
+    .catch((caught: unknown) => caught)
+  if (!(error instanceof SourceSchemaError)) {
+    throw new Error(`expected a SourceSchemaError, got ${String(error)}`)
+  }
+  return error
+}
+
+describe('gggtracker recorded page', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('the recorded activity page parses through the contract', async () => {
+    const { http, close } = await replayClient(FIXTURE, {
+      adapters: [gggtracker],
+    })
+    try {
+      const { data, body } = await fetchSource(http, gggtracker, 'activity', {})
+      expect(data.activity).toHaveLength(50)
+      expect(typeof data.next).toBe('string')
+      expect(data.activity.filter(isForumPostItem).length).toBeGreaterThan(0)
+      expect(body.length).toBeGreaterThan(0)
+    } finally {
+      await close()
+    }
+  })
+
+  test('the recorded page holds no GGG text', () => {
+    const { activity } = recordedPage()
+    expect(activity.length).toBeGreaterThan(0)
+    for (const { type, data } of activity) {
+      if (!('body_html' in data)) continue
+      const expected =
+        type === 'forum_post'
+          ? activityStandIn(String(data.thread_title), String(data.id))
+          : OTHER_STAND_IN
+      expect(data.body_html).toBe(expected)
+    }
+  })
+})
+
+describe('gggtracker activity', () => {
+  test('G2: reddit items parse and are kept as { type, data }', async () => {
+    const reddit = { type: 'reddit_comment', data: { id: 'x', body: 'hi' } }
+    const post = { type: 'reddit_post', data: { id: 'y' } }
+    const { data } = await fetchSource(
+      serving({ activity: [reddit, post], next: 'AGsPZg0AAZqlkg' }),
+      gggtracker,
+      'activity',
+      {},
+    )
+    expect(data.activity).toEqual([reddit, post])
+    expect(data.activity.some(isForumPostItem)).toBe(false)
+  })
+
+  test('G3: an item of a new type parses', async () => {
+    const { data } = await fetchSource(
+      serving({ activity: [{ type: 'something_new', data: [1] }] }),
+      gggtracker,
+      'activity',
+      {},
+    )
+    expect(data.activity).toEqual([{ type: 'something_new', data: [1] }])
+  })
+
+  test('a forum_post parses into its typed fields', async () => {
+    const { data } = await fetchSource(
+      serving({ activity: [{ type: 'forum_post', data: forumPost() }] }),
+      gggtracker,
+      'activity',
+      {},
+    )
+    const [item] = data.activity
+    if (item === undefined || !isForumPostItem(item)) {
+      throw new Error('expected a forum post')
+    }
+    expect(item.data).toEqual({
+      id: 26916602,
+      thread_id: 4022086,
+      thread_title: '0.5.5h Patch Notes',
+      forum_id: 2212,
+      forum_name: 'Early Access Patch Notes',
+      poster: 'Someone_GGG',
+      time: '2026-11-17T15:23:33-08:00',
+      body_html: '<h3>0.5.5h Patch Notes</h3>',
+      host: 'www.pathofexile.com',
+    })
+  })
+
+  test('a forum_post missing thread_id fails the schema naming gggtracker', async () => {
+    const page = {
+      activity: [
+        { type: 'reddit_comment', data: {} },
+        { type: 'forum_post', data: forumPost({ thread_id: undefined }) },
+      ],
+    }
+    const error = await schemaFailure(page)
+    expect(error).toMatchObject({ source: 'gggtracker', endpoint: 'activity' })
+    expect(error.issues.map(issue => issue.path)).toEqual([
+      ['activity', 1, 'data', 'thread_id'],
+    ])
+  })
+
+  test('G5: a forum_post with id as a string fails the schema', async () => {
+    const error = await schemaFailure({
+      activity: [{ type: 'forum_post', data: forumPost({ id: '26916602' }) }],
+    })
+    expect(error.issues.map(issue => issue.path)).toEqual([
+      ['activity', 0, 'data', 'id'],
+    ])
+  })
+
+  test('G6: a time without an offset fails the schema', async () => {
+    const error = await schemaFailure({
+      activity: [
+        {
+          type: 'forum_post',
+          data: forumPost({ time: '2026-11-17T15:23:33' }),
+        },
+      ],
+    })
+    expect(error.issues.map(issue => issue.path)).toEqual([
+      ['activity', 0, 'data', 'time'],
+    ])
+  })
+
+  test.each([
+    ['missing', {}],
+    ['null', { next: null }],
+  ])('G7: a last page with next %s parses', async (_name, next) => {
+    const { data } = await fetchSource(
+      serving({ activity: [], ...next }),
+      gggtracker,
+      'activity',
+      {},
+    )
+    expect(data.next ?? undefined).toBeUndefined()
+  })
+
+  test('G8: a next param of ../x is refused before a request', async () => {
+    const urls: string[] = []
+    await expect(
+      fetchSource(serving({ activity: [] }, urls), gggtracker, 'activity', {
+        next: '../x',
+      }),
+    ).rejects.toBeInstanceOf(ZodError)
+    expect(urls).toEqual([])
+  })
+
+  test('the cursor goes in the next query parameter', async () => {
+    const urls: string[] = []
+    await fetchSource(serving({ activity: [] }, urls), gggtracker, 'activity', {
+      next: 'AGsPZg0AAZqlkg',
+    })
+    await fetchSource(
+      serving({ activity: [] }, urls),
+      gggtracker,
+      'activity',
+      {},
+    )
+    expect(urls).toEqual([
+      'https://gggtracker.com/activity.json?next=AGsPZg0AAZqlkg',
+      'https://gggtracker.com/activity.json',
+    ])
+  })
+})

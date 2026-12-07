@@ -5,6 +5,7 @@ import {
 } from '@poe2/core'
 import { z } from 'zod'
 import { describe, expect, test } from 'vitest'
+import { adapters } from './adapters.ts'
 import { defineEndpoint, defineSource } from './define.ts'
 import { adapterDatasets, rawRegistry } from './raw-datasets.ts'
 
@@ -38,6 +39,23 @@ describe('rawRegistry', () => {
       rawRegistry.check('poe-ninja', 'leagues')
     }).not.toThrow()
   })
+
+  test.each(
+    adapters.flatMap(adapter =>
+      Object.keys(adapter.endpoints).map(endpoint => [
+        `${adapter.name}/${endpoint}`,
+        adapter.name,
+        endpoint,
+      ]),
+    ),
+  )(
+    'every adapter endpoint is a registered raw dataset: %s',
+    (_name, source, endpoint) => {
+      expect(() => {
+        rawRegistry.check(source, endpoint)
+      }).not.toThrow()
+    },
+  )
 
   test('refuses a video transcript', () => {
     expect(refusal('vendor', 'transcript:yt-abc')).toBeInstanceOf(

@@ -18,6 +18,15 @@ export {
   type SourceIssue,
 } from './errors.ts'
 export { fetchSource, type SourceHttp, type SourceResult } from './fetch.ts'
+export {
+  forumPostSchema,
+  gggtracker,
+  isForumPostItem,
+  type ActivityItem,
+  type ForumPost,
+  type ForumPostItem,
+  type OtherActivityItem,
+} from './gggtracker.ts'
 export { poeNinja } from './poe-ninja.ts'
 export { adapterDatasets, rawRegistry } from './raw-datasets.ts'
 export {

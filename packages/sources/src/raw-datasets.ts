@@ -1,11 +1,11 @@
 import { createRawRegistry, type RawDatasetEntry } from '@poe2/core'
+import { adapters } from './adapters.ts'
 import type { SourceAdapter } from './define.ts'
-import { poeNinja } from './poe-ninja.ts'
 
 export function adapterDatasets(
-  adapters: readonly SourceAdapter[],
+  list: readonly SourceAdapter[],
 ): RawDatasetEntry[] {
-  return adapters.flatMap(adapter =>
+  return list.flatMap(adapter =>
     Object.keys(adapter.endpoints).map(kind => ({
       source: adapter.name,
       kind,
@@ -14,4 +14,4 @@ export function adapterDatasets(
 }
 
 /** Every (source, kind) pair the raw store accepts. Transcripts, guide text and forum pages are never registered. */
-export const rawRegistry = createRawRegistry(adapterDatasets([poeNinja]))
+export const rawRegistry = createRawRegistry(adapterDatasets(adapters))

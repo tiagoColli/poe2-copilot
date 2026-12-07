@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises'
 import {
   createHttpClient,
   createLogger,
@@ -79,9 +80,26 @@ export function errorText(error: unknown): string {
     : text
 }
 
+type StoredSnapshot = { snapshot?: { responses?: { body?: unknown }[] } }
+
+async function scrubFile(
+  path: string,
+  scrub: (body: Buffer) => Buffer,
+): Promise<void> {
+  const stored = JSON.parse(await readFile(path, 'utf8')) as StoredSnapshot[]
+  for (const { snapshot } of stored) {
+    for (const response of snapshot?.responses ?? []) {
+      if (typeof response.body !== 'string') continue
+      const bytes = Buffer.from(response.body, 'base64')
+      response.body = scrub(bytes).toString('base64')
+    }
+  }
+  await writeFile(path, JSON.stringify(stored, null, 2))
+}
+
 async function recordOne(
   { recorder, http }: Session,
-  { adapter, endpoint, params, file }: RecordEntry,
+  { adapter, endpoint, params, file, scrub }: RecordEntry,
   dir: string,
 ): Promise<string | undefined> {
   let failure: unknown
@@ -90,7 +108,9 @@ async function recordOne(
   } catch (error) {
     failure = error
   }
-  const result = await recorder.save(fixturePath(file, dir))
+  const path = fixturePath(file, dir)
+  const result = await recorder.save(path)
+  if (result.saved && scrub !== undefined) await scrubFile(path, scrub)
   if (!result.saved) {
     return failure === undefined || failure instanceof SourceError
       ? `not saved: ${result.reason}`
