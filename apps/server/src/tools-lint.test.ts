@@ -178,10 +178,19 @@ describe('tools lint', () => {
     TIMEOUT,
   )
 
-  test.each(['apps/server/src/runtime.ts', 'packages/jobs/src/noop.ts'])(
+  test.each([
+    ['apps/server/src/runtime.ts', everyForbidden],
+    [
+      'packages/jobs/src/noop.ts',
+      forbidden
+        .filter(([name]) => name !== 'createRequire')
+        .map(([, line]) => line)
+        .join('\n'),
+    ],
+  ])(
     'the rule is for tools only: %s may import them',
-    async file => {
-      expect(await restrictedImports(file, everyForbidden)).toBe(0)
+    async (file, text) => {
+      expect(await restrictedImports(file, text)).toBe(0)
     },
     TIMEOUT,
   )
@@ -211,6 +220,77 @@ describe('tools lint', () => {
       expect(
         await reported(file, dynamicBackfill, 'no-restricted-syntax'),
       ).toBe(0)
+    },
+    TIMEOUT,
+  )
+
+  test.each([
+    [TOOL_FILE, '../../sources/src/backfill.ts'],
+    [TOOL_FILE, '../../sources/src/poe-ninja-backfill.ts'],
+    [JOB_FILE, '../../sources/src/backfill.ts'],
+    [JOB_FILE, '../../sources/src/poe2scout-backfill.ts'],
+  ])(
+    '%s may not reach the backfill adapters by a relative path %s',
+    async (file, path) => {
+      expect(
+        await restrictedImports(
+          file,
+          `import * as backfill from '${path}'\nexport const b = backfill`,
+        ),
+      ).toBe(1)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a job may not load a module by a computed name',
+    async () => {
+      expect(
+        await reported(
+          JOB_FILE,
+          "export const load = (m: string) => import('@poe2/sources/' + m)",
+          'no-restricted-syntax',
+        ),
+      ).toBe(1)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a job may not build a require',
+    async () => {
+      expect(
+        await restrictedImports(
+          JOB_FILE,
+          "import { createRequire } from 'node:module'\nexport const r = createRequire",
+        ),
+      ).toBe(1)
+    },
+    TIMEOUT,
+  )
+
+  test.each([TOOL_FILE, JOB_FILE])(
+    'an inline eslint comment does not turn the rule off in %s',
+    async file => {
+      expect(
+        await restrictedImports(
+          file,
+          `// eslint-disable-next-line no-restricted-imports\n${staticBackfill}`,
+        ),
+      ).toBe(1)
+    },
+    TIMEOUT,
+  )
+
+  test.each([
+    'packages/tools/src/ping.test.ts',
+    'packages/tools/src/test-context.ts',
+    'packages/jobs/src/noop.test.ts',
+    'packages/jobs/src/test-context.ts',
+  ])(
+    'the test file %s may not import @poe2/sources/backfill either',
+    async file => {
+      expect(await restrictedImports(file, staticBackfill)).toBe(1)
     },
     TIMEOUT,
   )

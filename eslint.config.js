@@ -66,6 +66,14 @@ const BACKFILL_PATH = {
   name: '@poe2/sources/backfill',
   message: BACKFILL_MESSAGE,
 }
+const BACKFILL_PATTERN = {
+  group: ['**/sources/src/backfill*', '**/sources/src/*-backfill*'],
+  message: BACKFILL_MESSAGE,
+}
+const MODULE_PATHS = ['module', 'node:module'].map(name => ({
+  name,
+  message: BACKFILL_MESSAGE,
+}))
 
 export default defineConfig(
   globalIgnores([
@@ -124,6 +132,7 @@ export default defineConfig(
           patterns: [
             ...NETWORK_PATTERNS,
             { group: ['pg/*'], message: TOOL_MESSAGE },
+            BACKFILL_PATTERN,
           ],
         },
       ],
@@ -140,8 +149,8 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          paths: [...NETWORK_PATHS, BACKFILL_PATH],
-          patterns: NETWORK_PATTERNS,
+          paths: [...NETWORK_PATHS, BACKFILL_PATH, ...MODULE_PATHS],
+          patterns: [...NETWORK_PATTERNS, BACKFILL_PATTERN],
         },
       ],
       'no-restricted-syntax': [
@@ -150,6 +159,28 @@ export default defineConfig(
           selector: `ImportExpression[source.value='${BACKFILL_PATH.name}']`,
           message: BACKFILL_MESSAGE,
         },
+        {
+          selector: "ImportExpression[source.type!='Literal']",
+          message: BACKFILL_MESSAGE,
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/tools/src/**', 'packages/jobs/src/**'],
+    linterOptions: { noInlineConfig: true },
+  },
+  {
+    files: [
+      'packages/tools/src/**/*.test.ts',
+      'packages/tools/src/**/test-*.ts',
+      'packages/jobs/src/**/*.test.ts',
+      'packages/jobs/src/**/test-*.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [BACKFILL_PATH], patterns: [BACKFILL_PATTERN] },
       ],
     },
   },
