@@ -328,7 +328,12 @@ describe('a job uses the worker’s runtime', () => {
   test('the worker gives jobs a raw store under RAW_STORE_PATH', async () => {
     const rawRoot = realpathSync(mkdtempSync(join(tmpdir(), 'poe2-raw-')))
     const { createCounted } = counting()
-    const { result } = await worker(createCounted, { RAW_STORE_PATH: rawRoot })
+    const { result } = await worker(createCounted, {
+      RAW_STORE_PATH: rawRoot,
+    }).catch((error: unknown) => {
+      rmSync(rawRoot, { recursive: true, force: true })
+      throw error
+    })
     try {
       await sendJob(sender, storing, { text: 'raw bytes' })
       await expect.poll(savedNotes, { timeout: 15_000 }).toHaveLength(1)
