@@ -34,7 +34,19 @@ export {
   type ForumPostItem,
   type OtherActivityItem,
 } from './gggtracker.ts'
-export { poeNinja } from './poe-ninja.ts'
+export {
+  EXCHANGE_TYPES,
+  poeNinja,
+  UNIQUE_TYPES,
+  type ExchangeLine,
+  type ExchangeOverview,
+  type ExchangeType,
+  type OverviewCore,
+  type Sparkline,
+  type UniqueLine,
+  type UniqueOverview,
+  type UniqueType,
+} from './poe-ninja.ts'
 export { adapterDatasets, rawRegistry } from './raw-datasets.ts'
 export {
   createSources,

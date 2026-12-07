@@ -192,9 +192,13 @@ describe('backfill adapters', () => {
     ])
   })
 
-  test('the server adapter list is unchanged', () => {
+  test("the server adapter list holds poe-ninja's three endpoints and no variant", () => {
     const ninja = adapters.find(adapter => adapter.name === 'poe-ninja')
-    expect(Object.keys(ninja?.endpoints ?? {})).toEqual(['leagues'])
+    expect(Object.keys(ninja?.endpoints ?? {})).toEqual([
+      'leagues',
+      'exchange-overview',
+      'unique-overview',
+    ])
     expect(adapters.map(adapter => adapter.name)).not.toContain('poe2scout')
     expect(adapters).not.toContain(poeNinjaBackfill)
     expect(adapters).not.toContain(poe2scoutBackfill)

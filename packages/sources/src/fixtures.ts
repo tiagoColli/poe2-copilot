@@ -171,8 +171,41 @@ export function recordFileProblem(file: string): string | undefined {
     : `record entry file must be a relative .json path with / separators: ${file}`
 }
 
+export const NOT_A_LEAGUE = 'Not A League'
+
+export function currentLeague(leagues: readonly { name: string }[]): string {
+  const [first] = leagues
+  if (first === undefined) throw new Error('the leagues list is empty')
+  return first.name
+}
+
 export const recordList: readonly RecordEntry[] = [
   recordEntry(poeNinja, 'leagues', {}, 'poe-ninja/leagues.json'),
+  recordEntryAfter(
+    poeNinja,
+    'exchange-overview',
+    'leagues',
+    leagues => ({ league: currentLeague(leagues), type: 'Currency' as const }),
+    'poe-ninja/exchange-currency.json',
+    { scrub: trimOverview },
+  ),
+  recordEntryAfter(
+    poeNinja,
+    'unique-overview',
+    'leagues',
+    leagues => ({
+      league: currentLeague(leagues),
+      type: 'PrecursorTablets' as const,
+    }),
+    'poe-ninja/unique-precursor-tablets.json',
+    { scrub: trimOverview },
+  ),
+  recordEntry(
+    poeNinja,
+    'exchange-overview',
+    { league: NOT_A_LEAGUE, type: 'Currency' },
+    'poe-ninja/exchange-unknown-league.json',
+  ),
   recordEntry(gggtracker, 'activity', {}, 'gggtracker/activity.json', {
     scrub: scrubActivityBodies,
   }),
