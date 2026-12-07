@@ -1,8 +1,14 @@
 import { createLogger } from '@poe2/core'
 import type { ToolContext } from './define.ts'
 
+const missing = () => new Error('this test context has no sources')
+
 const noSources: ToolContext['sources'] = {
-  fetch: () => Promise.reject(new Error('this test context has no sources')),
+  fetch: () => Promise.reject(missing()),
+  fetchRaw: () => Promise.reject(missing()),
+  parse: () => {
+    throw missing()
+  },
 }
 
 /** A tool context for tests. Pass `sources` or `db` when the tool uses them. */

@@ -116,6 +116,7 @@ describe('createSources', () => {
         sent.push({ url, endpoint: init.endpoint, body: init.body })
         return Promise.resolve({
           statusCode: 200,
+          headers: {},
           fetchedAt: new Date(5),
           body: { bytes: () => Promise.resolve(Buffer.from('{"ids":["b"]}')) },
         } as unknown as HttpResponse)
@@ -172,6 +173,17 @@ describe('createSources: localOnly on a hosted process', () => {
       .catch((err: unknown) => err)
     expect(error).toBeInstanceOf(SourceRefusedError)
     expect(error).toMatchObject({ code: 'POE2_SOURCE_REFUSED' })
+    expect(dispatched).toBe(0)
+  })
+
+  test('a hosted process refuses fetchRaw of a localOnly source before any request', async () => {
+    const sources = createSources(client(sourceSettings([demo])), {
+      hosted: true,
+    })
+    const error: unknown = await sources
+      .fetchRaw(local, 'list', {})
+      .catch((err: unknown) => err)
+    expect(error).toBeInstanceOf(SourceRefusedError)
     expect(dispatched).toBe(0)
   })
 

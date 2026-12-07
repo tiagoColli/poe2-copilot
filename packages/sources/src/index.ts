@@ -21,8 +21,11 @@ export {
 export {
   fetchRaw,
   fetchSource,
+  fetchSourceRaw,
+  parseSourceBody,
   type RawResponse,
   type SourceHttp,
+  type SourceRaw,
   type SourceResult,
 } from './fetch.ts'
 export {

@@ -27,6 +27,16 @@ export type SourceResult<T> = {
   cache: CachedResponse['cache']
 }
 
+/** A 200 response before parsing. `url` has its query values redacted. */
+export type SourceRaw = {
+  body: Buffer
+  contentType?: string
+  lastModified?: Date
+  fetchedAt: Date
+  cache: CachedResponse['cache']
+  url: string
+}
+
 export type SourceHttp<N extends string> = {
   getCached: (
     source: N,
@@ -47,7 +57,7 @@ export type SourceHttp<N extends string> = {
 
 type Fetched = Pick<
   CachedResponse,
-  'statusCode' | 'body' | 'fetchedAt' | 'cache'
+  'statusCode' | 'headers' | 'body' | 'fetchedAt' | 'cache'
 >
 
 async function post<N extends string>(
@@ -69,6 +79,7 @@ async function post<N extends string>(
   })
   return {
     statusCode: response.statusCode,
+    headers: response.headers,
     body: await readBody(response, { source, url }),
     fetchedAt: response.fetchedAt,
     cache: 'bypass',
@@ -87,6 +98,20 @@ function parseJson(body: Buffer): { ok: true; value: unknown } | { ok: false } {
   }
 }
 
+function definitionOf(
+  adapter: SourceAdapter,
+  endpoint: string,
+): SourceEndpoint {
+  const endpoints: SourceEndpoints = adapter.endpoints
+  const definition = Object.hasOwn(endpoints, endpoint)
+    ? endpoints[endpoint]
+    : undefined
+  if (definition === undefined) {
+    throw new Error(`${adapter.name}: unknown endpoint ${endpoint}`)
+  }
+  return definition
+}
+
 type Resolved = {
   definition: SourceEndpoint
   parsedParams: unknown
@@ -98,13 +123,7 @@ function resolveRequest(
   endpoint: string,
   params: unknown,
 ): Resolved {
-  const endpoints: SourceEndpoints = adapter.endpoints
-  const definition = Object.hasOwn(endpoints, endpoint)
-    ? endpoints[endpoint]
-    : undefined
-  if (definition === undefined) {
-    throw new Error(`${adapter.name}: unknown endpoint ${endpoint}`)
-  }
+  const definition = definitionOf(adapter, endpoint)
   const parsedParams: unknown = definition.params.parse(params)
   const url = definition.url(parsedParams)
   if (!isSecureUrl(url)) {
@@ -118,18 +137,25 @@ function resolveRequest(
   return { definition, parsedParams, url }
 }
 
+function firstHeader(
+  headers: CachedResponse['headers'],
+  name: string,
+): string | undefined {
+  const value = headers[name]
+  return Array.isArray(value) ? value[0] : value
+}
+
+function httpDate(value: string | undefined): Date | undefined {
+  if (value === undefined) return undefined
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? undefined : date
+}
+
 export type RawResponse = {
   statusCode: number
   body: Buffer
   contentType: string
   fetchedAt: Date
-}
-
-function headerValue(value: string | string[] | undefined): string {
-  const first = Array.isArray(value) ? value[0] : value
-  return first === undefined || first === ''
-    ? 'application/octet-stream'
-    : first
 }
 
 /**
@@ -153,15 +179,20 @@ export async function fetchRaw<
     )
   }
   const response = await http.getCached(adapter.name, url, { endpoint })
+  const contentType = firstHeader(response.headers, 'content-type')
   return {
     statusCode: response.statusCode,
     body: response.body,
-    contentType: headerValue(response.headers['content-type']),
+    contentType:
+      contentType === undefined || contentType === ''
+        ? 'application/octet-stream'
+        : contentType,
     fetchedAt: response.fetchedAt,
   }
 }
 
-export async function fetchSource<
+/** Fetches one endpoint and returns its body unparsed. A status other than 200 throws `SourceResponseError`. */
+export async function fetchSourceRaw<
   N extends string,
   E extends SourceEndpoints,
   K extends keyof E & string,
@@ -170,7 +201,7 @@ export async function fetchSource<
   adapter: SourceAdapter<N, E>,
   endpoint: K,
   params: z.input<E[K]['params']>,
-): Promise<SourceResult<z.output<E[K]['response']>>> {
+): Promise<SourceRaw> {
   const { definition, parsedParams, url } = resolveRequest(
     adapter,
     endpoint,
@@ -187,21 +218,56 @@ export async function fetchSource<
         )
       : await http.getCached(adapter.name, url, { endpoint })
 
-  const fields = { source: adapter.name, endpoint, url: scrubUrl(url) }
+  const scrubbed = scrubUrl(url)
   if (response.statusCode !== 200) {
-    throw new SourceResponseError({ ...fields, status: response.statusCode })
-  }
-  const { fetchedAt, cache } = response
-  const json = parseJson(response.body)
-  if (!json.ok) {
-    throw new SourceSchemaError({
-      ...fields,
-      fetchedAt,
-      cache,
-      issues: NOT_JSON,
+    throw new SourceResponseError({
+      source: adapter.name,
+      endpoint,
+      url: scrubbed,
+      status: response.statusCode,
     })
   }
-  const parsed = definition.response.safeParse(json.value)
+  const contentType = firstHeader(response.headers, 'content-type')
+  const lastModified = httpDate(firstHeader(response.headers, 'last-modified'))
+  return {
+    body: response.body,
+    ...(contentType === undefined ? {} : { contentType }),
+    ...(lastModified === undefined ? {} : { lastModified }),
+    fetchedAt: response.fetchedAt,
+    cache: response.cache,
+    url: scrubbed,
+  }
+}
+
+/** Parses a body from `fetchSourceRaw` with the endpoint's schema. Drift throws `SourceSchemaError`. */
+export function parseSourceBody<
+  N extends string,
+  E extends SourceEndpoints,
+  K extends keyof E & string,
+>(
+  adapter: SourceAdapter<N, E>,
+  endpoint: K,
+  raw: SourceRaw,
+): SourceResult<z.output<E[K]['response']>> {
+  const definition = definitionOf(adapter, endpoint)
+  const { fetchedAt, cache } = raw
+  const fields = { source: adapter.name, endpoint, url: raw.url }
+  let value: unknown
+  if (definition.parse === 'text') {
+    value = raw.body.toString('utf8')
+  } else {
+    const json = parseJson(raw.body)
+    if (!json.ok) {
+      throw new SourceSchemaError({
+        ...fields,
+        fetchedAt,
+        cache,
+        issues: NOT_JSON,
+      })
+    }
+    value = json.value
+  }
+  const parsed = definition.response.safeParse(value)
   if (!parsed.success) {
     throw new SourceSchemaError({
       ...fields,
@@ -212,8 +278,22 @@ export async function fetchSource<
   }
   return {
     data: parsed.data as z.output<E[K]['response']>,
-    body: response.body,
+    body: raw.body,
     fetchedAt,
     cache,
   }
+}
+
+export async function fetchSource<
+  N extends string,
+  E extends SourceEndpoints,
+  K extends keyof E & string,
+>(
+  http: SourceHttp<NoInfer<N>>,
+  adapter: SourceAdapter<N, E>,
+  endpoint: K,
+  params: z.input<E[K]['params']>,
+): Promise<SourceResult<z.output<E[K]['response']>>> {
+  const raw = await fetchSourceRaw<N, E, K>(http, adapter, endpoint, params)
+  return parseSourceBody<N, E, K>(adapter, endpoint, raw)
 }

@@ -1,4 +1,5 @@
 import { createLogger } from '@poe2/core'
+import { poeNinja } from '@poe2/sources'
 import { describe, expect, test } from 'vitest'
 import type { JobContext } from './define.ts'
 import { testJobContext } from './test-context.ts'
@@ -12,6 +13,10 @@ describe('testJobContext', () => {
     })
     const sources: JobContext['sources'] = {
       fetch: () => Promise.reject(new Error('mine')),
+      fetchRaw: () => Promise.reject(new Error('mine')),
+      parse: () => {
+        throw new Error('mine')
+      },
     }
     const db = { mine: true } as unknown as JobContext['db']
     const ctx = testJobContext({ jobId: 'job-9', logger, sources, db })
@@ -26,6 +31,9 @@ describe('testJobContext', () => {
     await expect(
       ctx.http.getCached('poe-ninja', 'https://h.test/'),
     ).rejects.toThrow('this test context has no http client')
+    await expect(ctx.sources.fetchRaw(poeNinja, 'leagues', {})).rejects.toThrow(
+      'this test context has no sources',
+    )
     expect(() => ctx.db.execute('select 1')).toThrow(
       'this test context has no database',
     )

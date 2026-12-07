@@ -14,6 +14,8 @@ export type GetEndpoint<
   method?: 'GET'
   /** Overrides the source TTL for this endpoint. 0 means "not cached". */
   cacheTtlMs?: number
+  /** `text` hands the response schema the body as a UTF-8 string. Default `json`. */
+  parse?: 'json' | 'text'
   body?: never
 }
 
@@ -25,6 +27,7 @@ export type PostEndpoint<
   method: 'POST'
   body(params: z.output<P>): unknown
   cacheTtlMs?: never
+  parse?: 'json'
 }
 
 export type SourceEndpoint<

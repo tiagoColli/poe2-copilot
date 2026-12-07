@@ -187,7 +187,13 @@ describe('runTool: the context a handler gets', () => {
       }),
     ])
     const runtime: ToolRuntime = {
-      sources: { fetch: () => Promise.reject(new Error('unused')) },
+      sources: {
+        fetch: () => Promise.reject(new Error('unused')),
+        fetchRaw: () => Promise.reject(new Error('unused')),
+        parse: () => {
+          throw new Error('unused')
+        },
+      },
       db: Symbol('db') as unknown as Db,
     }
     const outcome = await run('captures', {}, 'http', registry, runtime)
