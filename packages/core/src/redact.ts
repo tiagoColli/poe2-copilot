@@ -5,7 +5,8 @@ import { scrubSecrets } from './logger.ts'
 export const PROTECT_WINDOW = 32
 export const MIN_PROTECT_LENGTH = 8
 export const MAX_SHORT_PROTECTS = 1000
-export const MAX_PROTECTED_CHARS = 8_000_000
+/** A memory ceiling: each protected char costs about 37 bytes of heap for the run. */
+export const MAX_PROTECTED_CHARS = 2_000_000
 export const MAX_TEXT_LENGTH = 2048
 export const MAX_VALUE_BYTES = 8192
 

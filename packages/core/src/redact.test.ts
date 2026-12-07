@@ -550,7 +550,7 @@ describe('protected text', () => {
     expect(run.text(`body {"t":"${escaped}"}`)).toBe('body {"t":"[REDACTED]"}')
   })
 
-  test('protect refuses more than 1,000 short texts or 8 MB in one run', () => {
+  test('protect refuses more than 1,000 short texts or 2 M characters in one run', () => {
     const run = createRedactor({}).forRun()
     for (let i = 0; i < 1000; i++)
       run.protect(`short-${String(i).padStart(4, '0')}`)
@@ -559,8 +559,8 @@ describe('protected text', () => {
     }).toThrow(RangeError)
 
     const big = createRedactor({}).forRun()
-    big.protect('x'.repeat(4_000_000))
-    big.protect('y'.repeat(4_000_000))
+    big.protect('x'.repeat(1_000_000))
+    big.protect('y'.repeat(1_000_000))
     expect(() => {
       big.protect('z'.repeat(1_000))
     }).toThrow(RangeError)
