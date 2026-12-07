@@ -195,6 +195,28 @@ describe('RunLog', () => {
     })
   })
 
+  test('a failed run stores the cause messages and the first code of a wrapped query error', async () => {
+    const secret = 'pw-query-8812'
+    const redactor = createRedactor({ DB_PASSWORD: secret }).forRun()
+    const { runId, handle } = await openRun({ redactor })
+    const error = new Error(`Failed query: select $1::int\nparams: ${secret}`, {
+      cause: Object.assign(
+        new Error(`invalid input syntax for type integer: "${secret}"`),
+        { name: 'error', code: '22P02' },
+      ),
+    })
+    await handle.close(
+      { threw: true, error, aborted: false },
+      new AbortController().signal,
+    )
+    expect((await stored(runId)).run.error).toEqual({
+      name: 'Error',
+      code: '22P02',
+      message:
+        'Failed query: select $1::int\nparams: [REDACTED]: invalid input syntax for type integer: "[REDACTED]"',
+    })
+  })
+
   test('event redacts its step, message and data', async () => {
     const secret = 'secret-value-123'
     const redactor = createRedactor({ API_KEY: secret }).forRun()

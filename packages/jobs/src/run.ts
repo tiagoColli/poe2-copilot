@@ -2,7 +2,13 @@ import { performance } from 'node:perf_hooks'
 import { withLogContext, type Logger, type RedactedError } from '@poe2/core'
 import type { Job as PgJob } from 'pg-boss'
 import type { Job, JobContext, JobRuntime } from './define.ts'
-import { createRunLog, disabledRunLog, errorName, settle } from './run-log.ts'
+import {
+  createRunLog,
+  disabledRunLog,
+  errorName,
+  flattenError,
+  settle,
+} from './run-log.ts'
 import { InvalidRunMeta, RUN_META_KEY, readRunMeta } from './run-meta.ts'
 
 export type Outcome = 'completed' | 'failed'
@@ -19,31 +25,12 @@ class RedactedJobError extends Error {
   }
 }
 
-function messageWithCauses(error: Error): string {
-  const seen = new Set<unknown>([error])
-  let message = error.message
-  let cause = error.cause
-  while (cause instanceof Error && !seen.has(cause)) {
-    seen.add(cause)
-    message += `: ${cause.message}`
-    cause = cause.cause
-  }
-  return message
-}
-
 function redactThrown(
   redactor: { error(error: unknown): RedactedError },
   error: unknown,
 ): RedactedJobError {
   if (error instanceof RedactedJobError) return error
-  const flat =
-    error instanceof Error
-      ? Object.assign(new Error(messageWithCauses(error)), {
-          name: error.name,
-          code: (error as { code?: unknown }).code,
-        })
-      : error
-  return new RedactedJobError(redactor.error(flat))
+  return new RedactedJobError(redactor.error(flattenError(error)))
 }
 
 async function runWithoutLog(
