@@ -70,6 +70,9 @@ const BACKFILL_PATTERN = {
   group: ['**/sources/src/backfill*', '**/sources/src/*-backfill*'],
   message: BACKFILL_MESSAGE,
 }
+const ITEM_TEXT_MESSAGE =
+  'The item text parser is pure: import only from its own folder, no I/O, clock or randomness.'
+
 const MODULE_PATHS = ['module', 'node:module'].map(name => ({
   name,
   message: BACKFILL_MESSAGE,
@@ -163,6 +166,38 @@ export default defineConfig(
           selector: "ImportExpression[source.type!='Literal']",
           message: BACKFILL_MESSAGE,
         },
+      ],
+    },
+  },
+  {
+    files: ['packages/core/src/item-text/**'],
+    ignores: ['**/*.test.ts', '**/test-*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '^(?!\\./)', message: ITEM_TEXT_MESSAGE }] },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'ImportExpression', message: ITEM_TEXT_MESSAGE },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: NETWORK_MESSAGE },
+        { name: 'process', message: ITEM_TEXT_MESSAGE },
+        { name: 'require', message: ITEM_TEXT_MESSAGE },
+        { name: 'Date', message: ITEM_TEXT_MESSAGE },
+        { name: 'performance', message: ITEM_TEXT_MESSAGE },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...['globalThis', 'global'].map(object => ({
+          object,
+          property: 'fetch',
+          message: NETWORK_MESSAGE,
+        })),
+        { object: 'Date', property: 'now', message: ITEM_TEXT_MESSAGE },
+        { object: 'Math', property: 'random', message: ITEM_TEXT_MESSAGE },
       ],
     },
   },
