@@ -1,0 +1,26 @@
+[
+  {
+    "hash": "IB_-8h1bnqQxy6YiqlgAVhop224BJxkPS5R10ALPAQg",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://api.poe2scout.com/poe2/Leagues/Forbidden%20Rites/Items/Categories",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Mon, 07 Dec 2026 22:53:02 GMT"
+          },
+          "body": "eyJVbmlxdWVDYXRlZ29yaWVzIjpbeyJJdGVtQ2F0ZWdvcnlJZCI6MSwiQXBpSWQiOiJhY2Nlc3NvcnkiLCJMYWJlbCI6IkFjY2Vzc29yaWVzIiwiSWNvbiI6Imh0dHBzOi8vd2ViLnBvZWNkbi5jb20vZ2VuL2ltYWdlL1d6STFMREUwTEhzaVppSTZJakpFU1hSbGJYTXZVbWx1WjNNdlZXNXBjWFZsY3k5QmJtUjJZWEpwZFhNaUxDSjNJam94TENKb0lqb3hMQ0p6WTJGc1pTSTZNU3dpY21WaGJHMGlPaUp3YjJVeUluMWQvNjJlZDczZTNhMC9BbmR2YXJpdXMucG5nIn0seyJJdGVtQ2F0ZWdvcnlJZCI6MiwiQXBpSWQiOiJhcm1vdXIiLCJMYWJlbCI6IkFybW91ciIsIkljb24iOiJodHRwczovL3dlYi5wb2VjZG4uY29tL2dlbi9pbWFnZS9XekkxTERFMExIc2laaUk2SWpKRVNYUmxiWE12UVhKdGIzVnljeTlDYjI5MGN5OVZibWx4ZFdWekwwRmlRV1YwWlhKdWJ5SXNJbmNpT2pJc0ltZ2lPaklzSW5OallXeGxJam94TENKeVpXRnNiU0k2SW5CdlpUSWlmVjAvNTE2YjQ5OTFiOS9BYkFldGVybm8ucG5nIn1dLCJDdXJyZW5jeUNhdGVnb3JpZXMiOlt7IkN1cnJlbmN5Q2F0ZWdvcnlJZCI6MjEsIkFwaUlkIjoiY3VycmVuY3kiLCJMYWJlbCI6IkN1cnJlbmN5IiwiSWNvbiI6Imh0dHBzOi8vd2ViLnBvZWNkbi5jb20vL2dlbi9pbWFnZS9XekkxTERFMExIc2laaUk2SWpKRVNYUmxiWE12UTNWeWNtVnVZM2t2UTNWeWNtVnVZM2xWY0dkeVlXUmxWRzlOWVdkcFkxTm9ZWEprSWl3aWMyTmhiR1VpT2pFc0luSmxZV3h0SWpvaWNHOWxNaUo5WFEvZTY3YmNhMjI5Yi9DdXJyZW5jeVVwZ3JhZGVUb01hZ2ljU2hhcmQucG5nIn0seyJDdXJyZW5jeUNhdGVnb3J5SWQiOjIyLCJBcGlJZCI6ImZyYWdtZW50cyIsIkxhYmVsIjoiRnJhZ21lbnRzIiwiSWNvbiI6Imh0dHBzOi8vd2ViLnBvZWNkbi5jb20vL2dlbi9pbWFnZS9XekkxTERFMExIc2laaUk2SWpKRVNYUmxiWE12UTNWeWNtVnVZM2t2UW5KbFlXTm9MMEp5WldGamFITjBiMjVsVTNCc2FXNTBaWElpTENKelkyRnNaU0k2TVN3aWNtVmhiRzBpT2lKd2IyVXlJbjFkLzRhYmIxN2VhOGUvQnJlYWNoc3RvbmVTcGxpbnRlci5wbmcifSx7IkN1cnJlbmN5Q2F0ZWdvcnlJZCI6MjMsIkFwaUlkIjoicnVuZXMiLCJMYWJlbCI6IlJ1bmVzIiwiSWNvbiI6Imh0dHBzOi8vd2ViLnBvZWNkbi5jb20vL2dlbi9pbWFnZS9XekkxTERFMExIc2laaUk2SWpKRVNYUmxiWE12UTNWeWNtVnVZM2t2VW5WdVpYTXZSbWx5WlZKMWJtVlVhV1Z5TVNJc0luTmpZV3hsSWpveExDSnlaV0ZzYlNJNkluQnZaVElpZlYwL2ZkYzhkOTVkZDcvRmlyZVJ1bmVUaWVyMS5wbmcifV19",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T22:53:02.198Z"
+    }
+  }
+]

@@ -38,6 +38,21 @@ export {
   type OtherActivityItem,
 } from './gggtracker.ts'
 export {
+  poe2scout,
+  type Poe2scoutCategories,
+  type Poe2scoutCategory,
+  type Poe2scoutCategoryItem,
+  type Poe2scoutCategoryPage,
+  type Poe2scoutDailyHistory,
+  type Poe2scoutDailyStat,
+  type Poe2scoutHourlyHistory,
+  type Poe2scoutItem,
+  type Poe2scoutLeague,
+  type Poe2scoutPricePoint,
+  type Poe2scoutSnapshot,
+  type Poe2scoutSnapshotHistory,
+} from './poe2scout.ts'
+export {
   EXCHANGE_TYPES,
   poeNinja,
   UNIQUE_TYPES,

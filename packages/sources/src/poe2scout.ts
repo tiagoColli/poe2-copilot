@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { defineEndpoint, defineSource } from './define.ts'
 
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
@@ -362,3 +363,89 @@ export const snapshotHistoryResponse = z
       baseCurrency: raw.BaseCurrencyApiId,
     }
   })
+
+const ORIGIN = 'https://api.poe2scout.com'
+const LEAGUES = `${ORIGIN}/poe2/Leagues`
+const PER_PAGE = 200
+
+const leaguePath = (league: string) =>
+  `${LEAGUES}/${encodeURIComponent(league)}`
+
+const query = (values: Record<string, string | undefined>) =>
+  Object.entries(values)
+    .flatMap(([key, value]) =>
+      value === undefined ? [] : [`${key}=${encodeURIComponent(value)}`],
+    )
+    .join('&')
+
+const leagueParam = z
+  .string()
+  .min(1)
+  .refine(value => value !== '.' && value !== '..', 'not a league name')
+const itemId = z.int().positive()
+
+export const poe2scout = defineSource({
+  name: 'poe2scout',
+  origin: ORIGIN,
+  rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
+  cacheTtlMs: 300_000,
+  endpoints: {
+    leagues: defineEndpoint({
+      params: z.object({}),
+      url: () => LEAGUES,
+      response: leaguesResponse,
+    }),
+    categories: defineEndpoint({
+      params: z.object({ league: leagueParam }),
+      url: ({ league }) => `${leaguePath(league)}/Items/Categories`,
+      response: categoriesResponse,
+    }),
+    items: defineEndpoint({
+      params: z.object({ league: leagueParam }),
+      url: ({ league }) => `${leaguePath(league)}/Items`,
+      response: itemsResponse,
+    }),
+    'currencies-by-category': defineEndpoint({
+      params: z.object({
+        league: leagueParam,
+        category: z.string().min(1),
+        page: z.int().positive().default(1),
+      }),
+      url: ({ league, category, page }) =>
+        `${leaguePath(league)}/Currencies/ByCategory?${query({ category, perPage: String(PER_PAGE), page: String(page) })}`,
+      response: categoryPageResponse,
+    }),
+    'hourly-history': defineEndpoint({
+      params: z.object({
+        league: leagueParam,
+        itemId,
+        count: z.int().positive().max(1000),
+        endTime: z.iso.datetime().optional(),
+      }),
+      url: ({ league, itemId, count, endTime }) =>
+        `${leaguePath(league)}/Items/${String(itemId)}/History?${query({ logCount: String(count), endTime })}`,
+      response: hourlyHistoryResponse,
+    }),
+    'daily-history': defineEndpoint({
+      params: z.object({
+        league: leagueParam,
+        itemId,
+        count: z.int().positive().max(400),
+        endDate: day.optional(),
+      }),
+      url: ({ league, itemId, count, endDate }) =>
+        `${leaguePath(league)}/Items/${String(itemId)}/DailyStatsHistory?${query({ dayCount: String(count), endDate })}`,
+      response: dailyHistoryResponse,
+    }),
+    'snapshot-history': defineEndpoint({
+      params: z.object({
+        league: leagueParam,
+        count: z.int().positive().max(1000),
+        endEpoch: epoch.optional(),
+      }),
+      url: ({ league, count, endEpoch }) =>
+        `${leaguePath(league)}/SnapshotHistory?${query({ limit: String(count), endEpoch: endEpoch === undefined ? undefined : String(endEpoch) })}`,
+      response: snapshotHistoryResponse,
+    }),
+  },
+})

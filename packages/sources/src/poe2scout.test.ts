@@ -1,6 +1,28 @@
-import { describe, expect, test } from 'vitest'
-import { type z } from 'zod'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  createHttpClient,
+  createLogger,
+  defaultSources,
+  type HttpClient,
+} from '@poe2/core'
+import { createMemoryHttpCacheStore } from '@poe2/core/http-cache-testing'
+import { MockAgent } from 'undici'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { ZodError, type z } from 'zod'
 import { DAY_PATTERN as backfillDayPattern } from './backfill.ts'
+import { sourceSettings } from './define.ts'
+import { SourceResponseError, SourceSchemaError } from './errors.ts'
+import { fetchSource, type SourceHttp } from './fetch.ts'
+import {
+  currentScoutLeague,
+  DIVINE_ITEM_ID,
+  fixturePath,
+  fixturesDir,
+} from './fixtures.ts'
+import * as index from './index.ts'
+import { replayClient, type ReplayClient } from './test-replay.ts'
 import {
   categoriesResponse,
   categoryPageResponse,
@@ -10,6 +32,7 @@ import {
   itemsResponse,
   JS_DATE_MAX_EPOCH_S,
   leaguesResponse,
+  poe2scout,
   snapshotHistoryResponse,
 } from './poe2scout.ts'
 
@@ -603,4 +626,628 @@ describe('snapshot history schema', () => {
       marketCap: 624289950.585708,
     })
   })
+})
+
+type ScoutEndpoints = typeof poe2scout.endpoints
+
+function urlOf<K extends keyof ScoutEndpoints>(
+  name: K,
+  input: z.input<ScoutEndpoints[K]['params']>,
+): string {
+  const endpoint = poe2scout.endpoints[name]
+  return endpoint.url(endpoint.params.parse(input) as never)
+}
+
+const ROOT = 'https://api.poe2scout.com/poe2/Leagues'
+const RUNES = `${ROOT}/Runes%20of%20Aldur`
+
+describe('poe2scout endpoints', () => {
+  test('poe2scout has exactly the seven endpoints', () => {
+    expect(Object.keys(poe2scout.endpoints)).toEqual([
+      'leagues',
+      'categories',
+      'items',
+      'currencies-by-category',
+      'hourly-history',
+      'daily-history',
+      'snapshot-history',
+    ])
+  })
+
+  test('poe2scout settings are 1 request per 2 s and a 5 min TTL, with no endpoint override and no POST', () => {
+    expect(sourceSettings([poe2scout])).toEqual({
+      poe2scout: {
+        origin: 'https://api.poe2scout.com',
+        rules: [{ hits: 1, periodS: 2, restrictS: 0 }],
+        cacheTtlMs: 300_000,
+      },
+    })
+    for (const endpoint of Object.values(poe2scout.endpoints)) {
+      expect(endpoint.cacheTtlMs).toBeUndefined()
+      expect(endpoint.method).toBeUndefined()
+    }
+  })
+
+  test('the adapters list that @poe2/sources exports holds poe2scout', () => {
+    expect(index.adapters).toContain(poe2scout)
+    expect(index.poe2scout).toBe(poe2scout)
+  })
+
+  test('every endpoint builds its URL', () => {
+    const league = 'Runes of Aldur'
+    expect(urlOf('leagues', {})).toBe(ROOT)
+    expect(urlOf('categories', { league })).toBe(`${RUNES}/Items/Categories`)
+    expect(urlOf('items', { league })).toBe(`${RUNES}/Items`)
+    expect(
+      urlOf('currencies-by-category', { league, category: 'currency' }),
+    ).toBe(
+      `${RUNES}/Currencies/ByCategory?category=currency&perPage=200&page=1`,
+    )
+    expect(urlOf('hourly-history', { league, itemId: 291, count: 3 })).toBe(
+      `${RUNES}/Items/291/History?logCount=3`,
+    )
+    expect(urlOf('daily-history', { league, itemId: 291, count: 3 })).toBe(
+      `${RUNES}/Items/291/DailyStatsHistory?dayCount=3`,
+    )
+    expect(urlOf('snapshot-history', { league, count: 3 })).toBe(
+      `${RUNES}/SnapshotHistory?limit=3`,
+    )
+  })
+
+  test('every URL is one of the seven allowed paths, with the league as one encoded segment', () => {
+    const league = '../Items/PriceHistory'
+    const urls = [
+      urlOf('categories', { league }),
+      urlOf('items', { league }),
+      urlOf('currencies-by-category', { league, category: 'currency' }),
+      urlOf('hourly-history', { league, itemId: 291, count: 3 }),
+      urlOf('daily-history', { league, itemId: 291, count: 3 }),
+      urlOf('snapshot-history', { league, count: 3 }),
+    ]
+    for (const url of urls) {
+      const [, , , , , segment, ...rest] = url.split('/')
+      expect(segment).toBe('..%2FItems%2FPriceHistory')
+      expect(rest.join('/')).not.toContain('PriceHistory')
+      expect(url).not.toMatch(/SnapshotPairs|referenceCurrency/)
+    }
+  })
+
+  const countLimits = [
+    ['hourly-history', 1000],
+    ['daily-history', 400],
+    ['snapshot-history', 1000],
+  ] as const
+
+  const countAccepted = (
+    name: (typeof countLimits)[number][0],
+    count: number,
+  ) =>
+    poe2scout.endpoints[name].params.safeParse({
+      league: 'L',
+      itemId: 291,
+      count,
+    }).success
+
+  test.each(
+    countLimits.flatMap(([name, max]) =>
+      [0, 2.5, max + 1].map(count => [name, count] as const),
+    ),
+  )('%s refuses a count of %s', (name, count) => {
+    expect(countAccepted(name, count)).toBe(false)
+  })
+
+  test.each(countLimits)('%s accepts a count of %s', (name, max) => {
+    expect(countAccepted(name, max)).toBe(true)
+  })
+
+  test.each([
+    ['hourly-history', { endTime: '2026-11-01T00:00:00' }],
+    ['daily-history', { endDate: '2026-11-1' }],
+    ['daily-history', { endDate: '2026-13-01' }],
+    ['daily-history', { endDate: '2026-01-00' }],
+    ['snapshot-history', { endEpoch: 0 }],
+    ['snapshot-history', { endEpoch: JS_DATE_MAX_EPOCH_S + 1 }],
+  ] as const)('%s refuses a bad window end', (name, end) => {
+    const params = { league: 'L', itemId: 291, count: 3, ...end }
+    expect(poe2scout.endpoints[name].params.safeParse(params).success).toBe(
+      false,
+    )
+  })
+
+  test('a window end is sent exactly, and left out when absent', () => {
+    const league = 'Runes of Aldur'
+    expect(
+      urlOf('hourly-history', {
+        league,
+        itemId: 291,
+        count: 3,
+        endTime: '2026-11-01T00:00:00Z',
+      }),
+    ).toBe(
+      `${RUNES}/Items/291/History?logCount=3&endTime=2026-11-01T00%3A00%3A00Z`,
+    )
+    expect(
+      urlOf('daily-history', {
+        league,
+        itemId: 291,
+        count: 3,
+        endDate: '2026-11-01',
+      }),
+    ).toBe(`${RUNES}/Items/291/DailyStatsHistory?dayCount=3&endDate=2026-11-01`)
+    expect(
+      urlOf('snapshot-history', { league, count: 3, endEpoch: 1796666400 }),
+    ).toBe(`${RUNES}/SnapshotHistory?limit=3&endEpoch=1796666400`)
+  })
+
+  test('the category page defaults to page 1 and takes another', () => {
+    const base = { league: 'Runes of Aldur', category: 'currency' }
+    expect(urlOf('currencies-by-category', base)).toContain(
+      'perPage=200&page=1',
+    )
+    expect(urlOf('currencies-by-category', { ...base, page: 2 })).toContain(
+      'perPage=200&page=2',
+    )
+  })
+
+  test('defaultSources no longer has poe2scout', () => {
+    expect(Object.keys(defaultSources)).not.toContain('poe2scout')
+  })
+
+  const leagueEndpoints = [
+    'categories',
+    'items',
+    'currencies-by-category',
+    'hourly-history',
+    'daily-history',
+    'snapshot-history',
+  ] as const
+
+  const validParams = {
+    league: 'L',
+    category: 'currency',
+    itemId: 291,
+    count: 3,
+  }
+
+  const accepted = (
+    name: (typeof leagueEndpoints)[number],
+    change: object = {},
+  ) =>
+    poe2scout.endpoints[name].params.safeParse({ ...validParams, ...change })
+      .success
+
+  test.each(leagueEndpoints)('%s accepts valid params', name => {
+    expect(accepted(name)).toBe(true)
+  })
+
+  test.each(
+    leagueEndpoints.flatMap(name =>
+      ['', '.', '..'].map(league => [name, league] as const),
+    ),
+  )('%s refuses the league %j', (name, league) => {
+    expect(accepted(name, { league })).toBe(false)
+  })
+
+  test.each([
+    ['currencies-by-category', { category: '' }],
+    ['hourly-history', { itemId: 0 }],
+    ['daily-history', { itemId: 0 }],
+  ] as const)('%s refuses %j', (name, change) => {
+    expect(accepted(name, change)).toBe(false)
+  })
+})
+
+const CONTACT = 'policy-check@example.com'
+const SCOUT = 'https://api.poe2scout.com'
+const FIVE_MINUTES = 300_000
+
+describe('poe2scout usage policy', () => {
+  let agent: MockAgent
+  let http: HttpClient<'poe2scout'>
+  let dispatched: { path: string; at: number; userAgent: string }[]
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 0, toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    agent = new MockAgent()
+    agent.disableNetConnect()
+    dispatched = []
+    http = createHttpClient<'poe2scout'>({
+      config: { HTTP_CONTACT: CONTACT, HTTP_MAX_WAIT_MS: 30000 },
+      logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
+      sources: sourceSettings([poe2scout]),
+      dispatcher: agent,
+      cache: { store: createMemoryHttpCacheStore() },
+    })
+  })
+
+  afterEach(async () => {
+    await agent.close()
+    vi.useRealTimers()
+  })
+
+  function reply(path: string, status: number, body: unknown) {
+    agent
+      .get(SCOUT)
+      .intercept({ path: url => url.startsWith(path), method: 'GET' })
+      .reply(status, opts => {
+        const agentHeaders = opts.headers as Record<string, string> | undefined
+        dispatched.push({
+          path: opts.path,
+          at: Date.now(),
+          userAgent: agentHeaders?.['user-agent'] ?? '',
+        })
+        return JSON.stringify(body)
+      })
+  }
+
+  const items = '/poe2/Leagues/L/Items'
+  const itemList = [item]
+
+  test('a call read again inside 5 minutes is a hit with no request', async () => {
+    reply(items, 200, itemList)
+    const first = await fetchSource(http, poe2scout, 'items', { league: 'L' })
+    await vi.advanceTimersByTimeAsync(FIVE_MINUTES - 1)
+    const second = await fetchSource(http, poe2scout, 'items', { league: 'L' })
+    expect([first.cache, second.cache]).toEqual(['miss', 'hit'])
+    expect(dispatched).toHaveLength(1)
+  })
+
+  test('a call read again after 5 minutes sends a new request', async () => {
+    reply(items, 200, itemList)
+    reply(items, 200, itemList)
+    await fetchSource(http, poe2scout, 'items', { league: 'L' })
+    await vi.advanceTimersByTimeAsync(FIVE_MINUTES)
+    const second = await fetchSource(http, poe2scout, 'items', { league: 'L' })
+    expect(second.cache).toBe('miss')
+    expect(dispatched).toHaveLength(2)
+  })
+
+  test('a poe2scout request carries the contact User-Agent', async () => {
+    reply(items, 200, itemList)
+    await fetchSource(http, poe2scout, 'items', { league: 'L' })
+    expect(dispatched[0]?.userAgent).toContain(CONTACT)
+  })
+
+  test('two calls at once start 2000 ms apart', async () => {
+    reply(items, 200, itemList)
+    reply('/poe2/Leagues', 200, [league])
+    const calls = Promise.all([
+      fetchSource(http, poe2scout, 'items', { league: 'L' }),
+      fetchSource(http, poe2scout, 'leagues', {}),
+    ])
+    await vi.advanceTimersByTimeAsync(2000)
+    await calls
+    expect(dispatched.map(each => each.at)).toEqual([0, 2000])
+  })
+
+  test('a 400 for an unknown league is a SourceResponseError with its status', async () => {
+    reply(items, 400, 'Invalid league.')
+    const error = await fetchSource(http, poe2scout, 'items', {
+      league: 'L',
+    }).catch((thrown: unknown) => thrown)
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 400 })
+  })
+
+  test('a 404 for an unknown item in daily history is a SourceResponseError with its status', async () => {
+    reply('/poe2/Leagues/L/Items/999999/DailyStatsHistory', 404, {
+      detail: 'Item does not exist',
+    })
+    const error = await fetchSource(http, poe2scout, 'daily-history', {
+      league: 'L',
+      itemId: 999999,
+      count: 3,
+    }).catch((thrown: unknown) => thrown)
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 404 })
+  })
+
+  test('a history call sends one request and no page beyond the window', async () => {
+    reply('/poe2/Leagues/L/Items/291/History', 200, hourly())
+    const { data } = await fetchSource(http, poe2scout, 'hourly-history', {
+      league: 'L',
+      itemId: 291,
+      count: 3,
+    })
+    expect(data.hasMore).toBe(true)
+    expect(dispatched).toHaveLength(1)
+  })
+
+  test('an unknown key in a snapshot answer is dropped', async () => {
+    reply('/poe2/Leagues/L/SnapshotHistory', 200, { ...snapshots(), Extra: 1 })
+    const { data } = await fetchSource(http, poe2scout, 'snapshot-history', {
+      league: 'L',
+      count: 3,
+    })
+    expect(Object.keys(data).sort()).toEqual([
+      'baseCurrency',
+      'hasMore',
+      'snapshots',
+    ])
+  })
+
+  test('bad params throw a ZodError and send nothing', async () => {
+    const error = await fetchSource(http, poe2scout, 'items', {
+      league: '..',
+    }).catch((thrown: unknown) => thrown)
+    expect(error).toBeInstanceOf(ZodError)
+    expect(dispatched).toEqual([])
+  })
+})
+
+describe('poe2scout recorded fixtures', () => {
+  let open: ReplayClient<'poe2scout'>[]
+  let dir: string
+
+  beforeEach(async () => {
+    open = []
+    dir = await mkdtemp(join(tmpdir(), 'poe2-scout-'))
+  })
+
+  afterEach(async () => {
+    for (const client of open) await client.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  async function replay(file: string): Promise<SourceHttp<'poe2scout'>> {
+    const client = await replayClient(`poe2scout/${file}.json`, {
+      adapters: [poe2scout],
+    })
+    open.push(client)
+    return client.http
+  }
+
+  async function recordedLeague(): Promise<string> {
+    const { data } = await fetchSource(
+      await replay('leagues'),
+      poe2scout,
+      'leagues',
+      {},
+    )
+    return currentScoutLeague(data)
+  }
+
+  type Stored = {
+    snapshot: { responses: { body: string }[] }
+  }
+
+  async function storedOf(file: string): Promise<Stored[]> {
+    return JSON.parse(
+      await readFile(fixturePath(`poe2scout/${file}.json`), 'utf8'),
+    ) as Stored[]
+  }
+
+  async function withBody(
+    file: string,
+    edit: (body: unknown) => unknown,
+  ): Promise<string> {
+    const stored = await storedOf(file)
+    const response = stored[0]?.snapshot.responses[0]
+    if (response === undefined) throw new Error('the fixture has no response')
+    const body: unknown = JSON.parse(
+      Buffer.from(response.body, 'base64').toString('utf8'),
+    )
+    response.body = Buffer.from(JSON.stringify(edit(body))).toString('base64')
+    await writeFile(join(dir, `${file}.json`), JSON.stringify(stored))
+    return join(dir, `${file}.json`)
+  }
+
+  async function replayEdited(path: string): Promise<SourceHttp<'poe2scout'>> {
+    const client = await replayClient(path, { adapters: [poe2scout] })
+    open.push(client)
+    return client.http
+  }
+
+  const times = (list: { time: string }[]) => list.map(each => each.time)
+  const ascending = (list: string[]) =>
+    list.every((time, at) => time >= (list[at - 1] ?? time))
+
+  test('the recorded leagues replay with at least one current league', async () => {
+    const { data } = await fetchSource(
+      await replay('leagues'),
+      poe2scout,
+      'leagues',
+      {},
+    )
+    const ended = data.filter(each => !each.isCurrent)
+    expect(data.some(each => each.isCurrent)).toBe(true)
+    expect(ended.length).toBeLessThanOrEqual(1)
+  })
+
+  test('the recorded categories hold the currency category', async () => {
+    const league = await recordedLeague()
+    const { data } = await fetchSource(
+      await replay('categories'),
+      poe2scout,
+      'categories',
+      { league },
+    )
+    expect(data.currency.some(each => each.apiId === 'currency')).toBe(true)
+    expect(data.currency.length).toBeLessThanOrEqual(4)
+    expect(data.unique.length).toBeLessThanOrEqual(2)
+  })
+
+  test('the recorded item list replays from one request and holds the Divine Orb', async () => {
+    const league = await recordedLeague()
+    const { data } = await fetchSource(
+      await replay('items'),
+      poe2scout,
+      'items',
+      { league },
+    )
+    const divine = data.find(each => each.apiId === 'divine')
+    expect(data.length).toBeLessThanOrEqual(4)
+    expect(divine?.itemId).toBe(DIVINE_ITEM_ID)
+    expect(divine?.baseItemTypeId).not.toBeNull()
+  })
+
+  test('the recorded currency page replays with price logs oldest first', async () => {
+    const league = await recordedLeague()
+    const { data } = await fetchSource(
+      await replay('currencies-currency'),
+      poe2scout,
+      'currencies-by-category',
+      { league, category: 'currency' },
+    )
+    expect(data.items.length).toBeGreaterThanOrEqual(1)
+    expect(data.items.length).toBeLessThanOrEqual(4)
+    for (const each of data.items) {
+      const logs = each.priceLogs.flatMap(point => (point ? [point] : []))
+      expect(ascending(times(logs))).toBe(true)
+    }
+  })
+
+  test('the recorded hourly history holds at least one point, oldest first', async () => {
+    const league = await recordedLeague()
+    const { data } = await fetchSource(
+      await replay('hourly-history'),
+      poe2scout,
+      'hourly-history',
+      {
+        league,
+        itemId: DIVINE_ITEM_ID,
+        count: 3,
+      },
+    )
+    expect(data.points.length).toBeGreaterThanOrEqual(1)
+    expect(ascending(times(data.points))).toBe(true)
+    expect(data.points.every(point => point.time.endsWith('Z'))).toBe(true)
+  })
+
+  test('the recorded daily history replays oldest first', async () => {
+    const league = await recordedLeague()
+    const { data } = await fetchSource(
+      await replay('daily-history'),
+      poe2scout,
+      'daily-history',
+      {
+        league,
+        itemId: DIVINE_ITEM_ID,
+        count: 3,
+      },
+    )
+    expect(data.days.length).toBeGreaterThanOrEqual(1)
+    expect(data.days.length).toBeLessThanOrEqual(3)
+    expect(ascending(times(data.days))).toBe(true)
+    expect(data.days.every(each => each.time.endsWith('T00:00:00.000Z'))).toBe(
+      true,
+    )
+  })
+
+  test('the recorded snapshot history replays oldest first', async () => {
+    const league = await recordedLeague()
+    const { data } = await fetchSource(
+      await replay('snapshot-history'),
+      poe2scout,
+      'snapshot-history',
+      {
+        league,
+        count: 3,
+      },
+    )
+    expect(data.snapshots.length).toBeGreaterThanOrEqual(1)
+    expect(data.snapshots.length).toBeLessThanOrEqual(3)
+    expect(ascending(times(data.snapshots))).toBe(true)
+  })
+
+  test('every committed poe2scout fixture is under 20 kB of response body', async () => {
+    const files = await readdir(join(fixturesDir, 'poe2scout'))
+    expect(files).toHaveLength(7)
+    for (const file of files) {
+      const [entry] = await storedOf(file.replace('.json', ''))
+      for (const response of entry?.snapshot.responses ?? []) {
+        expect(Buffer.from(response.body, 'base64').length).toBeLessThan(20_000)
+      }
+    }
+  })
+
+  test('a null written into the recorded page replays as null', async () => {
+    const league = await recordedLeague()
+    const edited = await withBody('currencies-currency', body => {
+      const first = (body as { Items: { PriceLogs: unknown[] }[] }).Items[0]
+      if (first === undefined) throw new Error('no item')
+      first.PriceLogs[0] = null
+      return body
+    })
+    const { data } = await fetchSource(
+      await replayEdited(edited),
+      poe2scout,
+      'currencies-by-category',
+      { league, category: 'currency' },
+    )
+    expect(data.items[0]?.priceLogs.at(-1)).toBeNull()
+  })
+
+  const drift: [
+    string,
+    string,
+    (http: SourceHttp<'poe2scout'>, league: string) => Promise<unknown>,
+  ][] = [
+    ['leagues', 'Value', http => fetchSource(http, poe2scout, 'leagues', {})],
+    [
+      'categories',
+      'CurrencyCategories',
+      (http, league) => fetchSource(http, poe2scout, 'categories', { league }),
+    ],
+    [
+      'items',
+      'ItemId',
+      (http, league) => fetchSource(http, poe2scout, 'items', { league }),
+    ],
+    [
+      'currencies-currency',
+      'Items',
+      (http, league) =>
+        fetchSource(http, poe2scout, 'currencies-by-category', {
+          league,
+          category: 'currency',
+        }),
+    ],
+    [
+      'hourly-history',
+      'PriceHistory',
+      (http, league) =>
+        fetchSource(http, poe2scout, 'hourly-history', {
+          league,
+          itemId: DIVINE_ITEM_ID,
+          count: 3,
+        }),
+    ],
+    [
+      'daily-history',
+      'DailyStats',
+      (http, league) =>
+        fetchSource(http, poe2scout, 'daily-history', {
+          league,
+          itemId: DIVINE_ITEM_ID,
+          count: 3,
+        }),
+    ],
+    [
+      'snapshot-history',
+      'Meta',
+      (http, league) =>
+        fetchSource(http, poe2scout, 'snapshot-history', { league, count: 3 }),
+    ],
+  ]
+
+  test.each(drift)(
+    'a renamed field in %s (%s) throws SourceSchemaError',
+    async (file, field, call) => {
+      const league = await recordedLeague()
+      const rename = (entry: Record<string, unknown>) => {
+        const { [field]: value, ...rest } = entry
+        return { ...rest, [`${field}Renamed`]: value }
+      }
+      const edited = await withBody(file, body =>
+        Array.isArray(body)
+          ? [rename((body as unknown[])[0] as Record<string, unknown>)]
+          : rename(body as Record<string, unknown>),
+      )
+      const error = await call(await replayEdited(edited), league).catch(
+        (thrown: unknown) => thrown,
+      )
+      expect(error).toBeInstanceOf(SourceSchemaError)
+    },
+  )
 })
