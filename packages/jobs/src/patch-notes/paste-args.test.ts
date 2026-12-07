@@ -101,7 +101,10 @@ describe('parsePasteArgs', () => {
   })
 
   test('A6: a trailing slash is accepted', async () => {
-    const args = await parsePasteArgs(argv({ url: `${URL_OK}/` }), { cwd: dir, now: NOW })
+    const args = await parsePasteArgs(argv({ url: `${URL_OK}/` }), {
+      cwd: dir,
+      now: NOW,
+    })
     expect(args.threadId).toBe(4016665)
   })
 
@@ -168,12 +171,18 @@ describe('parsePasteArgs', () => {
   })
 
   test('A12: an upper-case .HTML file is html', async () => {
-    const args = await parsePasteArgs(argv({ file: 'NOTE.HTML' }), { cwd: dir, now: NOW })
+    const args = await parsePasteArgs(argv({ file: 'NOTE.HTML' }), {
+      cwd: dir,
+      now: NOW,
+    })
     expect(args.format).toBe('html')
   })
 
   test('A13: a .md file is markdown', async () => {
-    const args = await parsePasteArgs(argv({ file: 'note.md' }), { cwd: dir, now: NOW })
+    const args = await parsePasteArgs(argv({ file: 'note.md' }), {
+      cwd: dir,
+      now: NOW,
+    })
     expect(args.format).toBe('markdown')
   })
 
@@ -254,7 +263,10 @@ describe('parsePasteArgs', () => {
   )
 
   test('--replace is read', async () => {
-    const args = await parsePasteArgs(argv({}, ['--replace']), { cwd: dir, now: NOW })
+    const args = await parsePasteArgs(argv({}, ['--replace']), {
+      cwd: dir,
+      now: NOW,
+    })
     expect(args.replace).toBe(true)
   })
 })

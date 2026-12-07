@@ -95,7 +95,8 @@ function formatOf(file: string): PasteArgs['format'] {
 
 async function readPaste(file: string): Promise<Buffer> {
   const handle = await open(file, 'r').catch(() => undefined)
-  if (handle === undefined) throw new PasteArgsError(`--file not found: ${file}`)
+  if (handle === undefined)
+    throw new PasteArgsError(`--file not found: ${file}`)
   try {
     if (!(await handle.stat()).isFile()) {
       throw new PasteArgsError(`--file is not a file: ${file}`)

@@ -104,7 +104,9 @@ describe('gggtracker recorded page', () => {
         activityStandIn(String(data.thread_title), String(data.id)),
       )
     }
-    for (const { data } of activity.filter(item => item.type !== 'forum_post')) {
+    for (const { data } of activity.filter(
+      item => item.type !== 'forum_post',
+    )) {
       expect(Object.keys(data)).toEqual(['id'])
     }
   })
