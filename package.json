@@ -18,6 +18,7 @@
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "game-version:set": "pnpm --filter @poe2/db game-version",
     "patch-note:add": "pnpm --filter @poe2/jobs patch-note:add",
+    "league:set-start": "pnpm --filter @poe2/db league",
     "worker": "pnpm --filter @poe2/server worker",
     "fixtures:record": "pnpm --filter @poe2/sources fixtures:record",
     "fixtures:record:repoe": "pnpm --filter @poe2/sources fixtures:record:repoe",
