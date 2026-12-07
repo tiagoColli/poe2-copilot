@@ -185,10 +185,12 @@ title and heading path weigh `A`, the summary and text `B`.
   dropped.
 - `language` is the language of the stored text: `pt-BR` is stored as `pt`;
   a value that is not a language code throws `DocStoreError` before any query.
-- `gameVersion` is a stored version (`0.5.5`); an unknown one throws
-  `DocStoreError`.
+- `gameVersion` is a stored version (`0.5.5`), not a source label: an
+  importer passes `(await ensureGameVersion(...)).gameVersion.version`. An
+  unknown version, or a label such as `0.5.5.10`, throws `DocStoreError`.
 - "Changed" is a hash over kind, title, url, author, language, game version,
-  `publishedAt`, body, summary and `meta` (key order ignored). `source`,
+  `publishedAt`, body, summary and `meta` as JSON stores it (key order
+  ignored; a `Date` counts as its ISO string). `source`,
   `sourceKey`, `fetchedAt` and `status` are not part of it.
 - Unchanged content writes nothing: `updated_at`, `fetched_at` and `status`
   stay. Changed content updates the row and sets `status` to the value passed,

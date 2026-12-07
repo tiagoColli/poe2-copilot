@@ -31,7 +31,17 @@ export type DocInput = {
   meta?: Record<string, unknown>
 }
 
-export type Doc = typeof docs.$inferSelect
+function withoutSearch<T extends { search: unknown }>(
+  columns: T,
+): Omit<T, 'search'> {
+  const copy: Partial<T> = { ...columns }
+  delete copy.search
+  return copy as Omit<T, 'search'>
+}
+
+const docColumns = withoutSearch(getTableColumns(docs))
+
+export type Doc = Omit<typeof docs.$inferSelect, 'search'>
 
 export type UpsertDocResult = {
   doc: Doc
@@ -66,20 +76,24 @@ function canonical(value: unknown): unknown {
   return value
 }
 
-export function docContentHash(input: DocInput): string {
+function hashContent(input: DocInput, language: string | null): string {
   const fields = [
     input.kind,
     input.title,
     input.url ?? null,
     input.author ?? null,
-    normaliseLanguage(input.language),
+    language,
     input.gameVersion ?? null,
     input.publishedAt?.toISOString() ?? null,
     input.body ?? null,
     input.summary ?? null,
-    canonical(input.meta ?? {}),
+    canonical(JSON.parse(JSON.stringify(input.meta ?? {}))),
   ]
   return createHash('sha256').update(JSON.stringify(fields)).digest('hex')
+}
+
+export function docContentHash(input: DocInput): string {
+  return hashContent(input, normaliseLanguage(input.language))
 }
 
 type ChunkRow = { headingPath: string; text: string; language: string | null }
@@ -126,7 +140,7 @@ export async function upsertDoc(
   input: DocInput,
 ): Promise<UpsertDocResult> {
   const language = normaliseLanguage(input.language)
-  const contentHash = docContentHash(input)
+  const contentHash = hashContent(input, language)
   const chunks = chunksOf(input, language)
   return db.transaction(async tx => {
     const content = {
@@ -153,13 +167,13 @@ export async function upsertDoc(
         setWhere: sql`${docs.contentHash} is distinct from excluded.content_hash`,
       })
       .returning({
-        ...getTableColumns(docs),
+        ...docColumns,
         inserted: sql<boolean>`(xmax = 0)`,
       })
 
     if (written === undefined) {
       const [doc] = await tx
-        .select()
+        .select(docColumns)
         .from(docs)
         .where(
           sql`${docs.source} = ${input.source} and ${docs.sourceKey} = ${input.sourceKey}`,

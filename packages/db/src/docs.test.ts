@@ -65,6 +65,14 @@ describe('docContentHash', () => {
     ['meta', { meta: { tags: ['items', 'mods'] } }],
   ]
 
+  test('docContentHash changes when a Date inside meta changes', () => {
+    const hashAt = (iso: string) =>
+      docContentHash({ ...base, meta: { reviewedAt: new Date(iso) } })
+    expect(hashAt('2026-12-01T00:00:00Z')).not.toBe(
+      hashAt('2026-12-02T00:00:00Z'),
+    )
+  })
+
   test.each(changes)('docContentHash changes when %s changes', (_, change) => {
     expect(docContentHash({ ...base, ...change })).not.toBe(
       docContentHash(base),

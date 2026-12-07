@@ -8,7 +8,8 @@ CREATE TABLE "doc_chunks" (
 	"search" "tsvector" GENERATED ALWAYS AS (setweight(to_tsvector(case "language" when 'en' then 'english'::regconfig when 'pt' then 'portuguese'::regconfig else 'simple'::regconfig end, "heading_path"), 'A') || setweight(to_tsvector(case "language" when 'en' then 'english'::regconfig when 'pt' then 'portuguese'::regconfig else 'simple'::regconfig end, "text"), 'B')) STORED NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "doc_chunks_docId_ordinal_unique" UNIQUE("doc_id","ordinal")
+	CONSTRAINT "doc_chunks_docId_ordinal_unique" UNIQUE("doc_id","ordinal"),
+	CONSTRAINT "doc_chunks_language_check" CHECK ("doc_chunks"."language" ~ '^[a-z]{2,3}$')
 );
 --> statement-breakpoint
 CREATE TABLE "doc_mentions" (

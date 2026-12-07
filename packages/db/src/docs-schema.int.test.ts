@@ -115,6 +115,31 @@ describe('constraints', () => {
       await insertDoc(tx, { sourceKey: 'same' })
       expect(await refused(tx, { sourceKey: 'same' })).toMatchObject({
         code: '23505',
+        constraint: 'docs_source_sourceKey_unique',
+      })
+    })
+  })
+
+  test('a chunk language that is not a 2 or 3 letter code is refused', async () => {
+    await withRollback(db, async tx => {
+      const row = await insertDoc(tx, {})
+      const cause = await tx
+        .transaction(inner =>
+          inner.insert(docChunks).values({
+            docId: row.id,
+            ordinal: 0,
+            headingPath: '',
+            text: 'x',
+            language: 'EN',
+          }),
+        )
+        .then(
+          () => undefined,
+          (error: unknown) => (error as { cause?: unknown }).cause,
+        )
+      expect(cause).toMatchObject({
+        code: '23514',
+        constraint: 'doc_chunks_language_check',
       })
     })
   })
@@ -219,6 +244,9 @@ describe('doc_mentions and deletes', () => {
 
   test('deleting a game version a doc points at fails', async () => {
     await withRollback(db, async tx => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('game_versions'))`,
+      )
       const [version] = await tx
         .insert(gameVersions)
         .values({

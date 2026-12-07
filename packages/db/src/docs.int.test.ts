@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createLogger } from '@poe2/core'
 import { asc, eq, sql } from 'drizzle-orm'
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, describe, expect, test, vi } from 'vitest'
 import type { Db } from './client.ts'
 import {
   deleteMissingDocs,
@@ -14,6 +14,8 @@ import { setGameVersion } from './game-versions.ts'
 import { docChunks, docs } from './schema/index.ts'
 import { testConfig } from './test-databases.ts'
 import { createTestDb, withRollback } from './testing.ts'
+
+vi.setConfig({ testTimeout: 30_000 })
 
 const handle = createTestDb(testConfig())
 const { db } = handle
@@ -88,6 +90,17 @@ describe('upsertDoc', () => {
     })
   })
 
+  test('the returned doc leaves out the search vector', async () => {
+    await withRollback(db, async tx => {
+      const inserted = await upsertDoc(tx, note)
+      const unchanged = await upsertDoc(tx, note)
+      const updated = await upsertDoc(tx, { ...note, title: 'Other' })
+      for (const result of [inserted, unchanged, updated]) {
+        expect(result.doc).not.toHaveProperty('search')
+      }
+    })
+  })
+
   test('an unchanged upsert writes nothing: updated_at, fetched_at and status stay', async () => {
     await withRollback(db, async tx => {
       const { doc } = await upsertDoc(tx, note)
@@ -95,9 +108,11 @@ describe('upsertDoc', () => {
       const before = await storedDoc(tx)
       const chunksBefore = await storedChunks(tx, doc.id)
 
+      const returned: Partial<typeof before> = { ...before }
+      delete returned.search
       const again = await upsertDoc(tx, note)
       expect(again).toEqual({
-        doc: before,
+        doc: returned,
         outcome: 'unchanged',
         chunksWritten: 0,
       })
@@ -253,18 +268,21 @@ describe('upsertDoc', () => {
     })
   })
 
-  test('a body with 2,500 sections gives 2,500 chunks, and a re-upsert is unchanged', async () => {
+  test('a body with 14,000 sections, more than one insert can bind, gives 14,000 chunks, and a re-upsert is unchanged', async () => {
     await withRollback(db, async tx => {
       const body = Array.from(
-        { length: 2500 },
+        { length: 14_000 },
         (_, i) => `## Section ${String(i)}\n\nText ${String(i)}.\n`,
       ).join('\n')
       const input = { ...note, body }
       const first = await upsertDoc(tx, input)
-      expect(first).toMatchObject({ outcome: 'inserted', chunksWritten: 2500 })
+      expect(first).toMatchObject({
+        outcome: 'inserted',
+        chunksWritten: 14_000,
+      })
       expect(
         await tx.$count(docChunks, eq(docChunks.docId, first.doc.id)),
-      ).toBe(2500)
+      ).toBe(14_000)
       expect((await upsertDoc(tx, input)).outcome).toBe('unchanged')
     })
   })
@@ -277,39 +295,83 @@ describe('fixtures', () => {
         join(fixtures, 'note-item-text-format.md'),
         'utf8',
       )
+      const title = 'Example note: reading a tagged item text'
       const { doc } = await upsertDoc(tx, {
         ...note,
         sourceKey: 'notes/mechanics/items-and-mods/item-text-format.md',
-        title: 'PoE2 item-text format and how tools parse tiers and ranges',
+        title,
         body,
       })
-      const title = 'PoE2 item-text format and how tools parse tiers and ranges'
-      expect(outline(await storedChunks(tx, doc.id))).toEqual([
+      const chunks = await storedChunks(tx, doc.id)
+      expect(outline(chunks)).toEqual([
         {
           ordinal: 0,
           headingPath: `${title} > Takeaway`,
           firstLine:
-            'PoE2 clipboard text is a set of sections separated by `--------`:',
+            'An example item text is a set of sections separated by `--------`:',
         },
         {
           ordinal: 1,
           headingPath: `${title} > Cited Findings`,
-          firstLine:
-            '- Real PoE2 rare example (EE2 test fixture), reproduced exactly:',
+          firstLine: '- A synthetic example, written for this fixture:',
         },
         {
           ordinal: 2,
           headingPath: `${title} > Inferences`,
-          firstLine: expect.stringMatching(
-            /^- Parse each number token `V\(a-b\)` with the regex/,
-          ) as string,
+          firstLine:
+            '- Parse each number token `V(a-b)` to get the value and its range, then strip the ranges to get the stat text.',
         },
         {
           ordinal: 3,
           headingPath: `${title} > Gaps`,
-          firstLine: expect.stringMatching(
-            /^- I did not extract the exact `MODIFIER_LINE` regex string/,
-          ) as string,
+          firstLine: '- Not checked: how hidden modifiers appear in the text.',
+        },
+      ])
+      expect(chunks[1]?.text).toContain(
+        '# not a heading: this line is inside a code block',
+      )
+    })
+  })
+
+  test('the 0.5.x patch note splits into the expected chunks', async () => {
+    await withRollback(db, async tx => {
+      const body = readFileSync(join(fixtures, 'patch-note-0.5.x.md'), 'utf8')
+      const title = '0.5.x Example Patch Notes'
+      const { doc } = await upsertDoc(tx, {
+        ...note,
+        kind: 'patch_note',
+        source: 'forum',
+        sourceKey: 'patch-0.5.x',
+        title,
+        body,
+      })
+      expect(outline(await storedChunks(tx, doc.id))).toEqual([
+        {
+          ordinal: 0,
+          headingPath: title,
+          firstLine:
+            'A synthetic patch note, shaped like a game patch note after its bold section lines are turned into headings.',
+        },
+        {
+          ordinal: 1,
+          headingPath: `${title} > Gameplay Changes`,
+          firstLine: '- Moving while using a skill is slightly smoother.',
+        },
+        {
+          ordinal: 2,
+          headingPath: `${title} > Gameplay Changes > Skill Gems`,
+          firstLine: '- Example Bolt now deals 10% more damage.',
+        },
+        {
+          ordinal: 3,
+          headingPath: `${title} > Gameplay Changes > Support Gems`,
+          firstLine: '- Example Support now costs 5 less Spirit.',
+        },
+        {
+          ordinal: 4,
+          headingPath: `${title} > Bug Fixes`,
+          firstLine:
+            '- Fixed a bug where an example tooltip showed the wrong value.',
         },
       ])
     })

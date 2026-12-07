@@ -101,6 +101,9 @@ describe('doc_chunks and doc_mentions', () => {
       expect(sql).toContain(column)
     }
     expect(sql).toMatch(/UNIQUE\("doc_id","ordinal"\)/)
+    expect(sql).toContain(
+      `CONSTRAINT "doc_chunks_language_check" CHECK ("doc_chunks"."language" ~ '^[a-z]{2,3}$')`,
+    )
     expect(sql).toMatch(
       /FOREIGN KEY \("doc_id"\) REFERENCES "public"\."docs"\("id"\) ON DELETE cascade/,
     )

@@ -1,5 +1,5 @@
 {
-  "id": "c467610f-97cc-4a85-bcd5-65eff1c1fef2",
+  "id": "8fc7945b-f0e7-467a-bdc2-d6a7db28757e",
   "prevId": "a0d9465c-ba3a-4945-99dc-76f47693879d",
   "version": "7",
   "dialect": "postgresql",
@@ -114,7 +114,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "doc_chunks_language_check": {
+          "name": "doc_chunks_language_check",
+          "value": "\"doc_chunks\".\"language\" ~ '^[a-z]{2,3}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.doc_mentions": {

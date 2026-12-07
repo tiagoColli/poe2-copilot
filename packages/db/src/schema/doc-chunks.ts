@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm'
 import {
+  check,
   index,
   integer,
   pgTable,
@@ -36,5 +38,9 @@ export const docChunks = pgTable(
       ),
     ...timestamps,
   },
-  t => [unique().on(t.docId, t.ordinal), index().using('gin', t.search)],
+  t => [
+    unique().on(t.docId, t.ordinal),
+    index().using('gin', t.search),
+    check('doc_chunks_language_check', sql`${t.language} ~ '^[a-z]{2,3}$'`),
+  ],
 )
