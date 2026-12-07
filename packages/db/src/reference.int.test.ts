@@ -402,18 +402,29 @@ describe('importCurrent', () => {
   })
 
   test('an import holds a lock on its table until it commits, not on another table', async () => {
-    const tryLock = async (table: RefTable) => {
-      const result = await other.db.execute<{ locked: boolean }>(
-        sql`select pg_try_advisory_xact_lock(${importLockKey(table)}) as locked`,
+    // Other test files import into the same tables in parallel, so look only
+    // at the locks held by this transaction's backend.
+    const holdsLock = async (pid: number, table: RefTable) => {
+      const result = await other.db.execute<{ held: boolean }>(
+        sql`select exists (
+          select 1 from pg_locks
+          where locktype = 'advisory' and granted and pid = ${pid}
+            and ((classid::bigint << 32) | objid::bigint) = ${importLockKey(table)}
+        ) as held`,
       )
-      return result.rows[0]?.locked
+      return result.rows[0]?.held
     }
+    let pid = 0
     await withRollback(db, async tx => {
+      const result = await tx.execute<{ pid: number }>(
+        sql`select pg_backend_pid() as pid`,
+      )
+      pid = result.rows[0]?.pid ?? 0
       await emptyMods(tx)
       await importCurrent(tx, refMods, mods('a'))
-      expect(await tryLock(refMods)).toBe(false)
-      expect(await tryLock(refUniques)).toBe(true)
+      expect(await holdsLock(pid, refMods)).toBe(true)
+      expect(await holdsLock(pid, refUniques)).toBe(false)
     })
-    expect(await tryLock(refMods)).toBe(true)
+    expect(await holdsLock(pid, refMods)).toBe(false)
   })
 })
