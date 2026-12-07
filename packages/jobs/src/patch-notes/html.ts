@@ -27,10 +27,9 @@ const NO_HEADING_INSIDE = /^(LI|A|H[1-6]|TD|TH|PRE|CODE)$/
 
 function isUnsafeLink(node: Node): boolean {
   if (!isElement(node, 'A')) return false
-  const href = ((node as Element).getAttribute('href') ?? '').replace(
-    /[\s\0-\x1f]/g,
-    '',
-  )
+  const href = Array.from((node as Element).getAttribute('href') ?? '')
+    .filter(char => char.charCodeAt(0) > 0x20)
+    .join('')
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href)?.[1]
   return scheme !== undefined && !SAFE_SCHEMES.has(scheme.toLowerCase())
 }

@@ -138,7 +138,7 @@ describe('scrubActivityBodies', () => {
           type: 'forum_post',
           data: {
             ...post,
-            body_html: `<h3>A &lt;b&gt; &amp; "c"</h3><br/>Synthetic body for post ${post.id}.`,
+            body_html: `<h3>A &lt;b&gt; &amp; "c"</h3><br/>Synthetic body for post ${String(post.id)}.`,
           },
         },
         { type: 'reddit_comment', data: { id: 'r1' } },
