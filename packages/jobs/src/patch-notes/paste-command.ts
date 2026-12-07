@@ -15,7 +15,7 @@ import {
 import { createDb, createRawStore, createRunStore, type Db } from '@poe2/db'
 import { rawRegistry } from '@poe2/sources'
 import type { JobContext, JobRuntime } from '../define.ts'
-import { MAX_STARTED_BY_LENGTH } from '../run-meta.ts'
+import { cliRunMeta } from '../run-meta.ts'
 import { runJobOnce } from '../run.ts'
 import {
   parsePasteArgs,
@@ -65,11 +65,6 @@ export type AddPatchNoteOptions = {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
-}
-
-function runMeta(user: string | undefined) {
-  const by = user?.slice(0, MAX_STARTED_BY_LENGTH)
-  return by ? { trigger: 'cli', by } : { trigger: 'cli' }
 }
 
 function jobData(args: PasteArgs, rawHash: string): PasteData {
@@ -146,7 +141,7 @@ export async function runAddPatchNote({
       logger,
       data: {
         ...jobData(args, rawHash),
-        _run: runMeta(env.USER),
+        _run: cliRunMeta(env.USER),
       },
     })
     stdout(JSON.stringify(result))

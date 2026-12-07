@@ -9,7 +9,8 @@
     "start": "node src/index.ts",
     "mcp": "node src/stdio.ts",
     "worker": "node src/worker-main.ts",
-    "backfill": "node src/backfill/backfill-main.ts"
+    "backfill": "node src/backfill/backfill-main.ts",
+    "trade2:import": "node src/trade2-import-main.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",

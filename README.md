@@ -396,6 +396,7 @@ Adapter tests replay real responses recorded once. See
 | `pnpm patch-note:add`    | Stores a PoE2 patch note from a file, with no request (`packages/jobs`, "Patch notes")  |
 | `pnpm fixtures:record`   | Re-records the source fixtures with real requests (`packages/sources`)                  |
 | `pnpm backfill`          | Saves the history of the named leagues into the local raw store (see below)             |
+| `pnpm trade2:import`     | Imports the trade site's static data, optionally `--game-version` (`packages/jobs`)     |
 | `pnpm league:set-start`  | Sets a league's start date by hand (see Leagues)                                        |
 | `pnpm format`            | Prettier write                                                                          |
 

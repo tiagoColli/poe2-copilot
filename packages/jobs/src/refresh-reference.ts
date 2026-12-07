@@ -1,62 +1,29 @@
-import { findRepoeLabel, GameVersionLabelError } from '@poe2/core'
+import { findRepoeLabel } from '@poe2/core'
 import {
   ensureGameVersion,
   importCurrent,
   ReferenceDataError,
-  runHealth,
   type RefTable,
 } from '@poe2/db'
-import {
-  repoe,
-  repoeDatasets,
-  SourceSchemaError,
-  type RepoeDataset,
-} from '@poe2/sources'
+import { repoe, repoeDatasets, type RepoeDataset } from '@poe2/sources'
 import { z } from 'zod'
-import { defineJob, FinalJobError, type JobContext } from './define.ts'
+import {
+  failureFor as failureForJob,
+  isFinalFailure,
+  lastSuccessHashes,
+  type DatasetFailure,
+} from './dataset-runs.ts'
+import { defineJob, type JobContext } from './define.ts'
 import type { ChildRunLog } from './run-log.ts'
 import { repoeRows, repoeTables, type RepoeRows } from './repoe-rows.ts'
 
 export const REFRESH_REFERENCE = 'refresh-reference'
 
-export type DatasetFailure = { dataset: string; error: unknown }
-
-/**
- * A failure a retry cannot fix: data that no longer matches its schema, a
- * label no rule reads, or input refused before the database. A
- * `ReferenceDataError` with a `cause` comes from a database step and may
- * pass on a retry.
- */
-export function isFinalFailure(error: unknown): boolean {
-  if (error instanceof SourceSchemaError) return true
-  if (error instanceof GameVersionLabelError) return true
-  return error instanceof ReferenceDataError && error.cause === undefined
-}
+export { isFinalFailure, type DatasetFailure }
 
 /** The error the job ends with: final only when every failure is. */
 export function failureFor(failures: readonly DatasetFailure[]): Error {
-  const message = `${REFRESH_REFERENCE} failed for ${failures.map(failure => failure.dataset).join(', ')}`
-  const cause = failures[0]?.error
-  return failures.every(failure => isFinalFailure(failure.error))
-    ? new FinalJobError(message, { cause })
-    : new Error(message, { cause })
-}
-
-async function lastSuccessHashes(
-  ctx: JobContext,
-): Promise<Map<string, string>> {
-  const health = await runHealth(ctx.db, {
-    now: new Date(),
-    job: REFRESH_REFERENCE,
-    source: repoe.name,
-  })
-  const hashes = new Map<string, string>()
-  for (const { dataset, lastSuccess } of health) {
-    if (dataset !== null && lastSuccess?.rawHash != null) {
-      hashes.set(dataset, lastSuccess.rawHash)
-    }
-  }
-  return hashes
+  return failureForJob(REFRESH_REFERENCE, failures)
 }
 
 async function readIndex(ctx: JobContext, child: ChildRunLog): Promise<string> {
@@ -130,7 +97,10 @@ async function importDataset(
 }
 
 async function refresh(ctx: JobContext): Promise<void> {
-  const lastHash = await lastSuccessHashes(ctx)
+  const lastHash = await lastSuccessHashes(ctx, {
+    job: REFRESH_REFERENCE,
+    source: repoe.name,
+  })
   let label: string
   try {
     label = await ctx.run.dataset('index', child => readIndex(ctx, child))

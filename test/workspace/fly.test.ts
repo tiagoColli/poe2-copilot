@@ -38,9 +38,11 @@ describe.each(['fly.toml', 'fly.server.toml'])('%s', file => {
 })
 
 describe('fly.toml (worker)', () => {
-  test('never runs refresh-reference or patch-notes, scheduled or sent: its disk cannot hold the raw store', () => {
+  test('never runs refresh-reference, patch-notes or trade2-reference, scheduled or sent: its disk cannot hold the raw store', () => {
     const [env] = table('fly.toml', 'env')
-    expect(env?.values.JOBS_DISABLED).toBe('refresh-reference,patch-notes')
+    expect(env?.values.JOBS_DISABLED).toBe(
+      'refresh-reference,patch-notes,trade2-reference',
+    )
     expect(env?.values.JOBS_DISABLED_SCHEDULES).toBeUndefined()
   })
 

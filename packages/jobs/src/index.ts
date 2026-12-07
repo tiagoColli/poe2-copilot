@@ -4,6 +4,7 @@ import { noop } from './noop.ts'
 import { patchNotes } from './patch-notes/feed-job.ts'
 import { purgeRunEventsJob } from './purge-run-events.ts'
 import { refreshReference } from './refresh-reference.ts'
+import { trade2Reference } from './trade2-reference.ts'
 
 export {
   defineJob,
@@ -24,7 +25,9 @@ export { noop } from './noop.ts'
 export { patchNotes } from './patch-notes/feed-job.ts'
 export { patchNotesPaste } from './patch-notes/paste-job.ts'
 export { purgeRunEventsJob } from './purge-run-events.ts'
+export { cliRunMeta } from './run-meta.ts'
 export { refreshReference } from './refresh-reference.ts'
+export { trade2Reference } from './trade2-reference.ts'
 export { type RunLog } from './run-log.ts'
 export { runJobOnce, type RunJobOnceOptions } from './run.ts'
 export {
@@ -41,4 +44,5 @@ export const jobs = createJobList([
   refreshReference,
   patchNotes,
   leaguesJob,
+  trade2Reference,
 ])

@@ -183,6 +183,46 @@ shared database waits in its queue until a local worker takes it. Run it on a
 machine with a lasting `RAW_STORE_PATH`. To run it now, send it as in
 [Try it](#try-it), with `refreshReference` in place of `noop`.
 
+## trade2-reference
+
+Imports the trade site's static data into the `ref_trade_*` tables (see
+[`packages/db/README.md`](../db/README.md#reference-data)). Daily at 07:00 UTC,
+source `trade2-data`.
+
+1. **The game version** is only a label: the run, its child runs and the raw
+   files carry it. The job data `{ "gameVersion": "0.5.6" }` names it and it
+   must be a stored `game_versions` row (it may be a version announced but not
+   live yet); without it the newest row by `released_at` is used. With no row,
+   or an unknown one, the job fails before any request, with nothing written.
+2. **Each of the 4 datasets** (`stats`, `items`, `static`, `filters`) runs as its
+   own child run, in that order: fetched fresh (never cached), put in the raw
+   store **before** it is parsed, turned into rows and imported with
+   `importCurrent`. The tables hold no version: an import replaces the current
+   data. The `sep` rows of `static` are left out and counted as `skipped`.
+3. **No change.** A body equal to the one of the last **successful** child run
+   writes nothing and logs `no change`; the hash and the new label are still
+   recorded. A body that failed last time is parsed again.
+4. **Failures.** A dataset that fails leaves its table as it was; the others
+   still import. The job then fails with `trade2-reference failed for
+<datasets>`: final (no retry) only when every failure is one a retry cannot
+   fix, as in `refresh-reference`. A network error, a block (403) or a database
+   error is retried.
+
+By hand, in this process and with the real client (it needs no worker, and may
+write to the shared database):
+
+```
+pnpm trade2:import
+pnpm trade2:import --game-version 0.5.6
+```
+
+It prints the result as JSON, `{ "gameVersion": "0.5.6", "datasets": { "stats":
+"imported", … } }`, where a dataset is `imported` or `no change`, and exits 1
+with the reason on failure.
+
+The hosted worker never runs it (`JOBS_DISABLED` in `fly.toml`), for the same
+reason as `refresh-reference`: its raw store would not last.
+
 ## Patch notes
 
 GGG posts the PoE2 patch notes as forum threads. We never request the forum
@@ -259,7 +299,7 @@ directly.
 - `JOBS_DISABLED_SCHEDULES=noop,refresh-leagues` turns those schedules off.
   The jobs still run when sent. A name that isn't in the list, or a job with no
   `cron`, stops the worker with an error.
-- `JOBS_DISABLED=refresh-reference` turns the schedule off and keeps this
+- `JOBS_DISABLED=refresh-reference,trade2-reference` turns the schedule off and keeps this
   worker from taking the job: one sent waits in its queue for another worker.
   A name that isn't in the list stops the worker with an error.
 

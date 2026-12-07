@@ -21,6 +21,12 @@ const runMetaSchema = z.object({
   by: z.string().max(MAX_STARTED_BY_LENGTH).optional(),
 })
 
+/** The `_run` data of a job a person starts from the command line. */
+export function cliRunMeta(user: string | undefined) {
+  const by = user?.slice(0, MAX_STARTED_BY_LENGTH)
+  return by ? { trigger: 'cli', by } : { trigger: 'cli' }
+}
+
 const CRON: RunMeta = { trigger: 'cron', by: null }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
