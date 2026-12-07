@@ -60,6 +60,14 @@ const video = defineJob({
   runKey: data => data.id,
   handler: () => null,
 })
+const digest = defineJob({
+  name: 'digest',
+  description: 'digest',
+  data: z.object({}),
+  source,
+  dataset: 'digest',
+  handler: () => null,
+})
 const unregistered = defineJob({
   name: 'unregistered',
   description: 'no queue',
@@ -68,7 +76,7 @@ const unregistered = defineJob({
   dataset: 'none',
   handler: () => null,
 })
-const jobs = createJobList([feed, video, unregistered])
+const jobs = createJobList([feed, video, digest, unregistered])
 
 beforeAll(async () => {
   await installJobSchema(url, bossSchema)
@@ -83,6 +91,7 @@ beforeAll(async () => {
   await admin.start()
   await admin.createQueue('feed')
   await admin.createQueue('video')
+  await admin.createQueue('digest')
 })
 
 afterEach(async () => {
@@ -165,6 +174,42 @@ async function bossJobs(): Promise<
   return rows
 }
 
+function feedLock(): string {
+  const plan = planStart(
+    jobs,
+    'feed',
+    {},
+    {
+      trigger: 'cli',
+      by: null,
+      scope: 'all',
+      now: new Date(),
+      redactor: createRedactor({}),
+    },
+  )
+  if (isRefusal(plan)) throw new Error('feed refused')
+  return `job-start:${plan.lockKey}`
+}
+
+async function holdingFeedLock(
+  fn: (release: () => Promise<void>) => Promise<void>,
+): Promise<void> {
+  const holder = await pool.connect()
+  try {
+    await holder.query('begin')
+    await holder.query(
+      'select pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [feedLock()],
+    )
+    await fn(async () => {
+      await holder.query('rollback')
+    })
+  } finally {
+    await holder.query('rollback')
+    holder.release()
+  }
+}
+
 function started(result: Awaited<ReturnType<JobControl['start']>>) {
   if ('refused' in result) throw new Error(`refused: ${result.message}`)
   return result
@@ -214,29 +259,12 @@ describe('startJob through the job control', () => {
   })
 
   test('X4 two starts at once from two controls wait on one lock and enqueue one job', async () => {
-    const lockPlan = planStart(
-      jobs,
-      'feed',
-      {},
-      {
-        trigger: 'cli',
-        by: null,
-        scope: 'all',
-        now: new Date(),
-        redactor: createRedactor({}),
-      },
-    )
-    if (isRefusal(lockPlan)) throw new Error('feed refused')
-    const lock = `job-start:${lockPlan.lockKey}`
-    const holder = await pool.connect()
-    try {
-      await holder.query('select pg_advisory_lock(hashtextextended($1, 0))', [
-        lock,
-      ])
+    await holdingFeedLock(async release => {
       const both = Promise.all([
         control().start('feed', {}, null),
         control().start('feed', {}, null),
       ])
+      both.catch(() => undefined)
       await vi.waitFor(
         async () => {
           const { rows } = await pool.query<{ waiting: number }>(
@@ -244,15 +272,13 @@ describe('startJob through the job control', () => {
              where locktype = 'advisory' and not granted
                and ((classid::bigint << 32) | objid::bigint)
                  = hashtextextended($1, 0)`,
-            [lock],
+            [feedLock()],
           )
           expect(rows[0]?.waiting).toBe(2)
         },
         { timeout: 10_000, interval: 50 },
       )
-      await holder.query('select pg_advisory_unlock(hashtextextended($1, 0))', [
-        lock,
-      ])
+      await release()
       const [a, b] = await both
 
       expect(started(a).runId).toBe(started(b).runId)
@@ -262,9 +288,7 @@ describe('startJob through the job control', () => {
       ])
       expect(await runs()).toHaveLength(1)
       expect(await bossJobs()).toHaveLength(1)
-    } finally {
-      holder.release()
-    }
+    })
   })
 
   test('X5 a start with a different runKey enqueues a new run', async () => {
@@ -368,13 +392,66 @@ describe('startJob through the job control', () => {
     expect(await bossJobs()).toEqual([])
   })
 
-  test('X13 status of a queued run whose pg-boss job is gone shows abandoned, not waiting for a worker', async () => {
-    const c = control()
-    const run = started(await c.start('feed', {}, null))
-    await admin.deleteJob('feed', run.jobId)
+  test.each([
+    ['deleted', (id: string) => admin.deleteJob('feed', id)],
+    ['cancelled', (id: string) => admin.cancel('feed', id)],
+  ])(
+    'X13 status of a queued run whose pg-boss job is %s shows abandoned, not waiting for a worker',
+    async (_, endJob) => {
+      const c = control()
+      const run = started(await c.start('feed', {}, null))
+      await endJob(run.jobId)
 
-    const status = await c.status(run.runId)
-    expect(status?.run.status).toBe('abandoned')
+      const status = await c.status(run.runId)
+      expect(status?.run.status).toBe('abandoned')
+      expect(status?.waitingForWorker).toBe(false)
+    },
+  )
+
+  test('X15 two jobs on one source with other datasets each start a run', async () => {
+    const c = control()
+    const a = started(await c.start('feed', {}, null))
+    const b = started(await c.start('digest', {}, null))
+
+    expect([a.started, b.started]).toEqual([true, true])
+    expect(b.runId).not.toBe(a.runId)
+    expect(await runs()).toHaveLength(2)
+  })
+
+  test('X16 a start that waits on the lock past the lock timeout is refused as busy and writes nothing', async () => {
+    await holdingFeedLock(async () => {
+      expect(
+        await control({ startLockTimeoutMs: 200 }).start('feed', {}, null),
+      ).toEqual({
+        refused: 'busy',
+        message: 'another start of job feed is in progress: try again',
+      })
+    })
+    expect(await runs()).toEqual([])
+    expect(await bossJobs()).toEqual([])
+  })
+
+  test('X17 a queued run that finishes while status reads it shows its final status, not abandoned', async () => {
+    const run = started(await control().start('feed', {}, null))
+    const finishing = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== 'execute') {
+          return Reflect.get(target, prop, receiver) as unknown
+        }
+        return async (...args: Parameters<typeof db.execute>) => {
+          await pool.query(
+            `update ingest_runs set status = 'succeeded', attempt = 1,
+               finished_at = now() where id = $1`,
+            [run.runId],
+          )
+          await admin.deleteJob('feed', run.jobId)
+          return target.execute(...args)
+        }
+      },
+    })
+
+    const status = await control({ db: finishing }).status(run.runId)
+    expect(status?.run.status).toBe('succeeded')
     expect(status?.waitingForWorker).toBe(false)
   })
 

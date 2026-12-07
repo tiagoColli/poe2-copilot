@@ -67,7 +67,7 @@ beforeEach(() => {
 
 function control(overrides: Partial<JobControlOptions> = {}) {
   return createJobControl({
-    pool: Symbol('pool') as unknown as pg.Pool,
+    pool: { query: () => Promise.resolve({ rows: [] }) } as unknown as pg.Pool,
     db: Symbol('db') as unknown as Db,
     jobs: createJobList([plain, chatty]),
     redactor: createRedactor({}),
@@ -145,6 +145,18 @@ describe('job control: the lazy pg-boss', () => {
     expect(line).toMatchObject({ level: 50 })
     expect(JSON.stringify(line)).toContain('lost connection to')
     expect(JSON.stringify(line)).not.toContain('pw-9f2c')
+  })
+
+  test('B9 a database that does not answer the first query fails the start before pg-boss is built', async () => {
+    const c = control({
+      pool: {
+        query: () => Promise.reject(new Error('connection timeout')),
+      } as unknown as pg.Pool,
+    })
+    await expect(c.start('plain', {}, null)).rejects.toThrow(
+      'connection timeout',
+    )
+    expect(built).toEqual([])
   })
 
   test('B6 close twice stops pg-boss once', async () => {

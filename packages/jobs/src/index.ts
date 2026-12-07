@@ -51,7 +51,12 @@ export {
   type StartRefusal,
   type StartScope,
 } from './start-plan.ts'
-export { JobQueueMissing, startJob, type StartedRun } from './start.ts'
+export {
+  START_LOCK_TIMEOUT_MS,
+  StartRefused,
+  startJob,
+  type StartedRun,
+} from './start.ts'
 
 // Adding a job: one file in this folder and one entry in this list.
 export const jobs = createJobList([

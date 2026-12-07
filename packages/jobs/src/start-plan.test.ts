@@ -161,6 +161,41 @@ describe('planStart: refusals', () => {
     },
   )
 
+  const tagged = defineJob({
+    name: 'tagged',
+    description: 'tagged',
+    data: z.object({ tags: z.record(z.string(), z.string()) }),
+    handler: () => null,
+  })
+
+  test.each([
+    [
+      'a key holding a NUL byte',
+      { 'a\u0000b': 'x' },
+      ['tags'],
+      'a key is not valid text (NUL or a lone surrogate)',
+    ],
+    [
+      'a key holding a lone surrogate',
+      { 'a\uDC00b': 'x' },
+      ['tags'],
+      'a key is not valid text (NUL or a lone surrogate)',
+    ],
+    [
+      'a nested value holding a NUL byte',
+      { a: 'x\u0000' },
+      ['tags', 'a'],
+      'not valid text (NUL or a lone surrogate)',
+    ],
+  ])('K19 %s is refused as invalid params', (_, tags, path, message) => {
+    const r = refused('tagged', { tags }, {}, createJobList([tagged]))
+    expect(r).toEqual({
+      refused: 'invalid_params',
+      message: 'invalid params for job tagged',
+      issues: [{ path, message }],
+    })
+  })
+
   test('K5 params that fail the schema are refused with zod issues', () => {
     const r = refused('video', { id: 3 })
     expect(r).toMatchObject({
@@ -256,6 +291,14 @@ describe('planStart: who and what', () => {
     const p = plan('video', { id: 'a', note: 'sekrit-value-123' })
     expect(p.queue.params).toEqual({ id: 'a', note: '[REDACTED]' })
     expect(p.data).toMatchObject({ id: 'a', note: 'sekrit-value-123' })
+  })
+
+  test('K20 a secret in the run key is redacted in the lock, the lookup and the queued run; the pg-boss data keeps it as given', () => {
+    const p = plan('video', { id: 'sekrit-value-123' })
+    expect(lockParts(p)[1]).toBe('[REDACTED]')
+    expect(p.key.runKey).toBe('[REDACTED]')
+    expect(p.queue.runKey).toBe('[REDACTED]')
+    expect(p.data).toMatchObject({ id: 'sekrit-value-123' })
   })
 
   test('K14 undefined params are {}', () => {

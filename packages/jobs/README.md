@@ -318,8 +318,8 @@ pnpm job status <run id>
 ```
 
 `pnpm job run` checks the params against the job's schema, refuses a key the
-schema does not name and a string holding a NUL byte or a lone surrogate
-(Postgres cannot store either), writes a `queued` run (trigger `cli`, started by
+schema does not name and a string or key holding a NUL byte or a lone
+surrogate (Postgres cannot store either), writes a `queued` run (trigger `cli`, started by
 `$USER`) and sends the pg-boss job in one transaction, then prints the run
 id at once. The worker that takes the job runs it; until then
 `pnpm job status` says no worker has taken it yet. A queued run whose
@@ -331,7 +331,9 @@ worker's database.
 
 A job is not started twice: while a run with the same source and dataset (the
 job name when it has neither) and the same `runKey` is queued, running, or
-waiting for a pg-boss retry, another start returns that run instead. Runs a
+waiting for a pg-boss retry, another start returns that run instead. The
+`runKey` is redacted like the params before it is stored and compared, so a
+secret never reaches the run log. Runs a
 cron schedule has sent but no worker has picked up yet are not seen by this
 check.
 
@@ -342,6 +344,10 @@ check.
   `tool`.
 - The first start after a deploy that adds a job is refused (`queue_missing`:
   "the worker has not registered job X yet") until the worker restarts.
+- A start that waits more than 5 s for another start of the same key is
+  refused (`busy`: "another start of job X is in progress: try again").
+- With a database that does not answer, `pnpm job run` and `pnpm job status`
+  give up after one 5 s connect timeout.
 
 ## Database
 

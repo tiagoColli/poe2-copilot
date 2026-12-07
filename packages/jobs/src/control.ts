@@ -17,7 +17,7 @@ import {
   type StartRefusal,
   type StartScope,
 } from './start-plan.ts'
-import { JobQueueMissing, startJob, type StartedRun } from './start.ts'
+import { StartRefused, startJob, type StartedRun } from './start.ts'
 
 export type StartResult = StartedRun | StartRefusal
 
@@ -45,7 +45,12 @@ export type JobControlOptions = {
   scope: StartScope
   bossSchema?: string
   now?: () => Date
+  startLockTimeoutMs?: number
   createBoss?: (options: ConstructorOptions) => ControlBoss
+}
+
+function settled(found: RunWithDetails | undefined): RunStatusView | undefined {
+  return found === undefined ? undefined : { ...found, waitingForWorker: false }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -60,12 +65,14 @@ export function createJobControl({
   scope,
   bossSchema = JOB_SCHEMA,
   now = () => new Date(),
+  startLockTimeoutMs,
   createBoss = options => new PgBoss(options),
 }: JobControlOptions): JobControl {
   let starting: Promise<ControlBoss> | undefined
   let closing: Promise<void> | undefined
 
   async function bootBoss(): Promise<ControlBoss> {
+    await pool.query('select 1')
     const boss = createBoss({
       db: { executeSql: (text, values) => pool.query(text, values) },
       schema: bossSchema,
@@ -79,6 +86,11 @@ export function createJobControl({
     })
     await startBoss(boss)
     return boss
+  }
+
+  function queuedJobLive(run: RunWithDetails['run']): Promise<boolean> {
+    if (run.jobId === null) return Promise.resolve(false)
+    return isJobLive(db, { name: run.job, jobId: run.jobId, bossSchema })
   }
 
   function ready(): Promise<ControlBoss> {
@@ -108,34 +120,37 @@ export function createJobControl({
       if (isRefusal(plan)) return plan
       const boss = await ready()
       try {
-        return await startJob({ pool, boss, plan, bossSchema })
+        return await startJob({
+          pool,
+          boss,
+          plan,
+          bossSchema,
+          ...(startLockTimeoutMs === undefined
+            ? {}
+            : { lockTimeoutMs: startLockTimeoutMs }),
+        })
       } catch (error) {
-        if (!(error instanceof JobQueueMissing)) throw error
-        return { refused: 'queue_missing', message: error.message }
+        if (!(error instanceof StartRefused)) throw error
+        return { refused: error.refused, message: error.message }
       }
     },
 
     async status(runId, { eventLimit } = {}) {
       if (!UUID.test(runId)) return undefined
-      const found = await getRun(
-        db,
-        runId,
-        now(),
-        eventLimit === undefined ? {} : { eventLimit },
-      )
-      if (found === undefined) return undefined
-      const { run } = found
-      if (run.status !== 'queued') return { ...found, waitingForWorker: false }
-      const live =
-        run.jobId !== null &&
-        (await isJobLive(db, { name: run.job, jobId: run.jobId, bossSchema }))
-      return live
-        ? { ...found, waitingForWorker: true }
-        : {
-            ...found,
-            run: { ...run, status: 'abandoned' },
-            waitingForWorker: false,
-          }
+      const read = () =>
+        getRun(db, runId, now(), eventLimit === undefined ? {} : { eventLimit })
+      const found = await read()
+      if (found?.run.status !== 'queued') return settled(found)
+      if (await queuedJobLive(found.run)) {
+        return { ...found, waitingForWorker: true }
+      }
+      const again = await read()
+      if (again?.run.status !== 'queued') return settled(again)
+      return {
+        ...again,
+        run: { ...again.run, status: 'abandoned' },
+        waitingForWorker: false,
+      }
     },
 
     close() {

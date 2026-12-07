@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { loadDatabaseConfig, loadEnvFile } from '@poe2/core'
 import { installJobSchema } from '@poe2/db'
 import { createTestDb } from '@poe2/db/testing'
@@ -185,19 +186,33 @@ describe('pnpm job against the test database', () => {
     expect(err).not.toContain('pw-down-7c1e')
   })
 
-  test('a database that never answers gives up after the connect timeout', async () => {
-    const silent = 'postgres://cli-user:pw-slow-3a9d@10.255.255.1:5432/nothing'
-    const began = Date.now()
-    const { code, err } = await cli(
-      ['status', '00000000-0000-4000-8000-000000000000'],
-      {
-        DATABASE_URL: silent,
-        USER: 'tester',
-      },
-    )
+  test.each([
+    ['status', ['status', '00000000-0000-4000-8000-000000000000']],
+    ['run', ['run', 'video', '--data', '{"id":"t1"}']],
+  ])(
+    'job %s against a database that never answers gives up after one connect timeout',
+    async (_, argv) => {
+      const sockets: Socket[] = []
+      const server = createServer(socket => sockets.push(socket))
+      await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
+      const { port } = server.address() as AddressInfo
+      const silent = `postgres://cli-user:pw-slow-3a9d@127.0.0.1:${String(port)}/nothing`
+      try {
+        const began = Date.now()
+        const { code, err } = await cli(argv, {
+          DATABASE_URL: silent,
+          USER: 'tester',
+        })
+        const elapsed = Date.now() - began
 
-    expect(code).toBe(1)
-    expect(err).not.toContain('pw-slow-3a9d')
-    expect(Date.now() - began).toBeLessThan(10_000)
-  })
+        expect(code).toBe(1)
+        expect(err).not.toContain('pw-slow-3a9d')
+        expect(elapsed).toBeGreaterThanOrEqual(4_500)
+        expect(elapsed).toBeLessThan(8_000)
+      } finally {
+        for (const socket of sockets) socket.destroy()
+        await new Promise(done => server.close(done))
+      }
+    },
+  )
 })

@@ -17,6 +17,7 @@ export type StartRefusal = {
     | 'invalid_params'
     | 'bad_run_key'
     | 'queue_missing'
+    | 'busy'
   message: string
   issues?: StartIssue[]
 }
@@ -36,7 +37,7 @@ export type StartOptions = {
   by: string | null
   scope: StartScope
   now: Date
-  redactor: Pick<Redactor, 'value'>
+  redactor: Pick<Redactor, 'value' | 'text'>
 }
 
 function refusal(
@@ -73,9 +74,15 @@ function badText(value: unknown, path: PropertyKey[] = []): StartIssue[] {
     return value.flatMap((item: unknown, i) => badText(item, [...path, i]))
   }
   if (isRecord(value)) {
-    return Object.entries(value).flatMap(([key, item]) =>
-      badText(item, [...path, key]),
-    )
+    const keys = Object.keys(value).every(isText)
+      ? []
+      : [{ path, message: 'a key is not valid text (NUL or a lone surrogate)' }]
+    return [
+      ...keys,
+      ...Object.entries(value).flatMap(([key, item]) =>
+        badText(item, [...path, key]),
+      ),
+    ]
   }
   return []
 }
@@ -138,8 +145,9 @@ export function planStart(
     )
   }
   const fields = isRecord(given) ? given : {}
-  const runKey = runKeyOf(job, parsed.data)
-  if (runKey !== null && typeof runKey !== 'string') return runKey
+  const rawKey = runKeyOf(job, parsed.data)
+  if (rawKey !== null && typeof rawKey !== 'string') return rawKey
+  const runKey = rawKey === null ? null : redactor.text(rawKey)
 
   const source = job.source ?? null
   const dataset = job.dataset ?? null
