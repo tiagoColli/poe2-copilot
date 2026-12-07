@@ -33,8 +33,7 @@ const SENSITIVE_WORDS = [
   'credential',
   'sessionid',
 ]
-const COUNT_KEY =
-  /^(input|output|total|prompt|completion|max|cache|cached|read|creation|reasoning|used|remaining)*(tokens|tokencount)$/
+const COUNT_KEY = /(tokens|tokencount)$/
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -184,6 +183,7 @@ function scrubQuery(search: string): string {
     .join('&')
   return query === '' ? '' : `?${query}`
 }
+
 function countOf(text: string, char: string): number {
   let count = 0
   for (const c of text) if (c === char) count++
@@ -213,7 +213,6 @@ function urlEnd(match: string): number {
   }
   return end
 }
-
 
 function scrubAnyUrl(url: string): string {
   const parsed = URL.parse(url)
@@ -260,13 +259,11 @@ export function createRedactor(
   const scrubValues = scrubSecrets(Object.values(secrets))
   const secretNames = new Set(Object.keys(secrets).map(normalKey))
 
-  function isSensitive(key: string): boolean {
+  function keyRule(key: string): 'secret' | 'count' | 'plain' {
     const name = normalKey(key)
-    return (
-      secretNames.has(name) ||
-      (SENSITIVE_WORDS.some(word => name.includes(word)) &&
-        !COUNT_KEY.test(name))
-    )
+    if (secretNames.has(name)) return 'secret'
+    if (!SENSITIVE_WORDS.some(word => name.includes(word))) return 'plain'
+    return COUNT_KEY.test(name) ? 'count' : 'secret'
   }
 
   function scope(
@@ -318,19 +315,36 @@ export function createRedactor(
     ): JsonValue {
       const out: Record<string, JsonValue> = {}
       for (const [key, read] of entries) {
-        let copy: JsonValue | undefined
-        if (isSensitive(key)) {
-          copy = REDACTED
-        } else {
-          try {
-            copy = walk(read(), depth + 1, ancestors)
-          } catch {
-            copy = UNREDACTABLE
-          }
-        }
+        const copy = keyed(key, read, depth, ancestors)
         if (copy !== undefined) setField(out, text(key), copy)
       }
       return out
+    }
+
+    function keyed(
+      key: string,
+      read: () => unknown,
+      depth: number,
+      ancestors: object[],
+    ): JsonValue | undefined {
+      const rule = keyRule(key)
+      if (rule === 'secret') return REDACTED
+      let value: unknown
+      try {
+        value = read()
+      } catch {
+        return UNREDACTABLE
+      }
+      if (rule === 'count') {
+        return typeof value === 'number' && Number.isFinite(value)
+          ? value
+          : REDACTED
+      }
+      try {
+        return walk(value, depth + 1, ancestors)
+      } catch {
+        return UNREDACTABLE
+      }
     }
 
     function walkObject(
@@ -373,12 +387,15 @@ export function createRedactor(
               ancestors,
             )
           }
-          return entries.map(([key, item]) => [
-            walk(key, depth + 1, ancestors) ?? null,
-            typeof key === 'string' && isSensitive(key)
-              ? REDACTED
-              : (walk(item, depth + 1, ancestors) ?? null),
-          ])
+          return entries.map(([key, item]) => {
+            const copy = walk(key, depth + 1, ancestors) ?? null
+            return [
+              copy,
+              typeof copy === 'string'
+                ? (keyed(copy, () => item, depth, ancestors) ?? null)
+                : (walk(item, depth + 1, ancestors) ?? null),
+            ]
+          })
         }
         if (input instanceof Set) {
           return [...(input as Set<unknown>)].map(

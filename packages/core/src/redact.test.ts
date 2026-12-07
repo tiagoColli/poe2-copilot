@@ -135,8 +135,10 @@ describe('secret values', () => {
     'idTokens',
     'bearerTokens',
     'sessionTokenCount',
+    'tokens',
+    'usedTokens',
   ])(
-    'a credential field named %s is redacted though it ends in tokens',
+    'a credential field named %s is redacted though it ends in tokens or tokencount',
     name => {
       const r = createRedactor({})
       expect(r.value({ [name]: ['t0ken-v4lue'] })).toEqual({
@@ -158,8 +160,13 @@ describe('secret values', () => {
     'prompt_tokens',
     'totalTokens',
     'outputTokenCount',
+    'cached_tokens',
     'usedTokens',
     'remainingTokens',
+    'audio_tokens',
+    'ephemeral_5m_input_tokens',
+    'candidatesTokenCount',
+    'thoughtsTokenCount',
   ])('a count or plain field named %s is kept', name => {
     const r = createRedactor({})
     expect(r.value({ [name]: 12 })).toEqual({ [name]: 12 })
@@ -781,6 +788,7 @@ describe('values that are not plain objects', () => {
       r.value(
         new Map<unknown, unknown>([
           ['password', 'p4ss'],
+          [Object('secret') as unknown, 's3'],
           [1, 'one'],
           ['apiKey', { k: 'v' }],
           ['note', 'kept'],
@@ -788,6 +796,7 @@ describe('values that are not plain objects', () => {
       ),
     ).toEqual([
       ['password', '[REDACTED]'],
+      ['secret', '[REDACTED]'],
       [1, 'one'],
       ['apiKey', '[REDACTED]'],
       ['note', 'kept'],
