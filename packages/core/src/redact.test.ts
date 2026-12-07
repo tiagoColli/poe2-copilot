@@ -221,6 +221,10 @@ describe('secret values', () => {
       'wiki https://en.wikipedia.org/wiki/Foo_(bar).',
       'wiki https://en.wikipedia.org/wiki/Foo_(bar).',
     ],
+    [
+      'wiki https://en.wikipedia.org/wiki/Foo_(bar)',
+      'wiki https://en.wikipedia.org/wiki/Foo_(bar)',
+    ],
   ])(
     'trailing punctuation and JSON escapes stay outside a URL: %s',
     (input, expected) => {

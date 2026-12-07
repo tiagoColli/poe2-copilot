@@ -184,6 +184,8 @@ function scrubQuery(search: string): string {
   return query === '' ? '' : `?${query}`
 }
 
+type KeyRule = 'secret' | 'count' | 'plain'
+
 function countOf(text: string, char: string): number {
   let count = 0
   for (const c of text) if (c === char) count++
@@ -259,7 +261,16 @@ export function createRedactor(
   const scrubValues = scrubSecrets(Object.values(secrets))
   const secretNames = new Set(Object.keys(secrets).map(normalKey))
 
-  function keyRule(key: string): 'secret' | 'count' | 'plain' {
+  function strictest(...keys: unknown[]): KeyRule {
+    const rules = keys.flatMap(key => {
+      const name: unknown = key instanceof String ? key.valueOf() : key
+      return typeof name === 'string' ? [keyRule(name)] : []
+    })
+    if (rules.includes('secret')) return 'secret'
+    return rules.includes('count') ? 'count' : 'plain'
+  }
+
+  function keyRule(key: string): KeyRule {
     const name = normalKey(key)
     if (secretNames.has(name)) return 'secret'
     if (!SENSITIVE_WORDS.some(word => name.includes(word))) return 'plain'
@@ -315,19 +326,18 @@ export function createRedactor(
     ): JsonValue {
       const out: Record<string, JsonValue> = {}
       for (const [key, read] of entries) {
-        const copy = keyed(key, read, depth, ancestors)
+        const copy = keyed(keyRule(key), read, depth, ancestors)
         if (copy !== undefined) setField(out, text(key), copy)
       }
       return out
     }
 
     function keyed(
-      key: string,
+      rule: KeyRule,
       read: () => unknown,
       depth: number,
       ancestors: object[],
     ): JsonValue | undefined {
-      const rule = keyRule(key)
       if (rule === 'secret') return REDACTED
       let value: unknown
       try {
@@ -391,9 +401,7 @@ export function createRedactor(
             const copy = walk(key, depth + 1, ancestors) ?? null
             return [
               copy,
-              typeof copy === 'string'
-                ? (keyed(copy, () => item, depth, ancestors) ?? null)
-                : (walk(item, depth + 1, ancestors) ?? null),
+              keyed(strictest(key, copy), () => item, depth, ancestors) ?? null,
             ]
           })
         }
