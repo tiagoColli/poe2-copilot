@@ -324,7 +324,7 @@ describe('importCurrent', () => {
     })
   })
 
-  test('imports 2,500 rows in 3 chunks, then keeps 26,185 keys with one array per key column', async () => {
+  test('imports 2,500 rows in 3 chunks, then grows to 26,185 rows, the size of stats_by_file', async () => {
     await withRollback(db, async tx => {
       await emptyMods(tx)
       const names = (count: number) =>
