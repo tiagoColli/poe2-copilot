@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node src/index.ts",
     "mcp": "node src/stdio.ts",
-    "worker": "node src/worker-main.ts"
+    "worker": "node src/worker-main.ts",
+    "backfill": "node src/backfill/backfill-main.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
