@@ -13,6 +13,7 @@ import {
 } from '@poe2/core/http-snapshots'
 import { sourceSettings, type SourceAdapter } from './define.ts'
 import { fixturesDir } from './fixtures.ts'
+import { repoeDatasets } from './repoe.ts'
 
 export type ReplayClient<S extends string> = {
   http: HttpClient<S>
@@ -59,4 +60,11 @@ export async function replayClient<const A extends readonly SourceAdapter[]>(
     await agent.close()
     throw error
   }
+}
+
+/** The recorded RePoE files: the index page first, then one per dataset. */
+export function repoeFixtureFiles(): string[] {
+  return ['index', ...repoeDatasets].map(name =>
+    resolve(fixturesDir, 'repoe', `${name}.json`),
+  )
 }
