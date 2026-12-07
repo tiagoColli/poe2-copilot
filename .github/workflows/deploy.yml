@@ -1,8 +1,9 @@
 name: Deploy
 
-# Run by hand from the Actions tab, on main. The worker deploys first: its
-# release_command applies the shared database's migrations before the new
-# version starts, so the server never runs against an older schema.
+# Run by hand from the Actions tab, on main. The production environment allows
+# only main, so its deploy tokens never reach another branch. The worker
+# deploys first: its release_command applies the shared database's migrations
+# before the new version starts, so the server never runs on an older schema.
 on:
   workflow_dispatch:
 
@@ -16,23 +17,22 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: CI passed on this commit
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Main tip with green CI
+        run: node scripts/deploy-gate.ts
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
-            --commit "$GITHUB_SHA" --event push --limit 1 \
-            --json conclusion --jq '.[0].conclusion // ""')
-          if [ "$conclusion" != success ]; then
-            echo "::error::CI has not passed on $GITHUB_SHA (conclusion: ${conclusion:-none yet})"
-            exit 1
-          fi
 
       - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
 
