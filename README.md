@@ -374,6 +374,7 @@ Adapter tests replay real responses recorded once. See
 | `pnpm patch-note:add`    | Stores a PoE2 patch note from a file, with no request (`packages/jobs`, "Patch notes")  |
 | `pnpm fixtures:record`   | Re-records the source fixtures with real requests (`packages/sources`)                  |
 | `pnpm backfill`          | Saves the history of the named leagues into the local raw store (see below)             |
+| `pnpm league:set-start`  | Sets a league's start date by hand (see Leagues)                                        |
 | `pnpm format`            | Prettier write                                                                          |
 
 ## Local database
@@ -443,6 +444,61 @@ pnpm backfill \
   and exits 1 when anything failed or was not attempted.
 - Unique histories are dated by when they were fetched, so they are not
   requested between 23:50 and 00:40 UTC.
+
+## Leagues
+
+The `leagues` job keeps the `leagues` table in step with the game. It runs
+daily at 21:05 UTC.
+
+- **poe.ninja decides what is active.** Every PoE2 league in poe.ninja's list
+  is stored as active; a stored league missing from it is marked inactive and
+  kept, never deleted.
+- **trade2 only on a local run.** On a local worker the job also reads the
+  trade site's league list, and stores a league only trade2 lists as
+  inactive. A hosted worker skips trade2 (an `info` event); if trade2 fails,
+  the run warns and goes on with poe.ninja alone.
+- **Start dates.** The first run of the job sets no start date: the leagues
+  already running started before it. After that, a league seen for the first
+  time gets the time it was first listed as its start, marked estimated
+  (`starts_at_estimated`). A start set by hand is never changed by the job.
+- **Game version.** Each league with a start is linked to the newest game
+  version released at or before it; a league with no such version is left
+  unlinked, with a `warn` event.
+- **League day.** Day 1 is the 24 hours from the start; `leagueDay` and
+  `leagueDayOfDate` in `@poe2/core` count it, and the `league_state` tool
+  answers it for the current league.
+- **Current league.** The active softcore league with the latest start that
+  has already passed. A league whose start is set to a later time is not
+  current until then.
+
+Set a start by hand with the exact league name and a date (`YYYY-MM-DD` is
+00:00 UTC) or an ISO timestamp with `Z` or an offset:
+
+```
+pnpm league:set-start "Forbidden Rites" 2026-09-04T20:00:00Z
+```
+
+The league must exist (the job inserts it on its next run); an unknown name
+exits 1 and writes nothing. The `league start set` log line names the
+database it wrote to (`host:port/name`, no credentials).
+
+**Shared database runbook.** From a clean `main`, with `fly mpg proxy`
+running. A `DATABASE_URL` already set in the shell wins over the env file,
+so each command clears it; check the `database` in the first log line before
+running the next one.
+
+1. After the first deployed run of the job, set the starts of the leagues
+   that were already running:
+
+   ```
+   env -u DATABASE_URL ENV_FILE=.env.shared pnpm league:set-start "Runes of Aldur" 2026-05-29
+   env -u DATABASE_URL ENV_FILE=.env.shared pnpm league:set-start "HC Runes of Aldur" 2026-05-29
+   env -u DATABASE_URL ENV_FILE=.env.shared pnpm league:set-start "Forbidden Rites" 2026-09-04T20:00:00Z
+   env -u DATABASE_URL ENV_FILE=.env.shared pnpm league:set-start "HC Forbidden Rites" 2026-09-04T20:00:00Z
+   ```
+
+2. At a league launch, after the 21:05 UTC run has inserted the new leagues,
+   set their real start (softcore and hardcore).
 
 ## Shared database
 

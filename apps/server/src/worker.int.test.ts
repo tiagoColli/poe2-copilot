@@ -106,14 +106,20 @@ describe('startWorker against the test database', () => {
     expect(out.lines()).toContainEqual(
       expect.objectContaining({
         msg: 'worker started',
-        jobs: ['noop', 'purge-run-events', 'refresh-reference', 'patch-notes'],
+        jobs: [
+          'noop',
+          'purge-run-events',
+          'refresh-reference',
+          'patch-notes',
+          'leagues',
+        ],
         hosted: false,
       }),
     )
     expect(out.lines()).toContainEqual(
       expect.objectContaining({
         msg: 'schedules synced',
-        scheduled: ['noop', 'purge-run-events', 'refresh-reference'],
+        scheduled: ['noop', 'purge-run-events', 'refresh-reference', 'leagues'],
       }),
     )
     await expect(result.close()).resolves.toBeUndefined()

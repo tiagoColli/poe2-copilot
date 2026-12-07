@@ -1,3 +1,4 @@
+import { leaguesJob } from './leagues/job.ts'
 import { createJobList } from './list.ts'
 import { noop } from './noop.ts'
 import { patchNotes } from './patch-notes/feed-job.ts'
@@ -13,6 +14,11 @@ export {
   type ResolvedRetry,
   type RetryOptions,
 } from './define.ts'
+export {
+  leaguesJob,
+  runLeagueSync,
+  type LeagueSyncSummary,
+} from './leagues/job.ts'
 export { createJobList, type JobList } from './list.ts'
 export { noop } from './noop.ts'
 export { patchNotes } from './patch-notes/feed-job.ts'
@@ -34,4 +40,5 @@ export const jobs = createJobList([
   purgeRunEventsJob,
   refreshReference,
   patchNotes,
+  leaguesJob,
 ])

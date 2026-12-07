@@ -21,7 +21,7 @@ const dateOnly = /^\d{4}-\d{2}-\d{2}$/
 const timestamp =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/i
 
-function parseDate(text: string): Date {
+export function parseDate(text: string): Date {
   const iso = dateOnly.test(text)
     ? `${text}T00:00:00Z`
     : timestamp.test(text)
