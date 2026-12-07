@@ -280,7 +280,7 @@ function createScopedRunLog(
               message: redactor.text(reasonMessage(signal.reason)),
             }
           : status === 'failed'
-            ? redactor.error(settled.error)
+            ? redactor.error(flattenError(settled.error))
             : null
       return store.close(await id, {
         attempt: scope.attempt,
@@ -293,6 +293,33 @@ function createScopedRunLog(
       })
     },
   }
+}
+
+function isCode(code: unknown): code is string | number {
+  return typeof code === 'string' || typeof code === 'number'
+}
+
+/**
+ * One error with the messages of its causes joined by `: ` and the first
+ * `code` of the chain. A wrapper such as drizzle's query error keeps the
+ * database's reason and code only in `cause`.
+ */
+export function flattenError(error: unknown): unknown {
+  if (!(error instanceof Error)) return error
+  const seen = new Set<unknown>([error])
+  let message = error.message
+  let code: unknown = (error as { code?: unknown }).code
+  let cause = error.cause
+  while (cause instanceof Error && !seen.has(cause)) {
+    seen.add(cause)
+    message += `: ${cause.message}`
+    if (!isCode(code)) code = (cause as { code?: unknown }).code
+    cause = cause.cause
+  }
+  return Object.assign(new Error(message), {
+    name: error.name,
+    ...(isCode(code) && { code }),
+  })
 }
 
 export function errorName(error: unknown): string {

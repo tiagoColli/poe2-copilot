@@ -646,6 +646,33 @@ describe('wrap: the run log', () => {
     expect(out.text()).not.toContain(secret)
   })
 
+  test('a wrapped query error keeps the first code of its cause chain in the run, the rethrown error and the log', async () => {
+    const failed: unknown = await wrap(
+      probe(() => {
+        throw new Error('Failed query: select 1', {
+          cause: Object.assign(new Error('invalid input syntax'), {
+            code: '22P02',
+          }),
+        })
+      }),
+      logger,
+      runtime,
+    )([pgJob()]).catch((error: unknown) => error)
+    const message = 'Failed query: select 1: invalid input syntax'
+    expect(failed).toMatchObject({ code: '22P02', message })
+    expect(store.runs()[0]?.error).toEqual({
+      name: 'Error',
+      code: '22P02',
+      message,
+    })
+    expect(errorLines()).toEqual([
+      expect.objectContaining({
+        msg: 'job failed',
+        err: expect.objectContaining({ code: '22P02', message }) as unknown,
+      }),
+    ])
+  })
+
   test('a store that cannot open the run fails the job with a redacted error', async () => {
     const secret = 'pw-open-5521'
     const refusing: RunStore = {
