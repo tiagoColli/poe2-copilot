@@ -15,7 +15,13 @@ export function adapterDatasets(
   )
 }
 
+/** Datasets a person hands over by hand, with no adapter behind them. */
+export const manualDatasets: readonly RawDatasetEntry[] = [
+  { source: 'manual', kind: 'patch-note' },
+]
+
 /** Every (source, kind) pair the raw store accepts. Transcripts, guide text and forum pages are never registered. */
-export const rawRegistry = createRawRegistry(
-  adapterDatasets([...adapters, poeNinjaBackfill, poe2scoutBackfill]),
-)
+export const rawRegistry = createRawRegistry([
+  ...adapterDatasets([...adapters, poeNinjaBackfill, poe2scoutBackfill]),
+  ...manualDatasets,
+])

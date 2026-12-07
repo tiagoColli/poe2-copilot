@@ -16,6 +16,7 @@ export {
 export { createJobList, type JobList } from './list.ts'
 export { noop } from './noop.ts'
 export { patchNotes } from './patch-notes/feed-job.ts'
+export { patchNotesPaste } from './patch-notes/paste-job.ts'
 export { purgeRunEventsJob } from './purge-run-events.ts'
 export { refreshReference } from './refresh-reference.ts'
 export { type RunLog } from './run-log.ts'

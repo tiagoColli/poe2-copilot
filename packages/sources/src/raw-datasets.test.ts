@@ -34,6 +34,12 @@ function refusal(source: string, dataset: string): unknown {
 }
 
 describe('rawRegistry', () => {
+  test('accepts the manual patch-note dataset', () => {
+    expect(() => {
+      rawRegistry.check('manual', 'patch-note')
+    }).not.toThrow()
+  })
+
   test('accepts the poe.ninja leagues endpoint', () => {
     expect(() => {
       rawRegistry.check('poe-ninja', 'leagues')
