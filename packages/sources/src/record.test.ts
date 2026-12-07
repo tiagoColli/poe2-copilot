@@ -864,3 +864,62 @@ describe('recording with a trim', () => {
     ])
   })
 })
+
+describe('recording with a trim through the helpers', () => {
+  const trimmedRows = '[{"id":"cut"}]'
+  const trimToCut = () => Buffer.from(trimmedRows)
+
+  async function savedBodies(file: string): Promise<string[]> {
+    const stored = (await parsed(file)) as {
+      snapshot: { responses: { body: string }[] }
+    }[]
+    return stored.flatMap(each =>
+      each.snapshot.responses.map(response =>
+        Buffer.from(response.body, 'base64').toString(),
+      ),
+    )
+  }
+
+  test('an entry built with recordEntryAfter and a trim saves the trimmed body', async () => {
+    const adapter = source('s', ['list', 'item'])
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      recordEntryAfter(
+        adapter,
+        'item',
+        'list',
+        rows => ({ key: rows[0]?.id }),
+        's/item.json',
+        { trim: trimToCut },
+      ),
+    ]
+    expect(await run(entries)).toBe(0)
+    expect(await savedBodies('s/item.json')).toEqual([trimmedRows])
+  })
+
+  test('a trim that breaks the schema through recordEntry is not saved', async () => {
+    const adapter = source('s', ['list'])
+    const entry = recordEntry(adapter, 'list', {}, 's/list.json', {
+      trim: () => Buffer.from('[]'),
+    })
+    expect(await run([entry])).toBe(1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain(
+      'not saved: trimmed fixture no longer matches its schema',
+    )
+    expect(await exists('s/list.json')).toBe(false)
+  })
+
+  test('a scrub and a trim together: the saved body is trimmed, then scrubbed', async () => {
+    const adapter = source('s', ['list'])
+    const entry = recordEntry(adapter, 'list', {}, 's/list.json', {
+      trim: trimToCut,
+      scrub: body =>
+        Buffer.from(body.toString().replace('cut', 'cut-scrubbed')),
+    })
+    expect(await run([entry])).toBe(0)
+    expect(await savedBodies('s/list.json')).toEqual([
+      '[{"id":"cut-scrubbed"}]',
+    ])
+  })
+})
