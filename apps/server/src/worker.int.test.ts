@@ -93,7 +93,7 @@ describe('startWorker against the test database', () => {
     const out = capture()
     const errors: string[] = []
     const result = await startWorker({
-      env: workerEnv(),
+      env: { ...workerEnv(), JOBS_DISABLED_SCHEDULES: 'patch-notes' },
       root,
       destination: out.stream,
       stderr: message => {
@@ -106,7 +106,7 @@ describe('startWorker against the test database', () => {
     expect(out.lines()).toContainEqual(
       expect.objectContaining({
         msg: 'worker started',
-        jobs: ['noop', 'purge-run-events', 'refresh-reference'],
+        jobs: ['noop', 'purge-run-events', 'refresh-reference', 'patch-notes'],
         hosted: false,
       }),
     )

@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { performance } from 'node:perf_hooks'
 import { withLogContext, type Logger, type RedactedError } from '@poe2/core'
 import type { JobResult, Job as PgJob } from 'pg-boss'
 import {
   FinalJobError,
+  resolveRetry,
   type Job,
   type JobContext,
   type JobRuntime,
@@ -48,9 +50,9 @@ async function runWithoutLog(
   job: Job,
   pgJob: PgJob<unknown>,
   ctx: HandlerContext,
-): Promise<void> {
+): Promise<unknown> {
   const data = job.data.parse(readRunMeta(pgJob.data).rest)
-  await job.handler(data, { ...ctx, run: disabledRunLog })
+  return await job.handler(data, { ...ctx, run: disabledRunLog })
 }
 
 async function runWithLog(
@@ -59,7 +61,7 @@ async function runWithLog(
   { runStore, redactor }: JobRuntime,
   pgJob: PgJob<unknown>,
   ctx: HandlerContext,
-): Promise<void> {
+): Promise<unknown> {
   const { meta, rest, problem } = readRunMeta(pgJob.data)
   const runRedactor = redactor.forRun()
   const attempt = pgJob.retryCount + 1
@@ -111,6 +113,7 @@ async function runWithLog(
   if (settled.threw) {
     throw redactThrown(runRedactor, settled.error)
   }
+  return settled.value
 }
 
 function runOne(
@@ -118,7 +121,7 @@ function runOne(
   log: Logger,
   runtime: JobRuntime,
   pgJob: PgJob<unknown>,
-): Promise<void> {
+): Promise<unknown> {
   return withLogContext({ jobId: pgJob.id }, async () => {
     const { retryCount } = pgJob
     const startedAt = performance.now()
@@ -134,9 +137,12 @@ function runOne(
       rawStore: runtime.rawStore,
     }
     try {
-      if (job.runLog === false) await runWithoutLog(job, pgJob, ctx)
-      else await runWithLog(job, log, runtime, pgJob, ctx)
+      const value =
+        job.runLog === false
+          ? await runWithoutLog(job, pgJob, ctx)
+          : await runWithLog(job, log, runtime, pgJob, ctx)
       outcome = 'completed'
+      return value
     } catch (error) {
       const redacted = redactThrown(runtime.redactor, error)
       log.error({ err: redacted }, 'job failed')
@@ -177,4 +183,39 @@ export function wrap(
     }
     return results
   }
+}
+
+export type RunJobOnceOptions = {
+  logger: Logger
+  /** The job data, `_run` included. */
+  data?: unknown
+  id?: string
+  signal?: AbortSignal
+}
+
+/**
+ * Runs `job` once in this process, without pg-boss, the way the worker runs
+ * it: the run is opened, logged and closed. Returns the handler's value and
+ * rethrows its error, redacted.
+ */
+export function runJobOnce(
+  job: Job,
+  runtime: JobRuntime,
+  {
+    logger,
+    data = {},
+    id = randomUUID(),
+    signal = new AbortController().signal,
+  }: RunJobOnceOptions,
+): Promise<unknown> {
+  const pgJob: PgJob<unknown> = {
+    id,
+    name: job.name,
+    data,
+    expireInSeconds: resolveRetry(job).expireInSeconds,
+    heartbeatSeconds: null,
+    retryCount: 0,
+    signal,
+  }
+  return runOne(job, logger.child({ job: job.name }), runtime, pgJob)
 }

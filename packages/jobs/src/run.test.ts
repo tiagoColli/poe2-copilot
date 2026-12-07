@@ -16,7 +16,7 @@ import {
   type JobContext,
   type JobRuntime,
 } from './define.ts'
-import { wrap } from './run.ts'
+import { runJobOnce, wrap } from './run.ts'
 import { testJobContext } from './test-context.ts'
 
 let out: Capture
@@ -853,5 +853,52 @@ describe('wrap: per-job results', () => {
         runtime,
       )([pgJob({ id: 'job-retry' })]),
     ).rejects.toThrow('socket hang up')
+  })
+})
+
+describe('runJobOnce', () => {
+  test("runJobOnce returns the handler's value and logs the run", async () => {
+    const job = defineJob({
+      name: 'probe',
+      description: 'probe',
+      data: z.object({ n: z.number() }),
+      source: 'manual',
+      dataset: 'probe',
+      retry: { expireInSeconds: 120 },
+      handler: (data, ctx) => {
+        ctx.run.count({ upserted: 1 })
+        return { doubled: data.n * 2 }
+      },
+    })
+    const value = await runJobOnce(job, runtime, {
+      logger,
+      id: 'once-1',
+      data: { n: 21, _run: { trigger: 'cli', by: 'tiago' } },
+    })
+    expect(value).toEqual({ doubled: 42 })
+    const [run] = store.runs()
+    expect(store.runs()).toHaveLength(1)
+    expect(run).toMatchObject({
+      jobId: 'once-1',
+      job: 'probe',
+      source: 'manual',
+      dataset: 'probe',
+      trigger: 'cli',
+      startedBy: 'tiago',
+      params: { n: 21 },
+      status: 'succeeded',
+      upserted: 1,
+    })
+    expect(
+      (run?.expiresAt.getTime() ?? 0) - (run?.startedAt.getTime() ?? 0),
+    ).toBe(120_000)
+  })
+
+  test('runJobOnce rethrows the handler error and closes the run failed', async () => {
+    const job = probe(() => {
+      throw new Error('broken')
+    })
+    await expect(runJobOnce(job, runtime, { logger })).rejects.toThrow('broken')
+    expect(store.runs()[0]?.status).toBe('failed')
   })
 })

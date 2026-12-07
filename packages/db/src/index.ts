@@ -1,6 +1,7 @@
 export { casing } from './casing.ts'
 export { createDb, type Db, type DbHandle, type DbOptions } from './client.ts'
 export { bytea, id, timestamps } from './columns.ts'
+export { findDocsByKeys, type StoredDocKey } from './doc-keys.ts'
 export {
   deleteMissingDocs,
   DocStoreError,
@@ -13,6 +14,7 @@ export {
 } from './docs.ts'
 export {
   ensureGameVersion,
+  findGameVersion,
   setGameVersion,
   type EnsureGameVersionOptions,
   type EnsureGameVersionResult,
