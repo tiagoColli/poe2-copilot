@@ -10,10 +10,12 @@ import {
   type LogLevel,
 } from './context.ts'
 import { cachedGet } from './cache.ts'
+import { isForbiddenUrl } from './forbidden-url.ts'
 import { fetchedAtFrom } from './cache-policy.ts'
 import type { HttpCacheStore } from './cache-store.ts'
 import {
   HttpAuthError,
+  HttpForbiddenUrlError,
   HttpOriginError,
   HttpRequestError,
   HttpStatusError,
@@ -122,6 +124,9 @@ function resolveTarget(
   const target = URL.parse(url)
   if (target === null) {
     throw new HttpRequestError(source, `${source}: invalid URL`)
+  }
+  if (isForbiddenUrl(target)) {
+    throw new HttpForbiddenUrlError(source)
   }
   const origin = sources[source]?.origin
   if (

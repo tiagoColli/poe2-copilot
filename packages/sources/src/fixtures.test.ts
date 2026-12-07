@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isForbiddenUrl } from '@poe2/core'
 import { snapshotFileProblems } from '@poe2/core/http-snapshots'
 import { replayClient } from '@poe2/sources/testing'
 import { SnapshotAgent } from 'undici'
@@ -44,6 +45,16 @@ describe('committed fixtures', () => {
       } finally {
         await close()
       }
+    },
+  )
+
+  test.each(recordList)(
+    'no recordList URL is a forum URL ($file)',
+    ({ adapter, endpoint, params }) => {
+      const definition = adapter.endpoints[endpoint]
+      if (definition === undefined) throw new Error(`no endpoint ${endpoint}`)
+      const url = definition.url(definition.params.parse(params))
+      expect(isForbiddenUrl(url)).toBe(false)
     },
   )
 

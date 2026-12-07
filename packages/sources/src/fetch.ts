@@ -1,4 +1,6 @@
 import {
+  HttpForbiddenUrlError,
+  isForbiddenUrl,
   isSecureUrl,
   readBody,
   scrubUrl,
@@ -102,6 +104,9 @@ export async function fetchSource<
     throw new Error(
       `${adapter.name} ${endpoint}: url() must return an absolute https URL`,
     )
+  }
+  if (isForbiddenUrl(url)) {
+    throw new HttpForbiddenUrlError(adapter.name, `${adapter.name} ${endpoint}`)
   }
   const response: Fetched =
     definition.method === 'POST'

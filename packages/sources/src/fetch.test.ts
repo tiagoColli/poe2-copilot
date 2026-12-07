@@ -2,11 +2,13 @@ import {
   createHttpClient,
   createLogger,
   HttpAuthError,
+  HttpForbiddenUrlError,
   HttpNetworkError,
   HttpOriginError,
   HttpRequestError,
   HttpStatusError,
   RateLimitWaitError,
+  type CachedResponse,
   type HttpCacheStore,
   type HttpClient,
   type HttpResponse,
@@ -637,6 +639,69 @@ describe('fetchSource: the origin pin', () => {
     )
     expect(error).toBeInstanceOf(HttpOriginError)
     expect(agent.pendingInterceptors()).toHaveLength(1)
+  })
+})
+
+describe('fetchSource: the forum guard', () => {
+  const GGG = 'https://www.pathofexile.com'
+
+  function gggAdapter(url: string) {
+    return defineSource({
+      name: 'gggsite',
+      origin: GGG,
+      rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
+      cacheTtlMs: 0,
+      endpoints: {
+        page: defineEndpoint({
+          params: z.object({}),
+          url: () => url,
+          response: z.array(z.unknown()),
+        }),
+      },
+    })
+  }
+
+  function recordingHttp(calls: string[]): SourceHttp<'gggsite'> {
+    return {
+      getCached: (_source, url) => {
+        calls.push(`GET ${url}`)
+        const response: CachedResponse = {
+          statusCode: 200,
+          headers: {},
+          body: Buffer.from('[]'),
+          fetchedAt: new Date(0),
+          cache: 'bypass',
+        }
+        return Promise.resolve(response)
+      },
+      request: (_source, url) => {
+        calls.push(`POST ${url}`)
+        return Promise.reject(new Error('no POST expected'))
+      },
+    }
+  }
+
+  test('an adapter that declares a pathofexile.com/forum endpoint fails before a request', async () => {
+    const calls: string[] = []
+    const adapter = gggAdapter(`${GGG}/forum/view-forum/2212`)
+    const error = await failure(
+      fetchSource(recordingHttp(calls), adapter, 'page', {}),
+    )
+    expect(error).toBeInstanceOf(HttpForbiddenUrlError)
+    expect(error).toMatchObject({
+      code: 'POE2_HTTP_FORBIDDEN_URL',
+      source: 'gggsite',
+    })
+    expect((error as Error).message).toContain('gggsite page')
+    expect(calls).toEqual([])
+  })
+
+  test('an adapter on www.pathofexile.com/api is not refused by the forum guard', async () => {
+    const calls: string[] = []
+    const adapter = gggAdapter(`${GGG}/api/trade2/data/stats`)
+    const result = await fetchSource(recordingHttp(calls), adapter, 'page', {})
+    expect(result.data).toEqual([])
+    expect(calls).toEqual([`GET ${GGG}/api/trade2/data/stats`])
   })
 })
 
