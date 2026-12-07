@@ -1,4 +1,5 @@
-export type GameVersionKind = 'release' | 'letter' | 'build' | 'hotfix'
+export type GameVersionKind =
+  'release' | 'letter' | 'build' | 'hotfix' | 'maintenance'
 
 export type ParsedGameVersion = {
   version: string
@@ -18,6 +19,7 @@ const versionToken =
   /(?<![\d.])v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?([a-z])?(?!\d|\.\d)/gi
 
 const hotfixWord = /\bhotfix\b/i
+const maintenanceWord = /\b(?:restart|maintenance)\b/i
 const hotfixAfterDigit = /(\d)(hotfix)\b/gi
 const hotfixNumber = /\b(hotfix)\s*#?\s*\d+(?:\.\d+)*/gi
 
@@ -45,11 +47,13 @@ export function parseGameVersion(label: string): ParsedGameVersion {
   const version = [major, minor, patch ?? '0'].map(Number).join('.')
   const kind: GameVersionKind = hotfixWord.test(words)
     ? 'hotfix'
-    : build !== undefined
-      ? 'build'
-      : letter !== undefined
-        ? 'letter'
-        : 'release'
+    : maintenanceWord.test(words)
+      ? 'maintenance'
+      : build !== undefined
+        ? 'build'
+        : letter !== undefined
+          ? 'letter'
+          : 'release'
   return { version, label: trimmed, kind }
 }
 
