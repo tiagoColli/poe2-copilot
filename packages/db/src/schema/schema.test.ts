@@ -21,6 +21,13 @@ describe('game_versions and leagues', () => {
     expect(sql).toMatch(/UNIQUE\("released_at"\)/)
   })
 
+  test('game_versions marks a release date as estimated unless set otherwise', async () => {
+    const sql = await ddl(gameVersions)
+    expect(sql).toContain(
+      '"released_at_estimated" boolean DEFAULT true NOT NULL',
+    )
+  })
+
   test('leagues has name, realm, nullable starts_at and ends_at, active not null, an optional game version, unique (name, realm)', async () => {
     const sql = await ddl(leagues)
     expect(sql).toContain('"name" text NOT NULL,')

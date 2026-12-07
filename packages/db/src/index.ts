@@ -2,6 +2,15 @@ export { casing } from './casing.ts'
 export { createDb, type Db, type DbHandle, type DbOptions } from './client.ts'
 export { bytea, id, timestamps } from './columns.ts'
 export {
+  ensureGameVersion,
+  setGameVersion,
+  type EnsureGameVersionOptions,
+  type EnsureGameVersionResult,
+  type GameVersion,
+  type MovedVersion,
+  type SetGameVersionResult,
+} from './game-versions.ts'
+export {
   createHttpCacheStore,
   purgeExpiredHttpCache,
 } from './http-cache-store.ts'
@@ -18,7 +27,6 @@ export {
   importVersion,
   latestForVersion,
   ReferenceDataError,
-  upsertGameVersion,
   upsertLeague,
   type ImportRow,
   type LeagueInput,

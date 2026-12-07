@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import type { Db } from './client.ts'
+import { findGameVersion } from './game-versions.ts'
 import { ReferenceDataError } from './reference-error.ts'
 import { gameVersions } from './schema/game-versions.ts'
 import { leagues } from './schema/leagues.ts'
@@ -86,36 +87,6 @@ export function importLockKey(
   versionId: string,
 ): SQL {
   return sql`hashtextextended(${getTableName(table)}::text || ':' || ${versionId}::text, 0)`
-}
-
-async function findGameVersion(
-  db: Db,
-  version: string,
-): Promise<typeof gameVersions.$inferSelect> {
-  const [row] = await db
-    .select()
-    .from(gameVersions)
-    .where(eq(gameVersions.version, version))
-  if (row === undefined) {
-    throw new ReferenceDataError(`unknown game version "${version}"`)
-  }
-  return row
-}
-
-export async function upsertGameVersion(
-  db: Db,
-  { version, releasedAt }: { version: string; releasedAt: Date },
-): Promise<typeof gameVersions.$inferSelect> {
-  const [row] = await db
-    .insert(gameVersions)
-    .values({ version, releasedAt })
-    .onConflictDoUpdate({
-      target: gameVersions.version,
-      set: { releasedAt },
-      setWhere: distinct(gameVersions.releasedAt, releasedAt),
-    })
-    .returning()
-  return row ?? findGameVersion(db, version)
 }
 
 export type LeagueInput = {

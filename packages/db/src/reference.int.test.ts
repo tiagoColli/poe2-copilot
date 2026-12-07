@@ -6,7 +6,6 @@ import {
   importLockKey,
   importVersion,
   latestForVersion,
-  upsertGameVersion,
   upsertLeague,
   type ImportRow,
 } from './reference.ts'
@@ -45,11 +44,17 @@ const longAgo = new Date('2000-01-01T00:00:00Z')
 
 async function createVersions(tx: Db): Promise<Record<Version, string>> {
   const ids = {} as Record<Version, string>
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('game_versions'))`)
   for (const version of creationOrder) {
-    const row = await upsertGameVersion(tx, {
-      version,
-      releasedAt: releases[version],
-    })
+    const [row] = await tx
+      .insert(gameVersions)
+      .values({
+        version,
+        releasedAt: releases[version],
+        releasedAtEstimated: false,
+      })
+      .returning()
+    if (row === undefined) throw new Error(`no version ${version}`)
     ids[version] = row.id
   }
   return ids
@@ -86,60 +91,7 @@ async function snapshot(tx: Db, versionId: string) {
   }))
 }
 
-describe('upsertGameVersion and upsertLeague', () => {
-  test('upsertGameVersion stores a version and sending it again changes nothing', async () => {
-    await withRollback(db, async tx => {
-      const input = { version: '1.0.0', releasedAt: releases['1.0.0'] }
-      const first = await upsertGameVersion(tx, input)
-      expect(first.releasedAt).toEqual(releases['1.0.0'])
-      await backdate(tx, gameVersions)
-      const second = await upsertGameVersion(tx, input)
-      expect(second).toEqual({ ...first, updatedAt: longAgo })
-      expect(
-        await tx
-          .select()
-          .from(gameVersions)
-          .where(eq(gameVersions.version, '1.0.0')),
-      ).toEqual([second])
-    })
-  })
-
-  test('upsertGameVersion with a changed releasedAt updates the stored version', async () => {
-    await withRollback(db, async tx => {
-      const first = await upsertGameVersion(tx, {
-        version: '1.0.0',
-        releasedAt: releases['1.0.0'],
-      })
-      await backdate(tx, gameVersions)
-      const moved = new Date('2026-12-12T18:30:00Z')
-      const second = await upsertGameVersion(tx, {
-        version: '1.0.0',
-        releasedAt: moved,
-      })
-      expect(second).toMatchObject({ id: first.id, releasedAt: moved })
-      expect(second.updatedAt).not.toEqual(longAgo)
-    })
-  })
-
-  test('upsertGameVersion with another version’s released_at fails on the unique constraint', async () => {
-    await withRollback(db, async tx => {
-      await upsertGameVersion(tx, {
-        version: 'a',
-        releasedAt: releases['1.0.0'],
-      })
-      await expect(
-        tx.transaction(inner =>
-          upsertGameVersion(inner, {
-            version: 'b',
-            releasedAt: releases['1.0.0'],
-          }),
-        ),
-      ).rejects.toMatchObject({
-        cause: { code: '23505', constraint: 'game_versions_releasedAt_unique' },
-      })
-    })
-  })
-
+describe('upsertLeague', () => {
   test('upsertLeague inserts a league, then updates active and endsAt for the same name and realm', async () => {
     await withRollback(db, async tx => {
       const inserted = await upsertLeague(tx, {
