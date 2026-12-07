@@ -182,6 +182,17 @@ describe('secret values', () => {
     )
   })
 
+  test('a URL ends before a backslash and before trailing punctuation', () => {
+    const r = createRedactor({})
+    expect(
+      r.text(
+        'see https://x.test/a?q=1), then https://y.test/b?c=2. and {"u":"https://z.test/p?k=v\\n"} or postgres://u:pw@h.test/db).',
+      ),
+    ).toBe(
+      'see https://x.test/a?q=[REDACTED]), then https://y.test/b?c=[REDACTED]. and {"u":"https://z.test/p?k=[REDACTED]\\n"} or postgres://h.test/db).',
+    )
+  })
+
   test('scrubs a secret from an error message', () => {
     const r = createRedactor(secrets)
     const secret = secretFor('DATABASE_URL')

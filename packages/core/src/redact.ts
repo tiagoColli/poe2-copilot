@@ -14,7 +14,8 @@ const MAX_DEPTH = 8
 const REDACTED = '[REDACTED]'
 const UNREDACTABLE = '[unredactable]'
 const CUT = '…[cut]'
-const URL_PATTERN = /[a-z][a-z0-9+.-]{0,31}:\/\/[^\s"'<>`]+/gi
+const URL_PATTERN = /[a-z][a-z0-9+.-]{0,31}:\/\/[^\s"'<>`\\]+/gi
+const URL_TAIL = /[.,;:!?)\]}]+$/
 const SENSITIVE_WORDS = [
   'password',
   'passwd',
@@ -240,7 +241,10 @@ export function createRedactor(
       let out = describe(input)
       if (scrubValues) out = scrubValues(out)
       if (guarded) out = guarded.scrub(out)
-      out = out.replace(URL_PATTERN, url => scrubAnyUrl(url))
+      out = out.replace(URL_PATTERN, match => {
+        const tail = URL_TAIL.exec(match)?.[0] ?? ''
+        return scrubAnyUrl(match.slice(0, match.length - tail.length)) + tail
+      })
       if (out.length > MAX_TEXT_LENGTH) {
         const end = isHighSurrogate(out.charCodeAt(MAX_TEXT_LENGTH - 1))
           ? MAX_TEXT_LENGTH - 1
