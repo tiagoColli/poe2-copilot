@@ -431,14 +431,45 @@ branch's migration never reaches the shared schema before it merges. It reads
 runs the worker; pg-boss is safe with more than one, but a second worker on
 another branch would write that branch's data.
 
+## Deploys
+
+Deploy from GitHub: **Actions → Deploy → Run workflow** on `main`. This is
+the deploy path. Its first step (`scripts/deploy-gate.ts`) fails the run
+unless it is on `main`, the commit is still main's tip (so re-running an old
+run can't roll code back), and CI passed on it. Then it deploys the worker,
+and the server only if the worker succeeded.
+
+**Migrations run with every deploy.** The worker's `release_command` applies
+pending migrations to the shared database before its new version starts. If a
+migration fails, the deploy stops and both apps keep their current code.
+
+- A migration that succeeded stays applied, even if a later step fails. The
+  running apps then use the new schema with their old code. So a migration
+  must keep the previous release working: add tables and columns, backfill,
+  and drop or rename only in a later release.
+- If the server step fails, fix the cause and run the workflow again. The
+  migrations are already applied, so the worker step finds nothing to do.
+
+**Setup, once.** In **Settings → Environments**, the `production` environment
+allows the `main` branch only. Its two environment secrets are one deploy
+token per app:
+
+```sh
+fly tokens create deploy -a poe2-copilot-worker   # → FLY_API_TOKEN_WORKER
+fly tokens create deploy -a poe2-copilot-server   # → FLY_API_TOKEN_SERVER
+```
+
+**By hand.** `fly deploy` also migrates the shared database, from whatever
+checkout runs it, without `pnpm db:migrate:shared`'s checks. Deploy by hand
+only from a clean, up-to-date `main`, the worker first:
+`fly deploy && fly deploy -c fly.server.toml`.
+
 ## Hosted worker
 
 The job worker runs on a Fly Machine (`fly.toml`, `Dockerfile`) in the same
-region as the shared database. It opens no port. Deploy from a clean,
-up-to-date `main`, after `pnpm db:migrate:shared`:
+region as the shared database. It opens no port. After a deploy:
 
 ```sh
-fly deploy                       # builds the image and replaces the Machine
 fly logs -a poe2-copilot-worker  # look for "worker started"
 ```
 
@@ -458,7 +489,7 @@ marked `localOnly` (trade2) are refused on the server and the worker, and a
 export SERVER_TOKEN=$(openssl rand -hex 32)    # keep it in a password manager
 fly secrets set SERVER_TOKEN=$SERVER_TOKEN HTTP_CONTACT=<contact> -a poe2-copilot-server
 fly mpg attach <cluster-id> -a poe2-copilot-server
-fly deploy -c fly.server.toml
+# then deploy (see Deploys), and check:
 curl -H "Authorization: Bearer $SERVER_TOKEN" https://poe2-copilot-server.fly.dev/tools
 ```
 

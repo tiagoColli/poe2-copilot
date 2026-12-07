@@ -1,0 +1,47 @@
+name: Deploy
+
+# Run by hand from the Actions tab, on main. The production environment allows
+# only main, so its deploy tokens never reach another branch. The worker
+# deploys first: its release_command applies the shared database's migrations
+# before the new version starts, so the server never runs on an older schema.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Main tip with green CI
+        run: node scripts/deploy-gate.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+
+      - name: Deploy the worker (migrations run first)
+        run: flyctl deploy --config fly.toml --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_WORKER }}
+
+      - name: Deploy the server
+        run: flyctl deploy --config fly.server.toml --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_SERVER }}
