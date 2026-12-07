@@ -35,7 +35,8 @@ import type { JobContext, JobRuntime } from '../define.ts'
 import { runJobOnce } from '../run.ts'
 import { testJobContext } from '../test-context.ts'
 import { patchNotes, runPatchNoteFeed, type FeedOptions } from './feed-job.ts'
-import { FLOOR_THREAD_ID } from './rules.ts'
+import { FLOOR_THREAD_ID, matchPatchNoteTitle } from './rules.ts'
+import { storePatchNote } from './store.ts'
 
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -343,6 +344,7 @@ describe('patch-notes feed job', () => {
   test('a second run with nothing new writes no docs row', async () => {
     await withRollback(db, async tx => {
       await run(tx, ac3Pages())
+      await tx.delete(ingestRuns)
       const before = await snapshot(tx)
       const { run: row, error } = await run(tx, ac3Pages())
       expect(error).toBeUndefined()
@@ -369,6 +371,7 @@ describe('patch-notes feed job', () => {
   test('an edited post updates its row and chunks', async () => {
     await withRollback(db, async tx => {
       await run(tx, ac3Pages())
+      await tx.delete(ingestRuns)
       const pages = ac3Pages()
       const edited = post(
         26893395,
@@ -409,8 +412,27 @@ describe('patch-notes feed job', () => {
       await run(tx, ac3Pages())
       const before = await snapshot(tx)
       await tx.delete(ingestRuns)
+      const fresh = ac3Pages()
       const pages: Record<string, Served> = {
-        ...ac3Pages(),
+        ...fresh,
+        first: {
+          activity: [
+            post(
+              26893395,
+              4016665,
+              '0.5.5h Patch Notes',
+              '2026-11-17T15:23:33-08:00',
+              { body_html: '<p>Edited before the failure.</p>' },
+            ),
+            post(
+              26900020,
+              4016671,
+              '0.5.5i Patch Notes',
+              '2026-11-20T10:00:00-08:00',
+            ),
+          ],
+          next: 'c2',
+        },
         c2: new SourceResponseError({
           source: 'gggtracker',
           endpoint: 'activity',
@@ -586,10 +608,220 @@ describe('patch-notes feed job', () => {
           and(
             eq(ingestEvents.runId, row?.id ?? ''),
             eq(ingestEvents.level, 'warn'),
+            eq(ingestEvents.step, 'classify'),
           ),
         )
       expect(warnings.map(event => event.message)).toEqual([
         'post 26893396 skipped: host',
+      ])
+    })
+  })
+})
+
+describe('patch-notes feed job over stored rows', () => {
+  const quiet = {
+    log: silent,
+    run: { event: () => Promise.resolve(), protect: () => undefined },
+  }
+
+  async function paste(tx: Db, pinned: boolean) {
+    const match = matchPatchNoteTitle('0.5.5h Patch Notes')
+    if (match === null) throw new Error('title')
+    await storePatchNote(
+      tx,
+      {
+        threadId: 4016665,
+        host: 'www.pathofexile.com',
+        title: '0.5.5h Patch Notes',
+        match,
+        time: new Date('2026-11-17T23:23:33Z'),
+        dateOnly: false,
+        poster: null,
+        postId: null,
+        via: 'paste',
+        forumId: null,
+        forumName: null,
+        pinned,
+        format: 'markdown',
+        body: 'Pasted text kept.',
+        fetchedAt: new Date('2026-12-07T00:00:00Z'),
+      },
+      quiet,
+    )
+  }
+
+  const note55h = async (tx: Db) =>
+    (await storedDocs(tx)).find(doc => doc.sourceKey === 'thread:4016665')
+
+  test('a run holding only a reply leaves the stored note as it is', async () => {
+    await withRollback(db, async tx => {
+      await run(tx, ac3Pages())
+      await tx.delete(ingestRuns)
+      const before = await note55h(tx)
+      const reply = post(
+        26893400,
+        4016665,
+        '0.5.5h Patch Notes',
+        '2026-11-17T16:00:00-08:00',
+        { body_html: '<p>Reply text.</p>' },
+      )
+      const { error } = await run(tx, {
+        first: { activity: [reply], next: null },
+      })
+      expect(error).toBeUndefined()
+      expect(await note55h(tx)).toEqual(before)
+      expect((await note55h(tx))?.meta).toMatchObject({ postId: 26893395 })
+    })
+  })
+
+  test('a pinned paste is left alone by the feed', async () => {
+    await withRollback(db, async tx => {
+      await paste(tx, true)
+      const { error } = await run(tx, ac3Pages())
+      expect(error).toBeUndefined()
+      const row = await note55h(tx)
+      expect(row?.meta).toMatchObject({ via: 'paste', pinned: true })
+      expect(row?.body).toBe('Pasted text kept.')
+    })
+  })
+
+  test('a plain paste is replaced by the feed note', async () => {
+    await withRollback(db, async tx => {
+      await paste(tx, false)
+      await run(tx, ac3Pages())
+      expect((await note55h(tx))?.meta).toMatchObject({
+        via: 'gggtracker',
+        postId: 26893395,
+      })
+    })
+  })
+})
+
+describe('patch-notes feed job: one bad post', () => {
+  const NOW = new Date('2026-12-07T12:00:00Z')
+  const deep = `${'<div>'.repeat(4000)}x${'</div>'.repeat(4000)}`
+
+  test('a note that cannot be stored does not stop the others, and the run fails naming it', async () => {
+    await withRollback(db, async tx => {
+      const bad = post(
+        26880148,
+        4013539,
+        '0.5.5 Hotfix 10',
+        '2026-11-09T17:13:10-08:00',
+        {
+          body_html: deep,
+        },
+      )
+      const { error, run: row } = await run(
+        tx,
+        { first: { activity: [NOTE_55H, bad], next: null } },
+        { now: NOW },
+      )
+      expect(error).toMatchObject({ name: 'PatchNoteStoreError' })
+      expect((error as Error).message).toContain('26880148')
+      expect((await storedDocs(tx)).map(doc => doc.sourceKey)).toEqual([
+        'thread:4016665',
+      ])
+      expect(row?.status).toBe('failed')
+      const errors = await tx
+        .select()
+        .from(ingestEvents)
+        .where(
+          and(
+            eq(ingestEvents.runId, row?.id ?? ''),
+            eq(ingestEvents.level, 'error'),
+          ),
+        )
+      expect(errors.map(event => event.step)).toEqual(['store'])
+    })
+  })
+
+  test('a body over the size cap is not stored and fails the run', async () => {
+    await withRollback(db, async tx => {
+      const huge = post(
+        26880148,
+        4013539,
+        '0.5.5 Hotfix 10',
+        '2026-11-09T17:13:10-08:00',
+        {
+          body_html: `<p>${'x'.repeat(1_000_001)}</p>`,
+        },
+      )
+      const { error } = await run(
+        tx,
+        { first: { activity: [NOTE_55H, huge], next: null } },
+        { now: NOW },
+      )
+      expect(error).toMatchObject({ name: 'PatchNoteStoreError' })
+      expect((await storedDocs(tx)).map(doc => doc.sourceKey)).toEqual([
+        'thread:4016665',
+      ])
+    })
+  })
+
+  test('control characters in a post are dropped before it is stored', async () => {
+    await withRollback(db, async tx => {
+      const dirty = post(
+        26893395,
+        4016665,
+        '0.5.5h Patch Notes',
+        '2026-11-17T15:23:33-08:00',
+        {
+          poster: 'Synthetic\u0000GGG',
+          forum_name: 'Early Access Patch Notes\u0000',
+          body_html: '<p>Text\u0000 here.</p>',
+        },
+      )
+      const { error } = await run(
+        tx,
+        { first: { activity: [dirty], next: null } },
+        { now: NOW },
+      )
+      expect(error).toBeUndefined()
+      const [row] = await storedDocs(tx)
+      expect(row?.author).toBe('SyntheticGGG')
+      expect(row?.body).toBe('Text here.')
+    })
+  })
+
+  test('a post dated outside 2024-12-01 to a day from now is skipped with a warning', async () => {
+    await withRollback(db, async tx => {
+      const future = post(
+        26990000,
+        4016672,
+        '0.9.0 Patch Notes',
+        '2030-01-01T00:00:00Z',
+      )
+      const past = post(
+        26990001,
+        4016673,
+        '0.8.0 Patch Notes',
+        '2024-01-01T00:00:00Z',
+      )
+      const { error, run: row } = await run(
+        tx,
+        { first: { activity: [future, NOTE_55H, past], next: null } },
+        { now: NOW },
+      )
+      expect(error).toBeUndefined()
+      expect((await storedDocs(tx)).map(doc => doc.sourceKey)).toEqual([
+        'thread:4016665',
+      ])
+      const versions = await tx.select().from(gameVersions)
+      expect(versions.map(v => v.version)).not.toContain('0.9.0')
+      const warnings = await tx
+        .select()
+        .from(ingestEvents)
+        .where(
+          and(
+            eq(ingestEvents.runId, row?.id ?? ''),
+            eq(ingestEvents.level, 'warn'),
+            eq(ingestEvents.step, 'classify'),
+          ),
+        )
+      expect(warnings.map(event => event.message).sort()).toEqual([
+        'post 26990000 skipped: time',
+        'post 26990001 skipped: time',
       ])
     })
   })

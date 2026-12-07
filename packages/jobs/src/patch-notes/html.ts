@@ -96,6 +96,21 @@ function wrapsBoldLine(node: Node): boolean {
   })
 }
 
+const itemIndexes = new WeakMap<Node, Map<Node, number>>()
+
+function itemIndex(item: Node): number {
+  const parent = item.parentNode as Element | null
+  if (parent === null) return 0
+  let indexes = itemIndexes.get(parent)
+  if (indexes === undefined) {
+    indexes = new Map(
+      Array.from(parent.children).map((child, at) => [child, at]),
+    )
+    itemIndexes.set(parent, indexes)
+  }
+  return indexes.get(item) ?? 0
+}
+
 function listStart(list: Element | null): number {
   const start = Number.parseInt(list?.getAttribute('start') ?? '', 10)
   return Number.isFinite(start) ? start : 1
@@ -186,7 +201,7 @@ function createConverter(): TurndownService {
     filter: 'li',
     replacement: (content, node) => {
       const parent = node.parentNode as Element | null
-      const index = Array.from(parent?.children ?? []).indexOf(node)
+      const index = itemIndex(node)
       const start = listStart(parent)
       const prefix = isElement(parent, 'OL')
         ? `${String(start + index)}. `
