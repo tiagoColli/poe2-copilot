@@ -22,9 +22,9 @@ import {
   migrateDatabase,
   rawObjects,
   refMods,
-  refStatsByFile,
   type Db,
   type DbHandle,
+  type RefTable,
 } from '@poe2/db'
 import { createScratchDatabase, type ScratchDatabase } from '@poe2/db/testing'
 import { createSources, rawRegistry, repoe, repoeDatasets } from '@poe2/sources'
@@ -34,6 +34,7 @@ import type { Job as PgJob, JobResult } from 'pg-boss'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import type { JobRuntime } from './define.ts'
 import { refreshReference } from './refresh-reference.ts'
+import { repoeTables } from './repoe-rows.ts'
 import { wrap } from './run.ts'
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 })
@@ -155,7 +156,7 @@ function skippingClock(): Clock {
   }
 }
 
-function pgJob(): PgJob<unknown> {
+function pgJob(signal: AbortSignal): PgJob<unknown> {
   return {
     id: randomUUID(),
     name: refreshReference.name,
@@ -163,7 +164,7 @@ function pgJob(): PgJob<unknown> {
     expireInSeconds: 900,
     heartbeatSeconds: null,
     retryCount: 0,
-    signal: new AbortController().signal,
+    signal,
   }
 }
 
@@ -175,16 +176,23 @@ type Outcome =
 async function runJob(
   env: Env,
   entries: SnapshotFileEntry[] = base,
+  { expireAt }: { expireAt?: Endpoint } = {},
 ): Promise<Outcome> {
   const client = await replayClient(entries, {
     adapters: [repoe],
     clock: skippingClock(),
   })
+  const expiry = new AbortController()
   try {
+    const sources = createSources(client.http)
+    const fetchRaw: typeof sources.fetchRaw = (adapter, endpoint, params) => {
+      if (endpoint === expireAt) expiry.abort(new Error('the job expired'))
+      return sources.fetchRaw(adapter, endpoint, params)
+    }
     const runtime = {
       ...env.runtime,
       http: client.http,
-      sources: createSources(client.http),
+      sources: { ...sources, fetchRaw },
     } as unknown as JobRuntime
     const logger = createLogger({
       level: 'silent',
@@ -192,7 +200,7 @@ async function runJob(
       secrets: {},
     })
     const handler = wrap(refreshReference, logger, runtime)
-    return await handler([pgJob()]).then(
+    return await handler([pgJob(expiry.signal)]).then(
       results => ({
         ok: true as const,
         results,
@@ -239,6 +247,31 @@ async function lastRun(db: Db) {
   return { run, children: await childrenOf(db, run.id) }
 }
 
+async function refState(db: Db) {
+  const state: Record<string, unknown[]> = {}
+  for (const dataset of repoeDatasets) {
+    const table: RefTable = repoeTables[dataset]
+    state[dataset] = await db.select().from(table).orderBy(asc(table.id))
+  }
+  return state
+}
+
+async function messagesOf(db: Db, runId: string | undefined) {
+  return (await eventsOf(db, runId ?? '')).map(event => event.message)
+}
+
+const nulMods = () =>
+  exportWith({
+    mods: {
+      body: editJson(mods => {
+        mods['IncreasedLife13'] = {
+          ...(mods['IncreasedLife13'] as object),
+          text: 'nul \u0000 here',
+        }
+      }),
+    },
+  })
+
 async function modIds(db: Db) {
   return (await db.select({ modId: refMods.modId }).from(refMods)).map(
     row => row.modId,
@@ -274,17 +307,22 @@ describe('refresh-reference', () => {
       })
       expect(child.rawHash).toMatch(/^[0-9a-f]{64}$/)
     }
-    expect(children.get('mods')).toMatchObject({
-      fetched: fixtureCount('mods'),
-      upserted: fixtureCount('mods'),
-      deleted: 0,
-      skipped: 0,
-    })
+    const state = await refState(env.db)
+    for (const dataset of repoeDatasets) {
+      const child = children.get(dataset)
+      const stored = state[dataset]?.length ?? 0
+      expect(stored, dataset).toBeGreaterThan(0)
+      expect(child, dataset).toMatchObject({
+        fetched: stored + (child?.skipped ?? 0),
+        upserted: stored,
+        deleted: 0,
+      })
+      if (dataset !== 'mods_by_base') {
+        expect(child?.fetched, dataset).toBe(fixtureCount(dataset))
+      }
+    }
+    expect(children.get('mods')).toMatchObject({ skipped: 0 })
     expect(children.get('stat_translations')).toMatchObject({ skipped: 1 })
-    expect(await modIds(env.db)).toHaveLength(fixtureCount('mods'))
-    expect(await env.db.select().from(refStatsByFile)).toHaveLength(
-      fixtureCount('stats_by_file'),
-    )
   })
 
   test('the run and every child carry the label 0.5.5.10 and game_versions has 0.5.5, estimated, dated the index page’s Last-Modified', async () => {
@@ -316,10 +354,7 @@ describe('refresh-reference', () => {
   test('a second run with the same export ends every dataset with no change and 0 upserted, 0 deleted', async () => {
     const env = await setup()
     await runJob(env)
-    const before = await env.db
-      .select()
-      .from(refMods)
-      .orderBy(asc(refMods.modId))
+    const before = await refState(env.db)
     expect(await runJob(env)).toMatchObject({ ok: true })
     const { run, children } = await lastRun(env.db)
     expect(run.status).toBe('succeeded')
@@ -330,14 +365,12 @@ describe('refresh-reference', () => {
         upserted: 0,
         deleted: 0,
       })
-      const messages = (await eventsOf(env.db, child?.id ?? '')).map(
-        event => event.message,
+      const noChange = (await eventsOf(env.db, child?.id ?? '')).find(
+        event => event.message === 'no change',
       )
-      expect(messages, dataset).toContain('no change')
+      expect(noChange?.data, dataset).toEqual({ rawHash: child?.rawHash })
     }
-    expect(
-      await env.db.select().from(refMods).orderBy(asc(refMods.modId)),
-    ).toEqual(before)
+    expect(await refState(env.db)).toEqual(before)
     const versionEvent = (
       await eventsOf(env.db, children.get('index')?.id ?? '')
     ).find(event => event.step === 'version')
@@ -405,7 +438,7 @@ describe('refresh-reference', () => {
   test('an empty mods leaves ref_mods untouched, the other datasets import, and the job fails naming mods', async () => {
     const env = await setup()
     await runJob(env)
-    const before = await modIds(env.db)
+    const before = await refState(env.db)
     const outcome = await runJob(
       env,
       exportWith({ mods: { body: () => '{}' } }),
@@ -435,11 +468,14 @@ describe('refresh-reference', () => {
     for (const dataset of repoeDatasets.filter(name => name !== 'mods')) {
       expect(children.get(dataset)?.status, dataset).toBe('succeeded')
     }
-    expect((await modIds(env.db)).sort()).toEqual(before.sort())
+    expect(await refState(env.db)).toEqual(before)
   })
 
-  test('a truncated body fails that dataset only', async () => {
+  test('a truncated body fails that dataset only and leaves its table as it was', async () => {
     const env = await setup()
+    await runJob(env)
+    const before = await refState(env.db)
+    expect(before['stats_by_file']).not.toEqual([])
     const outcome = await runJob(
       env,
       exportWith({
@@ -458,11 +494,13 @@ describe('refresh-reference', () => {
       },
     })
     expect(children.get('mods')?.status).toBe('succeeded')
-    expect(await env.db.select().from(refStatsByFile)).toEqual([])
+    expect(await refState(env.db)).toEqual(before)
   })
 
-  test('a schema drift fails the job without a retry, and the drifted file is still in the raw store', async () => {
+  test('a schema drift fails the job without a retry, leaves the tables as they were, and the drifted file is still in the raw store', async () => {
     const env = await setup()
+    await runJob(env)
+    const before = await refState(env.db)
     const outcome = await runJob(
       env,
       exportWith({
@@ -498,10 +536,13 @@ describe('refresh-reference', () => {
         .from(rawObjects)
         .where(eq(rawObjects.hash, modsHash ?? '')),
     ).toEqual([{ dataset: 'mods', label: '0.5.5.10' }])
+    expect(await refState(env.db)).toEqual(before)
   })
 
-  test('mods answering 500 is a plain error, so pg-boss retries the job', async () => {
+  test('mods answering 500 is a plain error, so pg-boss retries the job, and the tables stay as they were', async () => {
     const env = await setup()
+    await runJob(env)
+    const before = await refState(env.db)
     const outcome = await runJob(env, exportWith({ mods: { status: 500 } }))
     expect(outcome.ok).toBe(false)
     if (!outcome.ok) {
@@ -512,6 +553,7 @@ describe('refresh-reference', () => {
     const { children } = await lastRun(env.db)
     expect(children.get('mods')?.status).toBe('failed')
     expect(children.get('uniques')?.status).toBe('succeeded')
+    expect(await refState(env.db)).toEqual(before)
   })
 
   test('an index page without a label fails the job before any dataset', async () => {
@@ -547,16 +589,7 @@ describe('refresh-reference', () => {
 
   test('the same bytes as the last stored file after a failed run are parsed again', async () => {
     const env = await setup()
-    const nul = exportWith({
-      mods: {
-        body: editJson(mods => {
-          mods['IncreasedLife13'] = {
-            ...(mods['IncreasedLife13'] as object),
-            text: 'nul \u0000 here',
-          }
-        }),
-      },
-    })
+    const nul = nulMods()
     expect(await runJob(env, nul)).toMatchObject({ ok: false })
     const first = await lastRun(env.db)
     expect(first.children.get('mods')?.status).toBe('failed')
@@ -571,5 +604,45 @@ describe('refresh-reference', () => {
     expect(
       (await eventsOf(env.db, mods?.id ?? '')).map(event => event.message),
     ).not.toContain('no change')
+  })
+
+  test('after a success, a failed file is parsed on every run, and the successful file coming back is no change', async () => {
+    const env = await setup()
+    await runJob(env)
+    const imported = await refState(env.db)
+    const success = (await lastRun(env.db)).children.get('mods')
+    const nul = nulMods()
+    for (const attempt of [1, 2]) {
+      expect(
+        await runJob(env, nul),
+        `attempt ${String(attempt)}`,
+      ).toMatchObject({ ok: false })
+      const mods = (await lastRun(env.db)).children.get('mods')
+      expect(mods?.status).toBe('failed')
+      expect(mods?.rawHash).not.toBe(success?.rawHash)
+      expect(await messagesOf(env.db, mods?.id)).not.toContain('no change')
+    }
+    expect(await runJob(env)).toMatchObject({ ok: true })
+    const back = (await lastRun(env.db)).children.get('mods')
+    expect(back).toMatchObject({
+      status: 'succeeded',
+      rawHash: success?.rawHash,
+      upserted: 0,
+    })
+    expect(await messagesOf(env.db, back?.id)).toContain('no change')
+    expect(await refState(env.db)).toEqual(imported)
+  })
+
+  test('a job that expires starts no further dataset', async () => {
+    const env = await setup()
+    const [first, second, third] = repoeDatasets
+    if (first === undefined || second === undefined || third === undefined) {
+      throw new Error('expected three datasets')
+    }
+    await runJob(env, base, { expireAt: second })
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('expired')
+    expect([...children.keys()].sort()).toEqual(['index', first, second].sort())
+    expect((await refState(env.db))[third]).toEqual([])
   })
 })

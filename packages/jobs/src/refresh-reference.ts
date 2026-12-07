@@ -140,6 +140,7 @@ async function refresh(ctx: JobContext): Promise<void> {
   ctx.run.setLabel(label)
   const failures: DatasetFailure[] = []
   for (const dataset of repoeDatasets) {
+    ctx.signal.throwIfAborted()
     try {
       await ctx.run.dataset(dataset, child =>
         importDataset(ctx, child, dataset, label, lastHash.get(dataset)),
