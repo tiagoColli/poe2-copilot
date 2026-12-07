@@ -19,6 +19,7 @@ import { sourceSettings, type SourceAdapter } from './define.ts'
 import { errorText, SourceError } from './errors.ts'
 import { fetchSource } from './fetch.ts'
 import {
+  entryParams,
   fixturePath,
   fixturesDir,
   recordFileProblem,
@@ -58,6 +59,27 @@ function checkEntries(entries: readonly RecordEntry[]): void {
   if (repeated.length > 0) {
     throw new Error(`two record entries write ${repeated.join(', ')}`)
   }
+  entries.forEach((entry, at) => {
+    if (entry.after === undefined) return
+    const needed = entry.after.endpoint
+    const feeding = entries
+      .slice(0, at)
+      .filter(
+        earlier =>
+          earlier.adapter === entry.adapter && earlier.endpoint === needed,
+      ).length
+    const label = `${entry.adapter.name} ${entry.endpoint} (${entry.file})`
+    if (feeding === 0) {
+      throw new Error(
+        `${label} needs ${needed}, which no earlier entry of the same adapter records`,
+      )
+    }
+    if (feeding > 1) {
+      throw new Error(
+        `${label} needs ${needed}, which two earlier entries of the same adapter record`,
+      )
+    }
+  })
 }
 
 type StoredSnapshot = { snapshot?: { responses?: { body?: unknown }[] } }
@@ -95,14 +117,18 @@ async function saveScrubbed(
   }
 }
 
+type Recorded = { problem: string | undefined; data?: unknown }
+
 async function recordOne(
   { recorder, http }: Session,
-  { adapter, endpoint, params, file, scrub }: RecordEntry,
+  { adapter, endpoint, file, scrub }: RecordEntry,
+  params: unknown,
   dir: string,
-): Promise<string | undefined> {
+): Promise<Recorded> {
   let failure: unknown
+  let data: unknown
   try {
-    await fetchSource(http, adapter, endpoint, params)
+    ;({ data } = await fetchSource(http, adapter, endpoint, params))
   } catch (error) {
     failure = error
   }
@@ -112,11 +138,27 @@ async function recordOne(
       ? await recorder.save(path)
       : await saveScrubbed(recorder, path, scrub)
   if (!result.saved) {
-    return failure === undefined || failure instanceof SourceError
-      ? `not saved: ${result.reason}`
-      : `not saved: ${result.reason}: ${errorText(failure)}`
+    return {
+      problem:
+        failure === undefined || failure instanceof SourceError
+          ? `not saved: ${result.reason}`
+          : `not saved: ${result.reason}: ${errorText(failure)}`,
+    }
   }
-  return failure === undefined ? undefined : `saved, but ${errorText(failure)}`
+  return failure === undefined
+    ? { problem: undefined, data }
+    : { problem: `saved, but ${errorText(failure)}` }
+}
+
+async function recordResolved(
+  session: Session,
+  entry: RecordEntry,
+  recorded: ReadonlyMap<string, unknown>,
+  dir: string,
+): Promise<Recorded> {
+  const resolved = entryParams(entry, recorded)
+  if (!resolved.ok) return { problem: `not saved: ${resolved.reason}` }
+  return recordOne(session, entry, resolved.params, dir)
 }
 
 async function recordAll(
@@ -127,16 +169,23 @@ async function recordAll(
   report: (message: string) => void,
 ): Promise<number> {
   const sessions = new Map<SourceAdapter, Session>()
+  const recorded = new Map<SourceAdapter, Map<string, unknown>>()
   let problems = 0
   try {
     for (const entry of entries) {
       const session = sessions.get(entry.adapter) ?? open(entry.adapter)
       sessions.set(entry.adapter, session)
+      const data = recorded.get(entry.adapter) ?? new Map<string, unknown>()
+      recorded.set(entry.adapter, data)
       const label = `${entry.adapter.name} ${entry.endpoint} (${entry.file})`
-      const problem = await recordOne(session, entry, dir).catch(
-        (error: unknown) => `not saved: ${errorText(error)}`,
+      const result = await recordResolved(session, entry, data, dir).catch(
+        (error: unknown): Recorded => ({
+          problem: `not saved: ${errorText(error)}`,
+        }),
       )
+      const { problem } = result
       if (problem === undefined) {
+        data.set(entry.endpoint, result.data)
         logger.info(
           {
             source: entry.adapter.name,

@@ -18,7 +18,12 @@ import { SnapshotAgent } from 'undici'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
-import { recordEntry, type RecordEntry } from './fixtures.ts'
+import {
+  recordEntry,
+  recordEntryAfter,
+  trimOverview,
+  type RecordEntry,
+} from './fixtures.ts'
 import { fetchSource } from './fetch.ts'
 import { errorText } from './errors.ts'
 import { runRecord } from './record.ts'
@@ -27,6 +32,7 @@ import { replayClient } from './test-replay.ts'
 const CONTACT = 'leak-check@example.com'
 const ROWS = '[{"id":"x"}]'
 const OLD = 'old file\n'
+const TEN_LINES = Array.from({ length: 10 }, (_, at) => ({ id: String(at) }))
 
 type Seen = { url: string; at: number; userAgent: string | undefined }
 
@@ -75,6 +81,8 @@ beforeEach(async () => {
       res.end(JSON.stringify([{ id: req.headers['user-agent'] }]))
     } else if (name === 'drift') {
       res.end('[{"nope":1}]')
+    } else if (name === 'overview') {
+      res.end(JSON.stringify({ lines: TEN_LINES }))
     } else {
       res.setHeader('content-type', 'application/json')
       res.setHeader('etag', '"v1"')
@@ -224,6 +232,39 @@ describe('runRecord', () => {
     } finally {
       await close()
     }
+  })
+
+  test('an entry scrubbed with trimOverview saves 3 of 10 lines', async () => {
+    const adapter = defineSource({
+      name: 'ninja',
+      origin: base,
+      rateLimit: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
+      cacheTtlMs: 300_000,
+      endpoints: {
+        overview: defineEndpoint({
+          params: z.object({}),
+          url: () => `${base}/ninja/overview`,
+          response: z.object({ lines: z.array(z.object({ id: z.string() })) }),
+        }),
+      },
+    })
+    const entry = recordEntry(adapter, 'overview', {}, 'ninja/overview.json', {
+      scrub: trimOverview,
+    })
+    expect(await run([entry])).toBe(0)
+    expect(errors).toEqual([])
+    const stored = (await parsed('ninja/overview.json')) as {
+      snapshot: { responses: { body: string }[] }
+    }[]
+    const bodies = stored.flatMap(each =>
+      each.snapshot.responses.map(
+        response =>
+          JSON.parse(
+            Buffer.from(response.body, 'base64').toString(),
+          ) as unknown,
+      ),
+    )
+    expect(bodies).toEqual([{ lines: TEN_LINES.slice(0, 3) }])
   })
 
   test('a scrub that throws keeps the earlier fixture and leaves no unscrubbed file', async () => {
@@ -505,6 +546,186 @@ describe('runRecord', () => {
     expect(errors[0]).toContain(
       's a (s/a.json): not saved: recorded no request: invalid params (key:',
     )
+  })
+})
+
+describe('runRecord: an entry recorded after another', () => {
+  const firstId = (rows: { id: string }[]) => ({ key: rows[0]?.id })
+
+  test('an entry after list is fetched with params built from the recorded list', async () => {
+    const adapter = source('s', ['list', 'item'])
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      recordEntryAfter(adapter, 'item', 'list', firstId, 's/item.json'),
+    ]
+    expect(await run(entries)).toBe(0)
+    expect(errors).toEqual([])
+    expect(seen.map(request => request.url)).toEqual([
+      '/s/list',
+      '/s/item?key=x',
+    ])
+    expect(await parsed('s/list.json')).toHaveLength(1)
+    expect(await parsed('s/item.json')).toHaveLength(1)
+  })
+
+  test('an entry after a list that was not saved is not requested', async () => {
+    const adapter = source('s', ['flaky', 'item'])
+    const entries = [
+      recordEntry(adapter, 'flaky', {}, 's/flaky.json'),
+      recordEntryAfter(adapter, 'item', 'flaky', firstId, 's/item.json'),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen.map(request => request.url)).toEqual(['/s/flaky', '/s/flaky'])
+    expect(await exists('s/item.json')).toBe(false)
+    expect(errors).toEqual([
+      's flaky (s/flaky.json): not saved: recorded 2 responses (503, 200)',
+      's item (s/item.json): not saved: needs flaky',
+    ])
+  })
+
+  test('an entry after a list saved with a schema problem is not requested', async () => {
+    const adapter = source('s', ['drift', 'item'])
+    const entries = [
+      recordEntry(adapter, 'drift', {}, 's/drift.json'),
+      recordEntryAfter(adapter, 'item', 'drift', firstId, 's/item.json'),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen.map(request => request.url)).toEqual(['/s/drift'])
+    expect(errors).toHaveLength(2)
+    expect(errors[0]).toContain('s drift (s/drift.json): saved, but')
+    expect(errors[1]).toBe('s item (s/item.json): not saved: needs drift')
+  })
+
+  test.each([
+    ['placed after it', true],
+    ['absent', false],
+  ])(
+    'an entry whose list entry is %s stops the run before any request',
+    async (_name, listAfter) => {
+      const adapter = source('s', ['list', 'item'])
+      const item = recordEntryAfter(
+        adapter,
+        'item',
+        'list',
+        firstId,
+        's/item.json',
+      )
+      const entries = listAfter
+        ? [item, recordEntry(adapter, 'list', {}, 's/list.json')]
+        : [item]
+      expect(await run(entries)).toBe(1)
+      expect(seen).toHaveLength(0)
+      expect(errors).toEqual([
+        's item (s/item.json) needs list, which no earlier entry of the same adapter records',
+      ])
+    },
+  )
+
+  test("another adapter's list never feeds the entry", async () => {
+    const a = source('a', ['list'])
+    const b = source('b', ['list', 'item'])
+    const entries = [
+      recordEntry(a, 'list', {}, 'a/list.json'),
+      recordEntryAfter(b, 'item', 'list', firstId, 'b/item.json'),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen).toHaveLength(0)
+    expect(errors).toEqual([
+      'b item (b/item.json) needs list, which no earlier entry of the same adapter records',
+    ])
+  })
+
+  test('a resolver that throws fails its entry only, with no request for it', async () => {
+    const adapter = source('s', ['list', 'item', 'other'])
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      recordEntryAfter(
+        adapter,
+        'item',
+        'list',
+        () => {
+          throw new Error('boom')
+        },
+        's/item.json',
+      ),
+      recordEntry(adapter, 'other', {}, 's/other.json'),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen.map(request => request.url)).toEqual(['/s/list', '/s/other'])
+    expect(await exists('s/item.json')).toBe(false)
+    expect(await parsed('s/other.json')).toHaveLength(1)
+    expect(errors).toEqual(['s item (s/item.json): not saved: boom'])
+  })
+
+  test('a resolver that returns invalid params is reported as invalid params', async () => {
+    const adapter = source('s', ['list', 'item'])
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      recordEntryAfter(
+        adapter,
+        'item',
+        'list',
+        () => ({ key: 7 }) as never,
+        's/item.json',
+      ),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen.map(request => request.url)).toEqual(['/s/list'])
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain(
+      's item (s/item.json): not saved: recorded no request: invalid params (key:',
+    )
+  })
+
+  test("the entry's file holds only its own request", async () => {
+    const adapter = source('s', ['list', 'item'])
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      recordEntryAfter(adapter, 'item', 'list', firstId, 's/item.json'),
+    ]
+    expect(await run(entries)).toBe(0)
+    const stored = (await parsed('s/item.json')) as {
+      snapshot: { request: { url: string } }
+    }[]
+    expect(stored.map(each => each.snapshot.request.url)).toEqual([
+      `${base}/s/item?key=x`,
+    ])
+  })
+
+  test('two entries after one list share its data and list is requested once', async () => {
+    const adapter = source('s', ['list', 'item', 'other'])
+    const resolved: unknown[] = []
+    const keep = (rows: { id: string }[]) => {
+      resolved.push(rows)
+      return firstId(rows)
+    }
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      recordEntryAfter(adapter, 'item', 'list', keep, 's/item.json'),
+      recordEntryAfter(adapter, 'other', 'list', keep, 's/other.json'),
+    ]
+    expect(await run(entries)).toBe(0)
+    expect(seen.map(request => request.url)).toEqual([
+      '/s/list',
+      '/s/item?key=x',
+      '/s/other?key=x',
+    ])
+    expect(resolved).toEqual([[{ id: 'x' }], [{ id: 'x' }]])
+    expect(resolved[0]).toBe(resolved[1])
+  })
+
+  test('an entry after an endpoint two earlier entries record stops the run before any request', async () => {
+    const adapter = source('s', ['list', 'item'])
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      recordEntry(adapter, 'list', { key: 'b' }, 's/list-b.json'),
+      recordEntryAfter(adapter, 'item', 'list', firstId, 's/item.json'),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen).toHaveLength(0)
+    expect(errors).toEqual([
+      's item (s/item.json) needs list, which two earlier entries of the same adapter record',
+    ])
   })
 })
 

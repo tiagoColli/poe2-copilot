@@ -8,7 +8,12 @@ import { describe, expect, test, vi } from 'vitest'
 import { adapters } from './adapters.ts'
 import { defineSource } from './define.ts'
 import { fetchSource } from './fetch.ts'
-import { fixturePath, fixturesDir, recordList } from './fixtures.ts'
+import {
+  fixturePath,
+  fixturesDir,
+  recordList,
+  trimOverview,
+} from './fixtures.ts'
 
 const onDisk = globSync('**/*.json', { cwd: fixturesDir })
   .map(file => file.replaceAll('\\', '/'))
@@ -93,5 +98,82 @@ describe('committed fixtures', () => {
 
   test('a fixture path uses the platform separator', () => {
     expect(fixturePath('a/b.json', 'root')).toBe(join('root', 'a', 'b.json'))
+  })
+})
+
+const trim = (page: unknown): unknown =>
+  JSON.parse(trimOverview(Buffer.from(JSON.stringify(page))).toString('utf8'))
+
+const line = (id: string) => ({ id, primaryValue: 1 })
+const item = (id: string) => ({ id, name: id.toUpperCase() })
+const core = { primary: 'divine', rates: { exalted: 372 }, items: [item('d')] }
+
+describe('trimOverview', () => {
+  test('trimOverview keeps the first 3 lines and only their items', () => {
+    const page = {
+      core,
+      lines: ['a', 'b', 'c', 'd', 'e'].map(line),
+      items: ['a', 'b', 'c', 'd', 'e', 'z'].map(item),
+    }
+    expect(trim(page)).toEqual({
+      core,
+      lines: ['a', 'b', 'c'].map(line),
+      items: ['a', 'b', 'c'].map(item),
+    })
+  })
+
+  test('kept items keep their own source order', () => {
+    const page = {
+      lines: ['a', 'b', 'c', 'd'].map(line),
+      items: ['d', 'c', 'a', 'b'].map(item),
+    }
+    expect(trim(page)).toEqual({
+      lines: ['a', 'b', 'c'].map(line),
+      items: ['c', 'a', 'b'].map(item),
+    })
+  })
+
+  test('fewer than 3 lines are all kept, with their items', () => {
+    const page = { lines: ['a', 'b'].map(line), items: ['b', 'a'].map(item) }
+    expect(trim(page)).toEqual(page)
+  })
+
+  test('an empty overview comes back unchanged', () => {
+    const page = { core, lines: [], items: [] }
+    expect(trim(page)).toEqual(page)
+  })
+
+  test('a unique overview keeps 3 lines and gets no items key', () => {
+    const page = { core, lines: ['a', 'b', 'c', 'd', 'e'].map(line) }
+    const trimmed = trim(page)
+    expect(trimmed).toEqual({ core, lines: ['a', 'b', 'c'].map(line) })
+    expect(Object.keys(trimmed as object)).toEqual(['core', 'lines'])
+  })
+
+  test('a body with only empty lines gets no key added', () => {
+    expect(trim({ lines: [] })).toEqual({ lines: [] })
+    expect(Object.keys(trim({ lines: [] }) as object)).toEqual(['lines'])
+  })
+
+  test('another top-level key is kept', () => {
+    expect(trim({ foo: 1, lines: [line('a')] })).toEqual({
+      foo: 1,
+      lines: [line('a')],
+    })
+  })
+
+  test.each([
+    ['not JSON', 'oops'],
+    ['lines not an array', '{"lines":{}}'],
+    ['no lines', '{"core":{}}'],
+    ['a JSON array', '[{"lines":[]}]'],
+    ['null', 'null'],
+  ])('a body that is %s throws not an overview', (_name, text) => {
+    expect(() => trimOverview(Buffer.from(text))).toThrow('not an overview')
+  })
+
+  test('a kept line with no item is kept and no item is invented', () => {
+    const page = { lines: ['a', 'b'].map(line), items: [item('a')] }
+    expect(trim(page)).toEqual(page)
   })
 })
