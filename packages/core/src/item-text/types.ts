@@ -43,6 +43,7 @@ export interface ItemFlags {
   readonly unmodifiable: boolean
   readonly cannotUse: boolean
   readonly unidentifiedTier?: number
+  readonly twiceCorrupted?: true
 }
 
 export interface GemInfo {
@@ -60,7 +61,8 @@ export type ModSource =
   | 'fractured'
   | 'crafted'
 
-export type ModHeaderKind = 'prefix' | 'suffix' | 'implicit' | 'unique'
+export type ModHeaderKind =
+  'prefix' | 'suffix' | 'implicit' | 'unique' | 'enchant'
 
 export type HeaderSourcePrefix = 'desecrated' | 'fractured' | 'crafted'
 
@@ -71,11 +73,13 @@ export interface ModHeader {
   readonly name?: string
   readonly tier?: number
   readonly rank?: number
+  readonly level?: number
   readonly tags: readonly string[]
 }
 
 export interface ModValue {
   readonly value: number
+  readonly original?: number
   readonly range?: { readonly from: number; readonly to: number }
 }
 

@@ -25,7 +25,7 @@ The client copies an item in two ways. Both are sections separated by `--------`
   Adds 5(1-5) to 82(62-89) Lightning Damage
   ```
 
-  Implicit, fractured, desecrated and crafted mods carry their source in the header (`{ Implicit Modifier }`, `{ Fractured Prefix Modifier … }`). Rune and enchant lines never get a header or a range; they end in `(rune)`, `(added rune)` or `(enchant)` in both formats.
+  Implicit, fractured, desecrated and crafted mods carry their source in the header (`{ Implicit Modifier }`, `{ Fractured Prefix Modifier … }`). An enchant has a header too in 0.5 copies: `{ Enhancement }` (an anoint) and `{ Corruption Enhancement — Life }` (a corruption stat, shown with its range); older copies write `(enchant)` on the line instead. Rune lines never get a header or a range; they end in `(rune)` or `(added rune)` in both formats. Source words can stack (`{ Fractured Crafted Suffix Modifier … }`): the source is the first of fractured, desecrated, crafted. The header words are the game client's own strings, so a new one is added to `mod-header.ts` from there, not from the items seen so far.
 
 ## API
 
@@ -43,18 +43,18 @@ Options:
 
 `ParsedItem` is plain JSON (no classes, no dates), `readonly` throughout. Optional fields are left out, never `undefined`.
 
-| Field                                                    | Holds                                                                                                                                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `format`                                                 | `'advanced'` when a mod header or a roll range is present; `'either'` when the item has no mods or only rune and enchant mods (both copies are the same); `'plain'` otherwise. |
-| `itemClass`, `rarity`, `rarityText`, `name`, `baseType`  | The name plate. `rarity` is `'other'` for a rarity this parser does not know; `rarityText` keeps the word. `baseType` is `{ resolved: true, name }` or `{ resolved: false }`.  |
-| `properties`                                             | `Name: value` lines (and the property lines of a charm or flask, which have no name), with numeric `parts` and an `augmented` mark.                                            |
-| `requirements`                                           | Level and attributes, with the `augmented` and `unmet` ones listed; anything else in `other`; the lines as copied in `lines`.                                                  |
-| `itemLevel`, `sockets`, `stack`, `note`, `grantedSkills` | Their sections. A granted skill is not a mod.                                                                                                                                  |
-| `flags`                                                  | `corrupted`, `unidentified` (with `unidentifiedTier`), `mirrored`, `sanctified`, `fractured`, `unmodifiable`, `cannotUse` ("You cannot use this item").                        |
-| `gem`                                                    | Gems only: `tags`, `level`, and every other gem section as text.                                                                                                               |
-| `mods`                                                   | See below.                                                                                                                                                                     |
-| `description`, `flavourText`                             | Usage text (sections whose lines end in `.`; every section of a currency item) and a unique's flavour text.                                                                    |
-| `unparsedLines`                                          | Every line the parser could not place, with its section index and a reason, including a second item level, sockets, stack size or note section. Nothing is dropped.            |
+| Field                                                    | Holds                                                                                                                                                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`                                                 | `'advanced'` when a mod header or a roll range is present; `'either'` when the item has no mods or only rune and enchant mods (both copies are the same); `'plain'` otherwise.                                                          |
+| `itemClass`, `rarity`, `rarityText`, `name`, `baseType`  | The name plate. `rarity` is `'other'` for a rarity this parser does not know; `rarityText` keeps the word. `baseType` is `{ resolved: true, name }` or `{ resolved: false }`.                                                           |
+| `properties`                                             | `Name: value` lines (and the property lines of a charm or flask, which have no name), with numeric `parts` and an `augmented` mark.                                                                                                     |
+| `requirements`                                           | Level and attributes, with the `augmented` and `unmet` ones listed; anything else in `other`; the lines as copied in `lines`.                                                                                                           |
+| `itemLevel`, `sockets`, `stack`, `note`, `grantedSkills` | Their sections. A granted skill is not a mod.                                                                                                                                                                                           |
+| `flags`                                                  | `corrupted`, `twiceCorrupted` (only when the item says so, and then `corrupted` is set too), `unidentified` (with `unidentifiedTier`), `mirrored`, `sanctified`, `fractured`, `unmodifiable`, `cannotUse` ("You cannot use this item"). |
+| `gem`                                                    | Gems only: `tags`, `level`, and every other gem section as text.                                                                                                                                                                        |
+| `mods`                                                   | See below.                                                                                                                                                                                                                              |
+| `description`, `flavourText`                             | Usage text (sections whose lines end in `.`; every section of a currency item) and a unique's flavour text.                                                                                                                             |
+| `unparsedLines`                                          | Every line the parser could not place, with its section index and a reason, including a second item level, sockets, stack size or note section. Nothing is dropped.                                                                     |
 
 Each mod:
 
@@ -112,7 +112,7 @@ The same line copied with Ctrl+C:
 
 - `source` comes from a line suffix (`(rune)` and `(added rune)` are both `rune`), else from the header (`Implicit Modifier`, or a `Desecrated`, `Fractured` or `Crafted` prefix), else `explicit`. Each line keeps its own `suffix`.
 - `text` is the line as copied. `template` drops the source suffix and a trailing ` — Unscalable Value` (which sets `unscalable: true` on the line), and puts `#` for each number, keeping its sign and `%`.
-- A value is signed as written, and a range is kept as written, even when reversed (`14(15-10)%` → `{ from: 15, to: 10 }`). A value without a range has none.
+- A value is signed as written, and a range is kept as written, even when reversed (`14(15-10)%` → `{ from: 15, to: 10 }`). A value without a range has none. A number in parentheses with no dash (`10(8)`, seen when corruption or the Verisium Anvil changed a fixed value) is that value's `original`, not a second value; the template still has one `#`.
 - A line wholly in parentheses is reminder text of the mod before it.
 
 ## Limits

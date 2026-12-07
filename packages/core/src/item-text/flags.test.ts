@@ -68,4 +68,9 @@ describe('flags and small sections', () => {
       expect(isFlagSection([line]), line).toBe(false)
     }
   })
+
+  test('F14: Twice Corrupted is its own flag line', () => {
+    expect(readFlag('Twice Corrupted')).toEqual({ flag: 'twiceCorrupted' })
+    expect(isFlagSection(['Twice Corrupted'])).toBe(true)
+  })
 })

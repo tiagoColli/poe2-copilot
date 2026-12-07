@@ -211,4 +211,35 @@ describe('groupMods', () => {
     ])
     expect(grouped.mods).toEqual([])
   })
+
+  test('M14: an enchant header makes its lines one enchant mod', () => {
+    const grouped = advanced(
+      '{ Corruption Enhancement — Life }',
+      '+38(30-40) to maximum Life',
+    )
+    expect(sources(grouped)).toEqual(['enchant'])
+    expect(grouped.mods[0]?.mod.values).toEqual([
+      { value: 38, range: { from: 30, to: 40 } },
+    ])
+    expect(grouped.mods[0]?.mod).not.toHaveProperty('type')
+    expect(grouped.rejected).toEqual([])
+  })
+
+  test('M15: an anoint under { Enhancement } is one enchant mod', () => {
+    const grouped = advanced(
+      '{ Enhancement }',
+      'Allocates Efficient Inscriptions — Unscalable Value',
+    )
+    expect(sources(grouped)).toEqual(['enchant'])
+    expect(grouped.mods[0]?.mod.lines[0]?.unscalable).toBe(true)
+  })
+
+  test('M16: a fractured crafted suffix is a fractured suffix', () => {
+    const grouped = advanced(
+      '{ Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1) }',
+      '15(15-18)% increased Rarity of Items found',
+    )
+    expect(sources(grouped)).toEqual(['fractured'])
+    expect(grouped.mods[0]?.mod.type).toBe('suffix')
+  })
 })

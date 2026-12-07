@@ -7,6 +7,7 @@ export type FlagName =
   | 'sanctified'
   | 'fractured'
   | 'unmodifiable'
+  | 'twiceCorrupted'
 
 const FLAG_LINES: ReadonlyMap<string, FlagName> = new Map([
   ['Corrupted', 'corrupted'],
@@ -15,6 +16,7 @@ const FLAG_LINES: ReadonlyMap<string, FlagName> = new Map([
   ['Sanctified', 'sanctified'],
   ['Fractured Item', 'fractured'],
   ['Unmodifiable', 'unmodifiable'],
+  ['Twice Corrupted', 'twiceCorrupted'],
 ])
 
 // Example: `Unidentified (Tier 4)`

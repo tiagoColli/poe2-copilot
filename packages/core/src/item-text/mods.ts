@@ -57,6 +57,7 @@ function sourceOf(lines: readonly ModLine[], header?: ModHeader): ModSource {
   const suffixed = lines.find(line => line.suffix !== undefined)?.suffix
   if (suffixed !== undefined) return suffixed
   if (header?.kind === 'implicit') return 'implicit'
+  if (header?.kind === 'enchant') return 'enchant'
   return header?.sourcePrefix ?? 'explicit'
 }
 

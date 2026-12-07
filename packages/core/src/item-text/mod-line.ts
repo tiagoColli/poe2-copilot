@@ -14,11 +14,25 @@ const SOURCE_SUFFIXES: readonly (readonly [string, ModSource])[] = [
 // Example: `Area has patches of Shocked Ground — Unscalable Value`
 const UNSCALABLE = ' — Unscalable Value'
 
-// Example: `-10(-15--5)%` in `-10(-15--5)% to Fire Resistance`
+// Examples: `-10(-15--5)%` (a range), `10(8)` (the original of a changed fixed value)
 const VALUE = new RegExp(
-  String.raw`(?<![\d.,])([+-]?)(${NUMBER})(?:\((-?${NUMBER})-(-?${NUMBER})\))?`,
+  String.raw`(?<![\d.,])([+-]?)(${NUMBER})(?:\((-?${NUMBER})-(-?${NUMBER})\)|\((-?${NUMBER})\))?`,
   'g',
 )
+
+function readValue(
+  value: number,
+  from?: string,
+  to?: string,
+  original?: string,
+): ModValue {
+  if (from !== undefined && to !== undefined) {
+    return { value, range: { from: toNumber(from), to: toNumber(to) } }
+  }
+  return original === undefined
+    ? { value }
+    : { value, original: toNumber(original) }
+}
 
 export function lineSuffix(
   text: string,
@@ -41,14 +55,17 @@ export function readModLine(text: string): ModLine {
   const values: ModValue[] = []
   const template = rest.replace(
     VALUE,
-    (_match, sign: string, number: string, from?: string, to?: string) => {
+    (
+      _match,
+      sign: string,
+      number: string,
+      from?: string,
+      to?: string,
+      original?: string,
+    ) => {
       const magnitude = toNumber(number)
       const value = sign === '-' ? -magnitude : magnitude
-      values.push(
-        from === undefined || to === undefined
-          ? { value }
-          : { value, range: { from: toNumber(from), to: toNumber(to) } },
-      )
+      values.push(readValue(value, from, to, original))
       return `${sign}#`
     },
   )

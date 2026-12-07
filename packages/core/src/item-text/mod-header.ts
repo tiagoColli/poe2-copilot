@@ -4,21 +4,31 @@ const OPEN = '{ '
 const CLOSE = ' }'
 const TAG_SEPARATOR = ' — '
 
-// Example: `Desecrated Suffix Modifier "of Amanamu" (Tier: 1)`
+// The words are the game client's own strings (Sidekick data/poe2/en/texts.json).
+// Example: `Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1, Lvl: 45)`
 const HEADER_KIND =
-  /^(?:(Desecrated|Fractured|Crafted) )?(Prefix|Suffix|Implicit|Unique) Modifier(?: "([^"]+)")?(?: \(Tier: (\d+)\))?(?: \(Rank: (\d+)\))?$/
+  /^((?:(?:Desecrated|Fractured|Crafted) )*)(Prefix|Suffix|Implicit|Unique|Vaal Unique) Modifier(?: "([^"]+)")?(?: \(Tier: (\d+)(?:, Lvl: (\d+))?\))?(?: \(Rank: (\d+)(?:, Lvl: (\d+))?\))?$/
 
-const SOURCE_PREFIXES: Readonly<Record<string, HeaderSourcePrefix>> = {
-  Desecrated: 'desecrated',
-  Fractured: 'fractured',
-  Crafted: 'crafted',
-}
+// Example: `Corruption Enhancement`
+const ENCHANT_HEADER = /^(?:Corruption )?Enhancement$/
 
-const KINDS: Readonly<Record<string, ModHeaderKind>> = {
-  Prefix: 'prefix',
-  Suffix: 'suffix',
-  Implicit: 'implicit',
-  Unique: 'unique',
+/** When source words stack, the first of these that is present is the source. */
+const SOURCE_WORDS: readonly (readonly [string, HeaderSourcePrefix])[] = [
+  ['Fractured ', 'fractured'],
+  ['Desecrated ', 'desecrated'],
+  ['Crafted ', 'crafted'],
+]
+
+const KINDS: ReadonlyMap<string, ModHeaderKind> = new Map([
+  ['Prefix', 'prefix'],
+  ['Suffix', 'suffix'],
+  ['Implicit', 'implicit'],
+  ['Unique', 'unique'],
+  ['Vaal Unique', 'unique'],
+])
+
+function sourcePrefixOf(words: string): HeaderSourcePrefix | undefined {
+  return SOURCE_WORDS.find(([word]) => words.includes(word))?.[1]
 }
 
 // Example: `{ Implicit Modifier }`
@@ -39,13 +49,18 @@ export function readModHeader(text: string): ModHeader | undefined {
   const split = inner.indexOf(TAG_SEPARATOR)
   const left = split === -1 ? inner : inner.slice(0, split)
   const right = split === -1 ? '' : inner.slice(split + TAG_SEPARATOR.length)
+  const tags = right === '' ? [] : right.split(', ').filter(tag => tag !== '')
+  if (ENCHANT_HEADER.test(left)) {
+    return { text, kind: 'enchant', tags }
+  }
   const match = HEADER_KIND.exec(left)
-  const kind = KINDS[match?.[2] ?? '']
+  const kind = KINDS.get(match?.[2] ?? '')
   if (match === null || kind === undefined) {
     return undefined
   }
-  const [, prefix, , name, tier, rank] = match
-  const sourcePrefix = SOURCE_PREFIXES[prefix ?? '']
+  const [, words = '', , name, tier, tierLevel, rank, rankLevel] = match
+  const sourcePrefix = sourcePrefixOf(words)
+  const level = tierLevel ?? rankLevel
   return {
     text,
     kind,
@@ -53,6 +68,7 @@ export function readModHeader(text: string): ModHeader | undefined {
     ...(name === undefined ? {} : { name }),
     ...(tier === undefined ? {} : { tier: Number(tier) }),
     ...(rank === undefined ? {} : { rank: Number(rank) }),
-    tags: right === '' ? [] : right.split(', ').filter(tag => tag !== ''),
+    ...(level === undefined ? {} : { level: Number(level) }),
+    tags,
   }
 }

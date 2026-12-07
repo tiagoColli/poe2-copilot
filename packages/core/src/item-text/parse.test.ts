@@ -683,6 +683,41 @@ describe('parseItemText', () => {
     expect(item.unparsedLines.map(line => line.text)).toEqual(['toString'])
   })
 
+  test('P27: Twice Corrupted sets corrupted and twiceCorrupted; Corrupted alone leaves the second out', () => {
+    const twice = parsed(`${RARE_ITEM}--------\nTwice Corrupted\n`)
+    expect(twice.flags).toMatchObject({ corrupted: true, twiceCorrupted: true })
+    expect(twice.unparsedLines).toEqual([])
+    const once = parsed(`${RARE_ITEM}--------\nCorrupted\n`)
+    expect(once.flags.corrupted).toBe(true)
+    expect(once.flags).not.toHaveProperty('twiceCorrupted')
+  })
+
+  test('P28: a corruption enhancement and a stacked fractured suffix are mods, not unparsed lines', () => {
+    const item = parsed(`Item Class: Amulets
+Rarity: Rare
+Loath Locket
+Gold Amulet
+--------
+Item Level: 81
+--------
+{ Corruption Enhancement — Life }
++38(30-40) to maximum Life
+--------
+{ Enhancement }
+Allocates Efficient Inscriptions — Unscalable Value
+--------
+{ Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1) }
+15(15-18)% increased Rarity of Items found
+`)
+    expect(item.unparsedLines).toEqual([])
+    expect(item.mods.map(mod => mod.source)).toEqual([
+      'enchant',
+      'enchant',
+      'fractured',
+    ])
+    expect(item.mods[2]?.type).toBe('suffix')
+  })
+
   test('a plain unique keeps its last section as flavour', () => {
     const item = parsed(plainCopy(UNIQUE_ITEM))
     expect(item.format).toBe('plain')

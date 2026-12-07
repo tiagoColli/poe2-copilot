@@ -54,6 +54,7 @@ interface MutableFlags {
   unmodifiable: boolean
   cannotUse: boolean
   unidentifiedTier?: number
+  twiceCorrupted?: true
 }
 
 type SingleOwner = 'itemLevel' | 'sockets' | 'stack' | 'note'
@@ -167,7 +168,12 @@ class ItemBuilder {
 
   setFlag(line: SourceLine, flag: FlagName, tier?: number): void {
     this.claims.claim(line.line, 'flag', `flags.${flag}`)
-    this.flags[flag] = true
+    if (flag === 'twiceCorrupted') {
+      this.flags.corrupted = true
+      this.flags.twiceCorrupted = true
+    } else {
+      this.flags[flag] = true
+    }
     if (tier !== undefined) this.flags.unidentifiedTier = tier
   }
 

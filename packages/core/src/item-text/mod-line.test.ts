@@ -120,4 +120,40 @@ describe('readModLine', () => {
     expect(readModLine('+1 to Strength (fractured)').suffix).toBe('fractured')
     expect(readModLine('+1 to Strength (crafted)').suffix).toBe('crafted')
   })
+
+  test('ML14: a number in parentheses with no dash is the value before it, as it was', () => {
+    const line = readModLine(
+      "Has +10(8) to +14(12) Physical damage, +4(3) to +5(4) per Boss's Face Broken",
+    )
+    expect(line.template).toBe(
+      "Has +# to +# Physical damage, +# to +# per Boss's Face Broken",
+    )
+    expect(line.values).toEqual([
+      { value: 10, original: 8 },
+      { value: 14, original: 12 },
+      { value: 4, original: 3 },
+      { value: 5, original: 4 },
+    ])
+  })
+
+  test('ML15: a value with an original beside a plain one', () => {
+    const line = readModLine('+1 to Maximum Spirit per 25(50) Maximum Life')
+    expect(line.template).toBe('+# to Maximum Spirit per # Maximum Life')
+    expect(line.values).toEqual([{ value: 1 }, { value: 25, original: 50 }])
+  })
+
+  test('ML16: a word in parentheses after a name is not a number', () => {
+    const line = readModLine('Legacy of Topaz(Amethyst-Topaz)')
+    expect(line.values).toEqual([])
+    expect(line.template).toBe('Legacy of Topaz(Amethyst-Topaz)')
+  })
+
+  test('ML17: an original keeps its sign and a ranged value has none', () => {
+    expect(readModLine('-5(-3)% to Cold Resistance').values).toEqual([
+      { value: -5, original: -3 },
+    ])
+    expect(readModLine('+37(30-40)% to Cold Resistance').values).toEqual([
+      { value: 37, range: { from: 30, to: 40 } },
+    ])
+  })
 })

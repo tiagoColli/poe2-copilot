@@ -99,4 +99,53 @@ describe('readModHeader', () => {
       tags: ['Life'],
     })
   })
+
+  test('H11: Enhancement and Corruption Enhancement are enchant headers', () => {
+    expect(readModHeader('{ Enhancement }')).toEqual({
+      text: '{ Enhancement }',
+      kind: 'enchant',
+      tags: [],
+    })
+    expect(readModHeader('{ Corruption Enhancement — Life }')).toMatchObject({
+      kind: 'enchant',
+      tags: ['Life'],
+    })
+  })
+
+  test('H12: stacked source words give one source, Fractured before Desecrated before Crafted', () => {
+    expect(
+      readModHeader(
+        '{ Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1) }',
+      ),
+    ).toMatchObject({
+      kind: 'suffix',
+      sourcePrefix: 'fractured',
+      name: 'of Archaeology',
+      tier: 1,
+    })
+    expect(
+      readModHeader('{ Crafted Desecrated Prefix Modifier "Dauntless" }'),
+    ).toMatchObject({ kind: 'prefix', sourcePrefix: 'desecrated' })
+  })
+
+  test('H13: Vaal Unique Modifier is a unique header', () => {
+    expect(readModHeader('{ Vaal Unique Modifier — Life }')).toMatchObject({
+      kind: 'unique',
+      tags: ['Life'],
+    })
+  })
+
+  test('H14: a tier or rank can carry a level', () => {
+    expect(
+      readModHeader('{ Prefix Modifier "Hale" (Tier: 2, Lvl: 45) — Life }'),
+    ).toMatchObject({ kind: 'prefix', tier: 2, level: 45, tags: ['Life'] })
+    expect(
+      readModHeader('{ Implicit Modifier "Eldritch" (Rank: 3, Lvl: 60) }'),
+    ).toMatchObject({ kind: 'implicit', rank: 3, level: 60 })
+  })
+
+  test('H15: a word that only starts like an enchant header is not one', () => {
+    expect(readModHeader('{ Enhancement Pack }')).toBeUndefined()
+    expect(readModHeader('{ Corruption }')).toBeUndefined()
+  })
 })
