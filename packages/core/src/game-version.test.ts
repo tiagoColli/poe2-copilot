@@ -27,6 +27,11 @@ describe('parseGameVersion', () => {
     ['0.4.0 Hotfix', '0.4.0', 'hotfix'],
     ['0.4.0 Hotfix #2', '0.4.0', 'hotfix'],
     ['0.5.5-hotfix', '0.5.5', 'hotfix'],
+    ['0.5.5hotfix', '0.5.5', 'hotfix'],
+    ['0.5.5 Hotfix 10.1', '0.5.5', 'hotfix'],
+    ['Patch Notes 0.5.5.', '0.5.5', 'release'],
+    ['Patch Notes 0.5.5h.', '0.5.5', 'letter'],
+    ['PoE2 version 0.5.5.10.', '0.5.5', 'build'],
   ])('reads %j as %s (%s)', (label, version, kind) => {
     expect(parseGameVersion(label)).toEqual({ version, label, kind })
   })

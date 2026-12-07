@@ -15,13 +15,20 @@ export class GameVersionLabelError extends Error {
 }
 
 const versionToken =
-  /(?<![\d.])v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?([a-z])?(?![\d.])/gi
+  /(?<![\d.])v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?([a-z])?(?!\d|\.\d)/gi
 
 const hotfixWord = /\bhotfix\b/i
+const hotfixAfterDigit = /(\d)(hotfix)\b/gi
+const hotfixNumber = /\b(hotfix)\s*#?\s*\d+(?:\.\d+)*/gi
+
+function withoutHotfixNumbers(label: string): string {
+  return label.replace(hotfixAfterDigit, '$1 $2').replace(hotfixNumber, '$1')
+}
 
 export function parseGameVersion(label: string): ParsedGameVersion {
   const trimmed = label.trim()
-  const [token, ...others] = trimmed.matchAll(versionToken)
+  const words = withoutHotfixNumbers(trimmed)
+  const [token, ...others] = words.matchAll(versionToken)
   if (token === undefined) {
     throw new GameVersionLabelError(trimmed, 'no version number')
   }
@@ -36,7 +43,7 @@ export function parseGameVersion(label: string): ParsedGameVersion {
     )
   }
   const version = [major, minor, patch ?? '0'].map(Number).join('.')
-  const kind: GameVersionKind = hotfixWord.test(trimmed)
+  const kind: GameVersionKind = hotfixWord.test(words)
     ? 'hotfix'
     : build !== undefined
       ? 'build'
