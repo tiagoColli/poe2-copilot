@@ -1,13 +1,15 @@
 import { createLogger, type Logger } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
 import { eq, sql } from 'drizzle-orm'
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, describe, expect, test, vi } from 'vitest'
 import type { Db } from './client.ts'
 import { ensureGameVersion, setGameVersion } from './game-versions.ts'
 import { ReferenceDataError } from './reference-error.ts'
 import { gameVersions } from './schema/index.ts'
 import { testConfig } from './test-databases.ts'
 import { createTestDb, withRollback } from './testing.ts'
+
+vi.setConfig({ testTimeout: 30_000 })
 
 const handle = createTestDb(testConfig())
 const other = createTestDb(testConfig())

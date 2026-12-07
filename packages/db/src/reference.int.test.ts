@@ -1,9 +1,7 @@
-import { createLogger } from '@poe2/core'
 import { asc, eq, inArray, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
 import { afterAll, describe, expect, test } from 'vitest'
 import type { Db } from './client.ts'
-import { setGameVersion } from './game-versions.ts'
 import {
   importLockKey,
   importVersion,
@@ -44,17 +42,19 @@ const creationOrder: Version[] = ['1.0.0', '0.4.0', '0.5.0', '0.3.0']
 
 const longAgo = new Date('2000-01-01T00:00:00Z')
 
-const silent = createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} })
-
 async function createVersions(tx: Db): Promise<Record<Version, string>> {
   const ids = {} as Record<Version, string>
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('game_versions'))`)
   for (const version of creationOrder) {
-    const { gameVersion: row } = await setGameVersion(
-      tx,
-      version,
-      releases[version],
-      silent,
-    )
+    const [row] = await tx
+      .insert(gameVersions)
+      .values({
+        version,
+        releasedAt: releases[version],
+        releasedAtEstimated: false,
+      })
+      .returning()
+    if (row === undefined) throw new Error(`no version ${version}`)
     ids[version] = row.id
   }
   return ids
