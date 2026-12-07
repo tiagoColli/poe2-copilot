@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { SnapshotAgent, type Dispatcher } from 'undici'
 import { z } from 'zod'
 import { isSecureUrl } from './url.ts'
@@ -39,7 +41,9 @@ const entrySchema = z.looseObject({
   responses: z.array(responseSchema),
 })
 
-const fileSchema = z.array(z.looseObject({ snapshot: entrySchema }))
+const fileSchema = z.array(
+  z.looseObject({ hash: z.string().min(1), snapshot: entrySchema }),
+)
 
 type SnapshotHeaders = Record<string, string | string[]>
 
@@ -60,12 +64,27 @@ export type SnapshotEntry = {
   responses: SnapshotResponse[]
 }
 
+/** One entry of a snapshot file, with the file it was read from. */
+export type SnapshotFileEntry = {
+  file: string
+  hash: string
+  snapshot: SnapshotEntry
+}
+
 export type SaveResult = { saved: true } | { saved: false; reason: string }
+
+export type SaveOptions = {
+  /**
+   * Replaces the recorded body before the size and secret checks, such as to
+   * keep only the records a test uses. A throw saves nothing.
+   */
+  transformBody?: (body: Buffer) => Buffer
+}
 
 export type SnapshotRecorder = {
   dispatcher: Dispatcher
   /** Saves what was recorded since the last save, then forgets it. */
-  save(file: string): Promise<SaveResult>
+  save(file: string, options?: SaveOptions): Promise<SaveResult>
   close(): Promise<void>
 }
 
@@ -105,10 +124,7 @@ function contentEncoding(response: SnapshotResponse): string | undefined {
   return entry === undefined ? undefined : String(entry[1])
 }
 
-/** Why a recording must not be saved, or undefined when it may be. */
-export function recordingProblem(
-  entries: readonly SnapshotEntry[],
-): string | undefined {
+function shapeProblem(entries: readonly SnapshotEntry[]): string | undefined {
   if (entries.length === 0) return 'recorded no request'
   const [entry] = entries
   if (entries.length > 1 || entry === undefined) {
@@ -123,12 +139,37 @@ export function recordingProblem(
     return `status ${String(response.statusCode)}`
   }
   const encoding = contentEncoding(response)
-  if (encoding !== undefined) {
-    return `the response is compressed (content-encoding: ${encoding})`
+  return encoding === undefined
+    ? undefined
+    : `the response is compressed (content-encoding: ${encoding})`
+}
+
+/** Why a recording must not be saved, or undefined when it may be. */
+export function recordingProblem(
+  entries: readonly SnapshotEntry[],
+): string | undefined {
+  return (
+    shapeProblem(entries) ??
+    (entries.some(entry =>
+      entry.responses.some(response => isTooLarge(response.body)),
+    )
+      ? `the response body is ${TOO_LARGE}`
+      : undefined)
+  )
+}
+
+function transformRecordedBody(
+  entries: readonly SnapshotEntry[],
+  transformBody: (body: Buffer) => Buffer,
+): void {
+  for (const entry of entries) {
+    entry.responses = entry.responses.map(response => ({
+      ...response,
+      body: transformBody(Buffer.from(response.body, 'base64')).toString(
+        'base64',
+      ),
+    }))
   }
-  return isTooLarge(response.body)
-    ? `the response body is ${TOO_LARGE}`
-    : undefined
 }
 
 export function trimForStorage<E extends SnapshotEntry>(entry: E): E {
@@ -265,13 +306,16 @@ export function createSnapshotRecorder({
   })
   return {
     dispatcher: agent,
-    async save(file) {
+    async save(file, { transformBody } = {}) {
       const live = agent.getRecorder().getSnapshots() as SnapshotEntry[]
-      const reason =
-        recordingProblem(live) ??
-        forbiddenProblem(live, forbidden) ??
-        storedProblem(live)
       try {
+        if (transformBody !== undefined && shapeProblem(live) === undefined) {
+          transformRecordedBody(live, transformBody)
+        }
+        const reason =
+          recordingProblem(live) ??
+          forbiddenProblem(live, forbidden) ??
+          storedProblem(live)
         if (reason !== undefined) return { saved: false, reason }
         for (const entry of live) Object.assign(entry, trimForStorage(entry))
         await agent.saveSnapshots(file)
@@ -301,17 +345,48 @@ async function readSnapshotFile(file: string): Promise<unknown> {
   }
 }
 
-/**
- * A dispatcher that replays one snapshot file and never touches the network.
- * A request the file does not hold fails with "No snapshot found".
- */
-export async function createPlaybackAgent(file: string): Promise<Dispatcher> {
-  const problems = snapshotFileProblems(await readSnapshotFile(file))
+function checkedEntries(file: string, parsed: unknown): SnapshotFileEntry[] {
+  const problems = snapshotFileProblems(parsed)
   if (problems.length > 0) {
     throw new Error(
       `snapshot file ${file} breaks the fixture rules: ${problems.join('; ')}`,
     )
   }
+  return (parsed as { hash: string; snapshot: SnapshotEntry }[]).map(
+    ({ hash, snapshot }) => ({ file, hash, snapshot }),
+  )
+}
+
+/**
+ * Reads several snapshot files, each held to the fixture rules. A request
+ * found in two files is refused, naming both.
+ */
+export async function readSnapshotEntries(
+  files: readonly string[],
+): Promise<SnapshotFileEntry[]> {
+  const entries: SnapshotFileEntry[] = []
+  for (const file of files) {
+    entries.push(...checkedEntries(file, await readSnapshotFile(file)))
+  }
+  checkRepeats(entries)
+  return entries
+}
+
+function checkRepeats(entries: readonly SnapshotFileEntry[]): void {
+  const seen = new Map<string, string>()
+  for (const { file, hash, snapshot } of entries) {
+    const first = seen.get(hash)
+    if (first !== undefined) {
+      const { method, url } = snapshot.request
+      throw new Error(
+        `the request ${method} ${url} is in two snapshot files: ${first}, ${file}`,
+      )
+    }
+    seen.set(hash, file)
+  }
+}
+
+async function loadPlayback(file: string): Promise<SnapshotAgent> {
   const agent = new SnapshotAgent({
     mode: 'playback',
     snapshotPath: file,
@@ -324,4 +399,47 @@ export async function createPlaybackAgent(file: string): Promise<Dispatcher> {
     throw error
   }
   return agent
+}
+
+async function playbackOfEntries(
+  entries: readonly SnapshotFileEntry[],
+): Promise<Dispatcher> {
+  if (entries.length === 0) throw new Error('no snapshot entry to replay')
+  checkRepeats(entries)
+  const dir = await mkdtemp(join(tmpdir(), 'poe2-playback-'))
+  const removeDir = () => rm(dir, { recursive: true, force: true })
+  try {
+    const file = join(dir, 'snapshots.json')
+    await writeFile(
+      file,
+      JSON.stringify(entries.map(({ hash, snapshot }) => ({ hash, snapshot }))),
+    )
+    const agent = await loadPlayback(file)
+    const closeAgent: () => Promise<void> = agent.close.bind(agent)
+    return Object.assign(agent, {
+      close: async () => {
+        try {
+          await closeAgent()
+        } finally {
+          await removeDir()
+        }
+      },
+    })
+  } catch (error) {
+    await removeDir()
+    throw error
+  }
+}
+
+/**
+ * A dispatcher that replays one snapshot file, or the entries read from
+ * several with `readSnapshotEntries`, and never touches the network. A
+ * request it does not hold fails with "No snapshot found".
+ */
+export async function createPlaybackAgent(
+  source: string | readonly SnapshotFileEntry[],
+): Promise<Dispatcher> {
+  if (typeof source !== 'string') return playbackOfEntries(source)
+  checkedEntries(source, await readSnapshotFile(source))
+  return loadPlayback(source)
 }
