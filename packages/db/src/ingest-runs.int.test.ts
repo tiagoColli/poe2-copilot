@@ -559,6 +559,26 @@ describe('getRun', () => {
     })
   })
 
+  test.each([
+    { eventLimit: 5, kept: ['one', 'two'] },
+    { eventLimit: 2, kept: ['one', 'two'] },
+    { eventLimit: 0, kept: [] },
+  ])(
+    'getRun with eventLimit $eventLimit over 2 events keeps $kept and counts 2',
+    async ({ eventLimit, kept }) => {
+      await withRollback(db, async tx => {
+        const run = await insertRun(tx, 'ok', { startedAt: at(60) })
+        await insertEvent(tx, run, at(61), 'one')
+        await insertEvent(tx, run, at(62), 'two')
+
+        const found = await getRun(tx, run, NOW, { eventLimit })
+
+        expect(found?.events.map(e => e.message)).toEqual(kept)
+        expect(found?.eventCount).toBe(2)
+      })
+    },
+  )
+
   test('getRun of an unknown id returns undefined', async () => {
     await withRollback(db, async tx => {
       expect(await getRun(tx, randomUUID(), NOW)).toBeUndefined()

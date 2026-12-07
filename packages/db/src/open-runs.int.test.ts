@@ -286,18 +286,42 @@ describe('findActiveRun', () => {
     })
   })
 
+  test('F17 a run on the same source with another dataset is not the same run', async () => {
+    const source = randomName('src')
+    const job = await bossJob('created')
+    await withRollback(db, async tx => {
+      await insertFor(tx, source, job)
+      expect(
+        await active(tx, keyFor(source, { dataset: 'other' })),
+      ).toBeUndefined()
+      expect(await active(tx, keyFor(source))).toMatchObject({ jobId: job.id })
+    })
+  })
+
+  test('F18 a run on another source with the same dataset is not the same run', async () => {
+    const source = randomName('src')
+    const job = await bossJob('created')
+    await withRollback(db, async tx => {
+      await insertFor(tx, source, job)
+      expect(await active(tx, keyFor(randomName('src')))).toBeUndefined()
+      expect(await active(tx, keyFor(source))).toMatchObject({ jobId: job.id })
+    })
+  })
+
   test('F15 pg-boss job states are the ones the active rule was written for', async () => {
     const { rows } = await handle.pool.query<{ state: string }>(
       `select unnest(enum_range(null::"${bossSchema}".job_state))::text as state`,
     )
-    expect(rows.map(r => r.state)).toEqual([
-      'created',
-      'retry',
-      'active',
-      'completed',
-      'cancelled',
-      'failed',
-    ])
+    expect(new Set(rows.map(r => r.state))).toEqual(
+      new Set([
+        'created',
+        'retry',
+        'active',
+        'completed',
+        'cancelled',
+        'failed',
+      ]),
+    )
   })
 
   test.each([
