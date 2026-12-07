@@ -75,6 +75,22 @@ describe('checkLocalDatabase', () => {
     ['a look-alike host', 'postgres://poe2:s3cret-pw@localhost.evil.com/poe2'],
     ['not a URL', 's3cret-pw not a url'],
     ['a socket path', 'postgres:///poe2_dev?host=/tmp&password=s3cret-pw'],
+    [
+      'a host query over a local host',
+      'postgres://u:s3cret-pw@localhost/poe2?host=evil.example',
+    ],
+    [
+      'a hostaddr query over a local host',
+      'postgres://u:s3cret-pw@127.0.0.1/poe2?hostaddr=10.0.0.9&x=evil',
+    ],
+    [
+      'a port query over a local host',
+      'postgres://u:s3cret-pw@localhost/poe2?port=16380&x=evil',
+    ],
+    [
+      'the shared database proxy port',
+      'postgres://u:s3cret-pw@localhost:16380/poe2',
+    ],
   ])('%s is refused without echoing it', (_name, url) => {
     const result = checkLocalDatabase(url)
     expect(result.ok).toBe(false)

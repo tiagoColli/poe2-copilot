@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import {
   createFileBlobBackend,
   createLogger,
@@ -10,7 +11,7 @@ import {
   scrubEnvSecrets,
   type Clock,
 } from '@poe2/core'
-import { createRawStore } from '@poe2/db'
+import { createRawStore, SHARED_ENV_FILE } from '@poe2/db'
 import {
   errorText,
   fetchRaw,
@@ -60,6 +61,12 @@ export async function runBackfillCli({
   const args = parseBackfillArgs(argv)
   if (!args.ok) {
     stderr(`${args.error}\n\n${USAGE}`)
+    return 1
+  }
+  if (basename(env.ENV_FILE ?? '') === SHARED_ENV_FILE) {
+    stderr(
+      `ENV_FILE=${SHARED_ENV_FILE} points at the shared database: the backfill writes only to a local one`,
+    )
     return 1
   }
   let runtime: ReturnType<typeof defaultCreateRuntime> | undefined

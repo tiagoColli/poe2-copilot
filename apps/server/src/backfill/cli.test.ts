@@ -104,6 +104,24 @@ describe('runBackfillCli', () => {
     expect(built).toHaveLength(0)
   })
 
+  test.each(['.env.shared', 'config/.env.shared'])(
+    'refuses ENV_FILE=%s before reading it',
+    async envFile => {
+      mkdirSync(join(root, 'config'), { recursive: true })
+      writeFileSync(
+        join(root, envFile),
+        'DATABASE_URL=postgres://u:shared-pw-7@127.0.0.1:5432/poe2\n',
+      )
+      const { code, err } = await cli({
+        env: { ENV_FILE: envFile, DATABASE_URL: undefined },
+      })
+      expect(code).toBe(1)
+      expect(err).toMatch(/shared database/)
+      expect(err).not.toContain('shared-pw-7')
+      expect(built).toHaveLength(0)
+    },
+  )
+
   test('a missing DATABASE_URL is refused', async () => {
     const { code, err } = await cli({ env: { DATABASE_URL: undefined } })
     expect(code).toBe(1)
