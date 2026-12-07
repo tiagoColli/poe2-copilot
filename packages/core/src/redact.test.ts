@@ -718,6 +718,25 @@ describe('values that are not plain objects', () => {
     })
   })
 
+  test('a string key in a Map with mixed keys still gets the key-name rule', () => {
+    const r = createRedactor({})
+    expect(
+      r.value(
+        new Map<unknown, unknown>([
+          ['password', 'p4ss'],
+          [1, 'one'],
+          ['apiKey', { k: 'v' }],
+          ['note', 'kept'],
+        ]),
+      ),
+    ).toEqual([
+      ['password', '[REDACTED]'],
+      [1, 'one'],
+      ['apiKey', '[REDACTED]'],
+      ['note', 'kept'],
+    ])
+  })
+
   test('a __proto__ key is kept as a field', () => {
     const r = createRedactor({})
     const input = JSON.parse('{"__proto__":{"x":1},"y":2}') as unknown

@@ -336,7 +336,9 @@ export function createRedactor(
           }
           return entries.map(([key, item]) => [
             walk(key, depth + 1, ancestors) ?? null,
-            walk(item, depth + 1, ancestors) ?? null,
+            typeof key === 'string' && isSensitive(key)
+              ? REDACTED
+              : (walk(item, depth + 1, ancestors) ?? null),
           ])
         }
         if (input instanceof Set) {
