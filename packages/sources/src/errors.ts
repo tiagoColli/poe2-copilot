@@ -1,4 +1,5 @@
 import type { CachedResponse } from '@poe2/core'
+import { ZodError } from 'zod'
 
 export type SourceIssue = { path: PropertyKey[]; message: string }
 
@@ -95,4 +96,23 @@ export class SourceSchemaError extends SourceError {
       .map(({ path, message }) => ({ path: [...path], message }))
     this.issueCount = fields.issues.length
   }
+}
+
+function messageOf(error: Error): string {
+  const code = (error as { code?: unknown }).code
+  return error.message || `${error.name} (${String(code)})`
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof ZodError) {
+    const issues = error.issues.map(
+      issue => `${formatIssuePath(issue.path)}: ${issue.message}`,
+    )
+    return `invalid params (${issues.join('; ')})`
+  }
+  if (!(error instanceof Error)) return String(error)
+  const text = messageOf(error)
+  return error.cause instanceof Error
+    ? `${text}: ${messageOf(error.cause)}`
+    : text
 }
