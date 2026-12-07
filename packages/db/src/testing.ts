@@ -36,6 +36,22 @@ export async function withRollback<T>(
   return result as T
 }
 
+/**
+ * A rollback transaction for tests that write poe2 league rows. Test files
+ * run in parallel on one database, and two open transactions inserting the
+ * same league names in a different order deadlock on the unique index, so
+ * each one waits for the others here first.
+ */
+export async function withLeaguesRollback<T>(
+  db: Db,
+  fn: (tx: Db) => Promise<T>,
+): Promise<T> {
+  return withRollback(db, async tx => {
+    await tx.execute("select pg_advisory_xact_lock(hashtext('leagues'))")
+    return fn(tx)
+  })
+}
+
 function parseUrl(url: string): URL {
   const parsed = URL.parse(url)
   if (parsed === null) {
