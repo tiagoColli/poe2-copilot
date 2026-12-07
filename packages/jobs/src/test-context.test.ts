@@ -30,6 +30,22 @@ describe('testJobContext', () => {
       'this test context has no database',
     )
   })
+
+  test('the default raw store says the test context has none', async () => {
+    const { rawStore } = testJobContext()
+    const bytes = Buffer.from('x')
+    await expect(
+      rawStore.put('poe-ninja', 'leagues', null, bytes, {
+        contentType: 'application/json',
+      }),
+    ).rejects.toThrow('this test context has no raw store')
+    await expect(rawStore.get('a'.repeat(64))).rejects.toThrow(
+      'this test context has no raw store',
+    )
+    await expect(
+      rawStore.sameAsLast('poe-ninja', 'leagues', 'a'.repeat(64)),
+    ).rejects.toThrow('this test context has no raw store')
+  })
 })
 
 describe('testJobContext: the run log', () => {

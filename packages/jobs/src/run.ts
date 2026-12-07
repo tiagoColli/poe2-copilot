@@ -120,6 +120,7 @@ function runOne(
       http: runtime.http,
       sources: runtime.sources,
       db: runtime.db,
+      rawStore: runtime.rawStore,
     }
     try {
       if (job.runLog === false) await runWithoutLog(job, pgJob, ctx)

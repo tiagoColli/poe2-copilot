@@ -18,11 +18,18 @@ let out: Capture
 let logger: Logger
 let store: MemoryRunStore
 let runtime: JobRuntime
-const { http, sources, db } = testJobContext()
+const { http, sources, db, rawStore } = testJobContext()
 
 beforeEach(() => {
   store = createMemoryRunStore()
-  runtime = { http, sources, db, runStore: store, redactor: createRedactor({}) }
+  runtime = {
+    http,
+    sources,
+    db,
+    rawStore,
+    runStore: store,
+    redactor: createRedactor({}),
+  }
   out = capture()
   logger = createLogger(
     { level: 'debug', nodeEnv: 'test', secrets: {} },
@@ -216,6 +223,7 @@ describe('wrap: the context a handler gets', () => {
     expect(ctx?.http).toBe(runtime.http)
     expect(ctx?.sources).toBe(runtime.sources)
     expect(ctx?.db).toBe(runtime.db)
+    expect(ctx?.rawStore).toBe(runtime.rawStore)
     expect(ctx).toMatchObject({ jobId: 'job-7', retryCount: 2 })
     expect(ctx?.signal).toBe(signal)
     expect(Object.keys(ctx ?? {}).sort()).toEqual([
@@ -223,11 +231,29 @@ describe('wrap: the context a handler gets', () => {
       'http',
       'jobId',
       'logger',
+      'rawStore',
       'retryCount',
       'run',
       'signal',
       'sources',
     ])
+  })
+
+  test('a handler gets the runtime’s raw store', async () => {
+    const mine: JobContext['rawStore'] = {
+      put: () => Promise.resolve('h'),
+      get: () => Promise.resolve(Buffer.from('x')),
+      sameAsLast: () => Promise.resolve(false),
+    }
+    let seen: JobContext['rawStore'] | undefined
+    await wrap(
+      probe((_data, ctx) => {
+        seen = ctx.rawStore
+      }),
+      logger,
+      { ...runtime, rawStore: mine },
+    )([pgJob()])
+    expect(seen).toBe(mine)
   })
 
   test('a source error from a handler is rethrown with its name, code and redacted message only', async () => {

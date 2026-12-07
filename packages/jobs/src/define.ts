@@ -1,4 +1,4 @@
-import type { HttpClient, Logger, Redactor } from '@poe2/core'
+import type { HttpClient, Logger, RawStore, Redactor } from '@poe2/core'
 import type { Db, RunStore } from '@poe2/db'
 import type { SourceName, Sources } from '@poe2/sources'
 import type { QueueOptions } from 'pg-boss'
@@ -6,8 +6,9 @@ import type { z } from 'zod'
 import type { RunLog } from './run-log.ts'
 
 /**
- * What a handler gets from the worker. `http`, `sources` and `db` are shared
- * by every job of the process; a job never builds a client or a pool.
+ * What a handler gets from the worker. `http`, `sources`, `db` and
+ * `rawStore` are shared by every job of the process; a job never builds a
+ * client, a pool or a store.
  */
 export type JobContext = {
   logger: Logger
@@ -17,11 +18,15 @@ export type JobContext = {
   http: HttpClient<SourceName>
   sources: Sources<SourceName>
   db: Db
+  rawStore: RawStore
   /** The run log of this job: events, counts, cost, datasets and protected text. */
   run: RunLog
 }
 
-export type JobRuntime = Pick<JobContext, 'http' | 'sources' | 'db'> & {
+export type JobRuntime = Pick<
+  JobContext,
+  'http' | 'sources' | 'db' | 'rawStore'
+> & {
   runStore: RunStore
   redactor: Redactor
 }

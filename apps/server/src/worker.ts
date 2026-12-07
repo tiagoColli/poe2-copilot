@@ -1,19 +1,22 @@
 import {
   ConfigError,
+  createFileBlobBackend,
   createLogger,
   createRedactor,
   findRepoRoot,
   loadConfig,
   loadEnvFile,
   loggerSettings,
+  resolveRawStoreRoot,
   scrubEnvSecrets,
 } from '@poe2/core'
-import { createRunStore } from '@poe2/db'
+import { createRawStore, createRunStore } from '@poe2/db'
 import {
   jobs as defaultJobs,
   startJobRunner as defaultStartJobRunner,
   type JobList,
 } from '@poe2/jobs'
+import { rawRegistry } from '@poe2/sources'
 import {
   closeAll,
   closeOnFailure,
@@ -59,6 +62,9 @@ export async function startWorker({
     if (url === undefined) {
       throw new ConfigError('DATABASE_URL is required to run the job worker')
     }
+    const rawRoot = resolveRawStoreRoot(config.RAW_STORE_PATH, {
+      repoRoot: root,
+    })
     const settings = loggerSettings(config)
     const logger = createLogger(settings, destination)
     const runtime = createRuntime({
@@ -71,6 +77,11 @@ export async function startWorker({
       if (db === undefined) {
         throw new Error('the worker runtime was built without a database')
       }
+      const rawStore = createRawStore({
+        db,
+        backend: createFileBlobBackend(rawRoot),
+        registry: rawRegistry,
+      })
       const runner = await startJobRunner({
         url,
         jobs,
@@ -80,6 +91,7 @@ export async function startWorker({
           http,
           sources,
           db,
+          rawStore,
           runStore: createRunStore(db),
           redactor: createRedactor(settings.secrets),
         },
