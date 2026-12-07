@@ -40,6 +40,8 @@ CREATE TABLE "ingest_runs" (
 	CONSTRAINT "ingest_runs_parentRunId_dataset_unique" UNIQUE("parent_run_id","dataset"),
 	CONSTRAINT "ingest_runs_trigger_check" CHECK ("ingest_runs"."trigger" in ('cron', 'admin', 'cli', 'tool')),
 	CONSTRAINT "ingest_runs_status_check" CHECK ("ingest_runs"."status" in ('running', 'succeeded', 'failed', 'expired')),
+	CONSTRAINT "ingest_runs_source_check" CHECK ("ingest_runs"."source" <> ''),
+	CONSTRAINT "ingest_runs_dataset_check" CHECK ("ingest_runs"."dataset" <> ''),
 	CONSTRAINT "ingest_runs_child_dataset_check" CHECK ("ingest_runs"."parent_run_id" is null or "ingest_runs"."dataset" is not null),
 	CONSTRAINT "ingest_runs_top_job_id_check" CHECK ("ingest_runs"."parent_run_id" is not null or "ingest_runs"."job_id" is not null)
 );
@@ -48,6 +50,5 @@ ALTER TABLE "ingest_events" ADD CONSTRAINT "ingest_events_run_id_ingest_runs_id_
 ALTER TABLE "ingest_runs" ADD CONSTRAINT "ingest_runs_parent_run_id_ingest_runs_id_fk" FOREIGN KEY ("parent_run_id") REFERENCES "public"."ingest_runs"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "ingest_events_run_id_time_id_index" ON "ingest_events" USING btree ("run_id","time","id");--> statement-breakpoint
 CREATE INDEX "ingest_events_time_index" ON "ingest_events" USING btree ("time");--> statement-breakpoint
-CREATE INDEX "ingest_runs_job_source_dataset_started_at_id_index" ON "ingest_runs" USING btree ("job","source","dataset","started_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
-CREATE INDEX "ingest_runs_started_at_index" ON "ingest_runs" USING btree ("started_at");--> statement-breakpoint
-CREATE INDEX "ingest_runs_parent_run_id_index" ON "ingest_runs" USING btree ("parent_run_id");
+CREATE INDEX "ingest_runs_key_index" ON "ingest_runs" USING btree ("job",coalesce("source", ''),coalesce("dataset", ''),"started_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "ingest_runs_started_at_index" ON "ingest_runs" USING btree ("started_at");

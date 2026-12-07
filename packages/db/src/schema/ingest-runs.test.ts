@@ -44,15 +44,13 @@ describe('ingest_runs and ingest_events', () => {
     expect(sql).toMatch(
       /FOREIGN KEY \("parent_run_id"\) REFERENCES "public"\."ingest_runs"\("id"\)/,
     )
-    expect(sql).toMatch(
-      /CREATE INDEX "[a-z_]+" ON "ingest_runs" USING btree \("job","source","dataset","started_at" DESC NULLS LAST,"id" DESC NULLS LAST\)/,
+    expect(sql).toContain(
+      `CREATE INDEX "ingest_runs_key_index" ON "ingest_runs" USING btree ("job",coalesce("source", ''),coalesce("dataset", ''),"started_at" DESC NULLS LAST,"id" DESC NULLS LAST)`,
     )
     expect(sql).toMatch(
       /CREATE INDEX "[a-z_]+" ON "ingest_runs" USING btree \("started_at"\)/,
     )
-    expect(sql).toMatch(
-      /CREATE INDEX "[a-z_]+" ON "ingest_runs" USING btree \("parent_run_id"\)/,
-    )
+    expect(sql).not.toMatch(/USING btree \("parent_run_id"\)/)
   })
 
   test('ingest_events has run, time, level, step, message, data and cascades on run delete', async () => {
@@ -95,6 +93,8 @@ describe('ingest_runs and ingest_events', () => {
     expect(runs).toContain(
       `CHECK ("ingest_runs"."parent_run_id" is not null or "ingest_runs"."job_id" is not null)`,
     )
+    expect(runs).toContain(`CHECK ("ingest_runs"."source" <> '')`)
+    expect(runs).toContain(`CHECK ("ingest_runs"."dataset" <> '')`)
     expect(runs).not.toContain("'abandoned'")
     expect(events).toContain(
       `CHECK ("ingest_events"."level" in ('debug', 'info', 'warn', 'error'))`,

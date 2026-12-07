@@ -1,5 +1,5 @@
 {
-  "id": "b7318561-0a8a-41d1-829c-8a3f1f6f3535",
+  "id": "b427b16b-88e0-4927-a69b-2afe15d2ee35",
   "prevId": "8fc7945b-f0e7-467a-bdc2-d6a7db28757e",
   "version": "7",
   "dialect": "postgresql",
@@ -933,8 +933,8 @@
         }
       },
       "indexes": {
-        "ingest_runs_job_source_dataset_started_at_id_index": {
-          "name": "ingest_runs_job_source_dataset_started_at_id_index",
+        "ingest_runs_key_index": {
+          "name": "ingest_runs_key_index",
           "columns": [
             {
               "expression": "job",
@@ -943,15 +943,15 @@
               "nulls": "last"
             },
             {
-              "expression": "source",
-              "isExpression": false,
+              "expression": "coalesce(\"source\", '')",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
-              "expression": "dataset",
-              "isExpression": false,
+              "expression": "coalesce(\"dataset\", '')",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -977,21 +977,6 @@
           "columns": [
             {
               "expression": "started_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ingest_runs_parent_run_id_index": {
-          "name": "ingest_runs_parent_run_id_index",
-          "columns": [
-            {
-              "expression": "parent_run_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1045,6 +1030,14 @@
         "ingest_runs_status_check": {
           "name": "ingest_runs_status_check",
           "value": "\"ingest_runs\".\"status\" in ('running', 'succeeded', 'failed', 'expired')"
+        },
+        "ingest_runs_source_check": {
+          "name": "ingest_runs_source_check",
+          "value": "\"ingest_runs\".\"source\" <> ''"
+        },
+        "ingest_runs_dataset_check": {
+          "name": "ingest_runs_dataset_check",
+          "value": "\"ingest_runs\".\"dataset\" <> ''"
         },
         "ingest_runs_child_dataset_check": {
           "name": "ingest_runs_child_dataset_check",

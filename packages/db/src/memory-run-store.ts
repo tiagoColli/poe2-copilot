@@ -83,7 +83,7 @@ export function createMemoryRunStore(): MemoryRunStore {
           dataset: input.dataset,
           trigger: input.trigger,
           startedBy: input.startedBy,
-          params: copy(input.params) ?? null,
+          params: copy(input.params) ?? {},
           ...RESET,
           attempt: input.attempt,
           startedAt: new Date(input.startedAt),

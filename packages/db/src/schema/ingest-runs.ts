@@ -59,11 +59,18 @@ export const ingestRuns = pgTable(
   },
   t => [
     unique().on(t.parentRunId, t.dataset),
-    index().on(t.job, t.source, t.dataset, t.startedAt.desc(), t.id.desc()),
+    index('ingest_runs_key_index').on(
+      t.job,
+      sql`coalesce(${t.source}, '')`,
+      sql`coalesce(${t.dataset}, '')`,
+      t.startedAt.desc(),
+      t.id.desc(),
+    ),
     index().on(t.startedAt),
-    index().on(t.parentRunId),
     check('ingest_runs_trigger_check', oneOf(t.trigger, RUN_TRIGGERS)),
     check('ingest_runs_status_check', oneOf(t.status, RUN_STATUSES)),
+    check('ingest_runs_source_check', sql`${t.source} <> ''`),
+    check('ingest_runs_dataset_check', sql`${t.dataset} <> ''`),
     check(
       'ingest_runs_child_dataset_check',
       sql`${t.parentRunId} is null or ${t.dataset} is not null`,

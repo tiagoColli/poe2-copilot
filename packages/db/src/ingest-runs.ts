@@ -62,12 +62,16 @@ export async function runHealth(
   db: Db,
   { now, job, source }: { now: Date; job?: string; source?: string | null },
 ): Promise<RunHealth[]> {
-  const filters = [
-    job === undefined ? sql`true` : sql`job = ${job}`,
-    source === undefined
-      ? sql`true`
-      : sql`source is not distinct from ${source}`,
-  ]
+  const filters = sql.join(
+    [
+      job === undefined ? sql`true` : sql`r.job = ${job}`,
+      source === undefined
+        ? sql`true`
+        : sql`coalesce(r.source, '') = coalesce(${source}::text, '')`,
+    ],
+    sql` and `,
+  )
+  const key = sql`coalesce(r.source, '') = k.source and coalesce(r.dataset, '') = k.dataset`
   const result = await db.execute<{
     job: string
     source: string | null
@@ -76,35 +80,46 @@ export async function runHealth(
     success_id: string | null
     failures_in_row: number
   }>(sql`
-    with runs as (
-      select id, job, source, dataset, status, started_at,
-        case when status = 'running' and expires_at <= ${now}::timestamptz
-          then 'abandoned' else status end as shown
-      from ${ingestRuns}
-      where ${sql.join(filters, sql` and `)}
-    ),
-    last_runs as (
-      select distinct on (job, source, dataset) job, source, dataset, id
-      from runs order by job, source, dataset, started_at desc, id desc
-    ),
-    successes as (
-      select distinct on (job, source, dataset) job, source, dataset, id, started_at
-      from runs where status = 'succeeded'
-      order by job, source, dataset, started_at desc, id desc
+    with recursive keys as (
+      (select r.job, coalesce(r.source, '') as source,
+          coalesce(r.dataset, '') as dataset
+        from ${ingestRuns} r where ${filters}
+        order by r.job, coalesce(r.source, ''), coalesce(r.dataset, '')
+        limit 1)
+      union all
+      select n.job, n.source, n.dataset from keys k cross join lateral (
+        select r.job, coalesce(r.source, '') as source,
+          coalesce(r.dataset, '') as dataset
+        from ${ingestRuns} r
+        where (r.job, coalesce(r.source, ''), coalesce(r.dataset, ''))
+            > (k.job, k.source, k.dataset)
+          and ${filters}
+        order by r.job, coalesce(r.source, ''), coalesce(r.dataset, '')
+        limit 1
+      ) n
     )
-    select l.job, l.source, l.dataset, l.id as last_id, s.id as success_id,
-      (select count(*) from runs f
-        where f.job = l.job
-          and f.source is not distinct from l.source
-          and f.dataset is not distinct from l.dataset
-          and f.shown in ('failed', 'expired', 'abandoned')
-          and (s.id is null or (f.started_at, f.id) > (s.started_at, s.id))
-      )::integer as failures_in_row
-    from last_runs l
-    left join successes s on s.job = l.job
-      and s.source is not distinct from l.source
-      and s.dataset is not distinct from l.dataset
-    order by l.job, l.source nulls first, l.dataset nulls first`)
+    select k.job, nullif(k.source, '') as source,
+      nullif(k.dataset, '') as dataset, l.id as last_id, s.id as success_id,
+      f.failures as failures_in_row
+    from keys k
+    cross join lateral (
+      select r.id from ${ingestRuns} r
+      where r.job = k.job and ${key}
+      order by r.started_at desc, r.id desc limit 1
+    ) l
+    left join lateral (
+      select r.id, r.started_at from ${ingestRuns} r
+      where r.job = k.job and ${key} and r.status = 'succeeded'
+      order by r.started_at desc, r.id desc limit 1
+    ) s on true
+    cross join lateral (
+      select count(*)::integer as failures from ${ingestRuns} r
+      where r.job = k.job and ${key}
+        and (r.status in ('failed', 'expired')
+          or (r.status = 'running' and r.expires_at <= ${now}::timestamptz))
+        and (s.id is null or (r.started_at, r.id) > (s.started_at, s.id))
+    ) f
+    order by k.job, k.source, k.dataset`)
 
   const ids = result.rows.flatMap(row =>
     row.success_id === null ? [row.last_id] : [row.last_id, row.success_id],
@@ -202,9 +217,8 @@ export async function getRun(
 }
 
 export async function purgeRunEvents(db: Db, before: Date): Promise<number> {
-  const deleted = await db
+  const result = await db
     .delete(ingestEvents)
     .where(lt(ingestEvents.time, before))
-    .returning({ id: ingestEvents.id })
-  return deleted.length
+  return result.rowCount ?? 0
 }

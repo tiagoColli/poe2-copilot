@@ -209,7 +209,7 @@ export function runStoreContract(run: RunStoreRunner): void {
         id,
         closing({
           status: 'expired',
-          counts: { fetched: 3, upserted: 0, deleted: 0, skipped: 1 },
+          counts: { fetched: 3, upserted: 5, deleted: 2, skipped: 1 },
           sourceVersion: '0.3.1',
           rawHash: 'f'.repeat(64),
           error: { name: 'Expired', message: 'job expired' },
@@ -221,6 +221,8 @@ export function runStoreContract(run: RunStoreRunner): void {
         status: 'expired',
         finishedAt: at(1000),
         fetched: 3,
+        upserted: 5,
+        deleted: 2,
         skipped: 1,
         sourceVersion: '0.3.1',
         rawHash: 'f'.repeat(64),
@@ -289,7 +291,7 @@ export function runStoreContract(run: RunStoreRunner): void {
       await runLogError(store.openChild(parent, child))
     }))
 
-  test('a later attempt resumes the child of an earlier one', () =>
+  test('a later attempt resumes the child of an earlier one with the new expiry and clears what the attempt reports', () =>
     run(async store => {
       const first = opening()
       const parent = await store.open(first)
@@ -300,9 +302,17 @@ export function runStoreContract(run: RunStoreRunner): void {
       })
       await store.close(
         child,
-        closing({ status: 'failed', counts: { ...ZERO, fetched: 2 } }),
+        closing({
+          status: 'failed',
+          counts: { fetched: 2, upserted: 1, deleted: 1, skipped: 1 },
+          sourceVersion: '0.3.1',
+          rawHash: 'abc',
+          error: { name: 'Error', message: 'boom' },
+        }),
       )
-      await store.open(opening({ jobId: first.jobId, attempt: 2 }))
+      await store.open(
+        opening({ jobId: first.jobId, attempt: 2, expiresAt: at(905_000) }),
+      )
 
       const again = await store.openChild(parent, {
         dataset: 'mods',
@@ -314,9 +324,13 @@ export function runStoreContract(run: RunStoreRunner): void {
       expect((await stored(store, child)).run).toMatchObject({
         status: 'running',
         attempt: 2,
-        fetched: 0,
+        ...ZERO,
         startedAt: at(50),
         finishedAt: null,
+        expiresAt: at(905_000),
+        sourceVersion: null,
+        rawHash: null,
+        error: null,
       })
     }))
 
@@ -407,6 +421,53 @@ export function runStoreContract(run: RunStoreRunner): void {
       const { events } = await stored(store, id)
       expect(events.map(e => e.message)).toEqual(['one', 'two', 'three'])
       expect(events[0]?.data).toBeNull()
+    }))
+
+  test('events read back by time, not by write order', () =>
+    run(async store => {
+      const id = await store.open(opening())
+      for (const [ms, message] of [
+        [30, 'late'],
+        [10, 'early'],
+        [20, 'middle'],
+      ] as const) {
+        await store.event(id, {
+          time: at(ms),
+          level: 'info',
+          step: 's',
+          message,
+        })
+      }
+
+      const { events } = await stored(store, id)
+      expect(events.map(e => e.message)).toEqual(['early', 'middle', 'late'])
+    }))
+
+  test('null params are stored as an empty object', () =>
+    run(async store => {
+      const id = await store.open(opening({ params: null }))
+      expect((await stored(store, id)).run.params).toEqual({})
+    }))
+
+  test('an event for an unknown run is refused', () =>
+    run(async store => {
+      const unknown = randomUUID()
+      const error = await runLogError(
+        store.event(unknown, {
+          time: at(1),
+          level: 'info',
+          step: 's',
+          message: 'm',
+        }),
+      )
+      expect(error.message).toBe(`run ${unknown} not found`)
+    }))
+
+  test('a close for an unknown run is refused', () =>
+    run(async store => {
+      const unknown = randomUUID()
+      const error = await runLogError(store.close(unknown, closing()))
+      expect(error.message).toBe(`run ${unknown} not found`)
     }))
 
   test('get of an unknown run returns undefined', () =>

@@ -121,6 +121,15 @@ function jsonOrNull(value: unknown) {
   return value === null || value === undefined ? sql`null` : value
 }
 
+function isForeignKeyError(error: unknown): boolean {
+  const cause: unknown = error instanceof Error ? error.cause : undefined
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    (cause as { code?: unknown }).code === '23503'
+  )
+}
+
 export const runColumns = {
   id: ingestRuns.id,
   parentRunId: ingestRuns.parentRunId,
@@ -168,21 +177,28 @@ export function createRunStore(db: Db): RunStore {
   }
 
   async function event(runId: string, input: RunEventInput): Promise<void> {
-    await db.insert(ingestEvents).values({
-      runId,
-      time: input.time,
-      level: input.level,
-      step: input.step,
-      message: input.message,
-      data: jsonOrNull(input.data),
-    })
+    try {
+      await db.insert(ingestEvents).values({
+        runId,
+        time: input.time,
+        level: input.level,
+        step: input.step,
+        message: input.message,
+        data: jsonOrNull(input.data),
+      })
+    } catch (error) {
+      if (isForeignKeyError(error)) {
+        throw new RunLogError(`run ${runId} not found`, { cause: error })
+      }
+      throw error
+    }
   }
 
   return {
     async open(run) {
       const [row] = await db
         .insert(ingestRuns)
-        .values({ ...run, params: jsonOrNull(run.params), status: 'running' })
+        .values({ ...run, params: run.params ?? {}, status: 'running' })
         .onConflictDoUpdate({
           target: ingestRuns.jobId,
           set: {

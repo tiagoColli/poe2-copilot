@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { eq } from 'drizzle-orm'
-import { afterAll, describe, expect, test } from 'vitest'
+import { eq, inArray } from 'drizzle-orm'
+import { afterAll, beforeEach, describe, expect, test } from 'vitest'
 import type { Db } from './client.ts'
 import {
   EVENT_RETENTION_DAYS,
@@ -18,6 +18,11 @@ const { db } = handle
 
 afterAll(async () => {
   await handle.close()
+})
+
+let job = ''
+beforeEach(() => {
+  job = `noop-${randomUUID()}`
 })
 
 const T0 = Date.UTC(2026, 0, 1)
@@ -51,7 +56,7 @@ async function insertRun(
   const startedAt = overrides.startedAt ?? at(0)
   const values: RunInsert = {
     jobId: randomUUID(),
-    job: 'noop',
+    job,
     trigger: 'cron',
     status: 'succeeded',
     attempt: 1,
@@ -109,6 +114,8 @@ describe('tables', () => {
         () => insertRun(tx, 'ok', { status: 'abandoned' as never }),
         () => insertRun(tx, 'ok', { jobId: null }),
         () => insertRun(tx, 'ok', { parentRunId: id, jobId: null }),
+        () => insertRun(tx, 'ok', { source: '' }),
+        () => insertRun(tx, 'ok', { dataset: '' }),
         () =>
           tx.insert(ingestEvents).values({
             runId: id,
@@ -127,7 +134,9 @@ describe('tables', () => {
       }
 
       await tx.delete(ingestRuns).where(eq(ingestRuns.id, id))
-      expect(await tx.select().from(ingestEvents)).toEqual([])
+      expect(
+        await tx.select().from(ingestEvents).where(eq(ingestEvents.runId, id)),
+      ).toEqual([])
     })
   })
 })
@@ -135,6 +144,8 @@ describe('tables', () => {
 describe('runHealth', () => {
   const streaks: [string, Kind[], number, number | null][] = [
     ['ok, failed, failed', ['ok', 'failed', 'failed'], 2, 0],
+    ['ok, ok, failed', ['ok', 'ok', 'failed'], 1, 1],
+    ['ok, failed, ok, failed', ['ok', 'failed', 'ok', 'failed'], 1, 2],
     ['failed, failed with no success', ['failed', 'failed'], 2, null],
     ['failed, ok', ['failed', 'ok'], 0, 1],
     ['ok, failed, running', ['ok', 'failed', 'running'], 1, 0],
@@ -148,7 +159,7 @@ describe('runHealth', () => {
       await withRollback(db, async tx => {
         const ids = await sequence(tx, kinds)
 
-        const [row, ...rest] = await runHealth(tx, { now: NOW })
+        const [row, ...rest] = await runHealth(tx, { now: NOW, job })
 
         expect(rest).toEqual([])
         expect(row?.failuresInRow).toBe(failures)
@@ -165,9 +176,9 @@ describe('runHealth', () => {
       const ninja = await sequence(tx, ['ok', 'failed'], { source: 'ninja' })
       const plain = await sequence(tx, ['failed'])
       const mods = await sequence(tx, ['ok', 'stale'], { dataset: 'mods' })
-      await sequence(tx, ['ok'], { job: 'other' })
+      await sequence(tx, ['ok'], { job: `${job}-other` })
 
-      const rows = await runHealth(tx, { now: NOW, job: 'noop' })
+      const rows = await runHealth(tx, { now: NOW, job })
 
       expect(
         rows.map(r => ({
@@ -179,39 +190,97 @@ describe('runHealth', () => {
         })),
       ).toEqual([
         {
-          key: ['noop', null, null],
+          key: [job, null, null],
           last: plain[0],
           lastStatus: 'failed',
           success: null,
           failures: 1,
         },
         {
-          key: ['noop', null, 'mods'],
+          key: [job, null, 'mods'],
           last: mods[1],
           lastStatus: 'abandoned',
           success: mods[0],
           failures: 1,
         },
         {
-          key: ['noop', 'ninja', null],
+          key: [job, 'ninja', null],
           last: ninja[1],
           lastStatus: 'failed',
           success: ninja[0],
           failures: 1,
         },
       ])
-      expect(await runHealth(tx, { now: NOW, source: 'ninja' })).toHaveLength(1)
+      expect(
+        await runHealth(tx, { now: NOW, job, source: 'ninja' }),
+      ).toHaveLength(1)
+      expect(
+        (await runHealth(tx, { now: NOW, job, source: null })).map(r => [
+          r.source,
+          r.dataset,
+        ]),
+      ).toEqual([
+        [null, null],
+        [null, 'mods'],
+      ])
     })
   })
 
-  test('runs with the same started_at are ordered by id', async () => {
+  test('failures in a row are counted per job: two jobs on one source do not mix', async () => {
     await withRollback(db, async tx => {
-      await sequence(tx, ['ok', 'failed', 'failed'], { sameTime: true })
-      expect((await runHealth(tx, { now: NOW }))[0]?.failuresInRow).toBe(2)
+      const source = `src-${randomUUID()}`
+      const a = `${job}-a`
+      const b = `${job}-b`
+      const aOk = await insertRun(tx, 'ok', {
+        job: a,
+        source,
+        startedAt: at(60),
+      })
+      await insertRun(tx, 'failed', { job: b, source, startedAt: at(120) })
+      await insertRun(tx, 'failed', { job: a, source, startedAt: at(180) })
+      const bLast = await insertRun(tx, 'failed', {
+        job: b,
+        source,
+        startedAt: at(240),
+      })
+
+      const rows = await runHealth(tx, { now: NOW, source })
+
+      expect(
+        rows.map(r => [r.job, r.lastSuccess?.id ?? null, r.failuresInRow]),
+      ).toEqual([
+        [a, aOk, 1],
+        [b, null, 2],
+      ])
+      expect(rows[1]?.lastRun.id).toBe(bLast)
     })
+  })
+
+  test.each(['ascending', 'descending'])(
+    'runs with the same started_at are ordered by id, inserted in %s id order',
+    async order => {
+      await withRollback(db, async tx => {
+        const ids = [randomUUID(), randomUUID(), randomUUID()].sort()
+        const kinds: Kind[] = ['ok', 'ok', 'failed']
+        const rows = kinds.map((kind, i) => ({ kind, id: ids[i] }))
+        if (order === 'descending') rows.reverse()
+        for (const row of rows) {
+          await insertRun(tx, row.kind, { id: row.id, startedAt: at(60) })
+        }
+
+        const [health] = await runHealth(tx, { now: NOW, job })
+
+        expect(health?.lastRun.id).toBe(ids[2])
+        expect(health?.lastSuccess?.id).toBe(ids[1])
+        expect(health?.failuresInRow).toBe(1)
+      })
+    },
+  )
+
+  test('failures after a success with the same started_at count by id', async () => {
     await withRollback(db, async tx => {
       await sequence(tx, ['failed', 'failed', 'ok'], { sameTime: true })
-      expect((await runHealth(tx, { now: NOW }))[0]?.failuresInRow).toBe(0)
+      expect((await runHealth(tx, { now: NOW, job }))[0]?.failuresInRow).toBe(0)
     })
   })
 
@@ -225,7 +294,7 @@ describe('runHealth', () => {
         startedAt: at(61),
       })
 
-      const rows = await runHealth(tx, { now: NOW })
+      const rows = await runHealth(tx, { now: NOW, job })
 
       expect(rows.map(r => [r.dataset, r.failuresInRow])).toEqual([
         [null, 0],
@@ -236,7 +305,7 @@ describe('runHealth', () => {
 
   test('an empty log gives no rows', async () => {
     await withRollback(db, async tx => {
-      expect(await runHealth(tx, { now: NOW })).toEqual([])
+      expect(await runHealth(tx, { now: NOW, job })).toEqual([])
     })
   })
 })
@@ -257,6 +326,7 @@ describe('runsBetween', () => {
         from: at(60),
         to: at(120),
         now: NOW,
+        job,
       })
 
       expect(between.map(r => r.id)).toEqual([middle, atFrom])
@@ -266,6 +336,7 @@ describe('runsBetween', () => {
             from: at(0),
             to: at(200),
             now: NOW,
+            job,
             trigger: 'cli',
           })
         ).map(r => r.id),
@@ -276,6 +347,7 @@ describe('runsBetween', () => {
             from: at(0),
             to: at(200),
             now: NOW,
+            job,
             status: 'failed',
           })
         ).map(r => r.id),
@@ -292,7 +364,7 @@ describe('runsBetween', () => {
         dataset: 'mods',
         startedAt: at(61),
       })
-      const window = { from: at(0), to: at(200), now: NOW }
+      const window = { from: at(0), to: at(200), now: NOW, job }
 
       expect((await runsBetween(tx, window)).map(r => r.id)).toEqual([parent])
       expect(
@@ -307,7 +379,7 @@ describe('runsBetween', () => {
     await withRollback(db, async tx => {
       const stale = await insertRun(tx, 'stale', { startedAt: at(60) })
       const live = await insertRun(tx, 'running', { startedAt: at(61) })
-      const window = { from: at(0), to: at(200), now: NOW }
+      const window = { from: at(0), to: at(200), now: NOW, job }
 
       const abandoned = await runsBetween(tx, {
         ...window,
@@ -330,7 +402,7 @@ describe('runsBetween', () => {
         source: 'ninja',
         dataset: 'items',
       })
-      const window = { from: at(0), to: at(200), now: NOW }
+      const window = { from: at(0), to: at(200), now: NOW, job }
 
       expect(
         (await runsBetween(tx, { ...window, source: null })).map(r => r.id),
@@ -341,6 +413,44 @@ describe('runsBetween', () => {
     })
   })
 
+  test('the job filter keeps only that job', async () => {
+    await withRollback(db, async tx => {
+      const mine = await insertRun(tx, 'ok', { startedAt: at(60) })
+      await insertRun(tx, 'ok', { job: `${job}-other`, startedAt: at(61) })
+
+      const runs = await runsBetween(tx, {
+        from: at(0),
+        to: at(200),
+        now: NOW,
+        job,
+      })
+
+      expect(runs.map(r => r.id)).toEqual([mine])
+    })
+  })
+
+  test.each(['ascending', 'descending'])(
+    'runs with the same started_at come newest id first, inserted in %s id order',
+    async order => {
+      await withRollback(db, async tx => {
+        const ids = [randomUUID(), randomUUID()].sort()
+        const inserted = order === 'ascending' ? ids : [...ids].reverse()
+        for (const id of inserted) {
+          await insertRun(tx, 'ok', { id, startedAt: at(60) })
+        }
+
+        const runs = await runsBetween(tx, {
+          from: at(0),
+          to: at(200),
+          now: NOW,
+          job,
+        })
+
+        expect(runs.map(r => r.id)).toEqual([ids[1], ids[0]])
+      })
+    },
+  )
+
   test('limit keeps the newest runs', async () => {
     await withRollback(db, async tx => {
       const ids = await sequence(tx, ['ok', 'ok', 'ok'])
@@ -348,6 +458,7 @@ describe('runsBetween', () => {
         from: at(0),
         to: at(1000),
         now: NOW,
+        job,
         limit: 2,
       })
       expect(newest.map(r => r.id)).toEqual([ids[2], ids[1]])
@@ -404,9 +515,21 @@ describe('purgeRunEvents', () => {
 
       expect(await purgeRunEvents(tx, before)).toBe(2)
       expect(
-        (await tx.select().from(ingestEvents)).map(e => e.message).sort(),
+        (
+          await tx
+            .select()
+            .from(ingestEvents)
+            .where(inArray(ingestEvents.runId, [run, other]))
+        )
+          .map(e => e.message)
+          .sort(),
       ).toEqual(['edge', 'new'])
-      expect(await tx.select().from(ingestRuns)).toHaveLength(2)
+      expect(
+        await tx
+          .select()
+          .from(ingestRuns)
+          .where(inArray(ingestRuns.id, [run, other])),
+      ).toHaveLength(2)
       expect(await purgeRunEvents(tx, before)).toBe(0)
     })
   })
