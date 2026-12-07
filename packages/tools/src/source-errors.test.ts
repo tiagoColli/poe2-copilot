@@ -11,6 +11,7 @@ import {
 import * as sources from '@poe2/sources'
 import {
   SourceError,
+  SourceRefusedError,
   SourceResponseError,
   SourceSchemaError,
 } from '@poe2/sources'
@@ -73,6 +74,10 @@ const mapped: Record<string, { error: Error; text: string }> = {
       }),
     ),
     text: 'poe-ninja changed its response format (leagues)',
+  },
+  SourceRefusedError: {
+    error: withCause(new SourceRefusedError(fields)),
+    text: 'poe-ninja is not available on this server',
   },
 }
 

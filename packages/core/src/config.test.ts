@@ -26,6 +26,46 @@ function configError(fn: () => unknown): ConfigError {
   throw new Error('expected a ConfigError')
 }
 
+describe('hosted settings', () => {
+  const TOKEN = 'x'.repeat(32)
+
+  test('HOSTED defaults to false and parses true and false', () => {
+    expect(loadConfig(CONTACT).HOSTED).toBe(false)
+    expect(loadConfig({ ...CONTACT, HOSTED: 'true' }).HOSTED).toBe(true)
+    expect(loadConfig({ ...CONTACT, HOSTED: 'false' }).HOSTED).toBe(false)
+  })
+
+  test('HOSTED rejects a value that is not a boolean', () => {
+    const error = configError(() =>
+      loadConfig({ ...CONTACT, HOSTED: 'yes please' }),
+    )
+    expect(error.message).toContain('HOSTED')
+  })
+
+  test('SERVER_TOKEN accepts 32 or more URL-safe characters', () => {
+    const hex = 'a1b2c3d4'.repeat(8)
+    for (const token of [TOKEN, hex, 'A-z_9.~+/='.repeat(4)]) {
+      expect(loadConfig({ ...CONTACT, SERVER_TOKEN: token }).SERVER_TOKEN).toBe(
+        token,
+      )
+    }
+  })
+
+  test.each([
+    ['too short', 'short'],
+    ['31 characters', 'x'.repeat(31)],
+    ['a space inside', `${'x'.repeat(16)} ${'x'.repeat(16)}`],
+    ['a trailing newline', `${TOKEN}\n`],
+    ['non-ASCII', `${TOKEN}é`],
+  ])('SERVER_TOKEN refuses %s, without echoing the value', (_name, token) => {
+    const error = configError(() =>
+      loadConfig({ ...CONTACT, SERVER_TOKEN: token }),
+    )
+    expect(error.message).toContain('SERVER_TOKEN')
+    expect(error.message).not.toContain(token)
+  })
+})
+
 describe('loadConfig', () => {
   test('returns typed defaults for an empty env', () => {
     const config = loadConfig(CONTACT)
@@ -37,6 +77,7 @@ describe('loadConfig', () => {
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
       RAW_STORE_PATH: 'data/raw',
+      HOSTED: false,
     })
   })
 
@@ -56,6 +97,7 @@ describe('loadConfig', () => {
       HTTP_MAX_WAIT_MS: 5000,
       JOBS_DISABLED_SCHEDULES: [],
       RAW_STORE_PATH: 'data/raw',
+      HOSTED: false,
     })
   })
 
@@ -92,6 +134,7 @@ describe('loadConfig', () => {
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
       RAW_STORE_PATH: 'data/raw',
+      HOSTED: false,
     })
   })
 
@@ -148,7 +191,11 @@ describe('database URLs', () => {
   })
 
   test('marks both URLs as secrets', () => {
-    expect(secretKeys).toEqual(['DATABASE_URL', 'TEST_DATABASE_URL'])
+    expect(secretKeys).toEqual([
+      'DATABASE_URL',
+      'TEST_DATABASE_URL',
+      'SERVER_TOKEN',
+    ])
   })
 })
 

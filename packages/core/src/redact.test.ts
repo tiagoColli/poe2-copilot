@@ -7,6 +7,7 @@ const secretValues: Record<string, string> = {
   DATABASE_URL: 'postgres://poe2:pw-db-7c1e9a@db.internal:5432/poe2_dev',
   TEST_DATABASE_URL: 'postgres://poe2:pw-test-41bd02@db.internal:5432/x_test',
   FAKE_API_KEY: 'fk_live_s3cr"et\\value-9f2c',
+  SERVER_TOKEN: 'sv-3f9a1c7e5b2d4086a1e9c3b7d5f20481',
 }
 
 function secretFor(key: string): string {

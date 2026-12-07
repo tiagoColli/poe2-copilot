@@ -4,7 +4,11 @@ import {
   HttpStatusError,
   RateLimitWaitError,
 } from '@poe2/core'
-import { SourceResponseError, SourceSchemaError } from '@poe2/sources'
+import {
+  SourceRefusedError,
+  SourceResponseError,
+  SourceSchemaError,
+} from '@poe2/sources'
 import { ToolError } from './define.ts'
 
 function message(error: unknown): string | undefined {
@@ -26,6 +30,9 @@ function message(error: unknown): string | undefined {
   }
   if (error instanceof SourceSchemaError) {
     return `${error.source} changed its response format (${error.endpoint})`
+  }
+  if (error instanceof SourceRefusedError) {
+    return `${error.source} is not available on this server`
   }
   return undefined
 }

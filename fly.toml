@@ -12,6 +12,8 @@ kill_timeout = '30s'
 [env]
   NODE_ENV = 'production'
   LOG_LEVEL = 'info'
+  # Sources marked localOnly (trade2) are refused on this machine.
+  HOSTED = 'true'
 
 [[vm]]
   size = 'shared-cpu-1x'

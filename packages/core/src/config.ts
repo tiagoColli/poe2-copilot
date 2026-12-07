@@ -35,6 +35,19 @@ export const configSchema = z.object({
   HTTP_MAX_WAIT_MS: z.coerce.number().int().positive().default(30000),
   JOBS_DISABLED_SCHEDULES: z.string().default('').transform(splitList),
   RAW_STORE_PATH: z.string().default('data/raw'),
+  /**
+   * True on a hosted machine. A hosted process refuses any source marked
+   * `localOnly`, and the HTTP server requires `SERVER_TOKEN`.
+   */
+  HOSTED: z.stringbool().default(false),
+  /** Bearer token for the hosted HTTP server, such as `openssl rand -hex 32`. */
+  SERVER_TOKEN: z
+    .string()
+    .regex(/^[A-Za-z0-9._~+/=-]{32,}$/, {
+      error:
+        'must be 32 or more URL-safe characters (A-Z a-z 0-9 . _ ~ + / = -)',
+    })
+    .optional(),
 })
 
 export type Config = z.infer<typeof configSchema>
@@ -56,6 +69,7 @@ export type RawStoreConfig = z.infer<typeof rawStoreConfigSchema>
 export const secretKeys = [
   'DATABASE_URL',
   'TEST_DATABASE_URL',
+  'SERVER_TOKEN',
 ] as const satisfies readonly (keyof Config)[]
 
 export type Env = Readonly<Record<string, string | undefined>>

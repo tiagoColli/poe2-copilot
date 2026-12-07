@@ -18,7 +18,7 @@ import {
 import { z } from 'zod'
 import type { SourceName } from './adapters.ts'
 import { defineEndpoint, defineSource, sourceSettings } from './define.ts'
-import { SourceSchemaError } from './errors.ts'
+import { SourceRefusedError, SourceSchemaError } from './errors.ts'
 import { fetchSource, type SourceHttp } from './fetch.ts'
 import { createSources, type Sources } from './sources.ts'
 
@@ -156,6 +156,37 @@ describe('createSources', () => {
     const first = await sources.fetch(demo, 'list', {})
     const second = await sources.fetch(demo, 'list', {})
     expect([first.cache, second.cache]).toEqual(['miss', 'hit'])
+    expect(dispatched).toBe(1)
+  })
+})
+
+describe('createSources: localOnly on a hosted process', () => {
+  const local = { ...demo, localOnly: true as const }
+
+  test('a hosted process refuses a localOnly source before any request', async () => {
+    const sources = createSources(client(sourceSettings([demo])), {
+      hosted: true,
+    })
+    const error: unknown = await sources
+      .fetch(local, 'list', {})
+      .catch((err: unknown) => err)
+    expect(error).toBeInstanceOf(SourceRefusedError)
+    expect(error).toMatchObject({ code: 'POE2_SOURCE_REFUSED' })
+    expect(dispatched).toBe(0)
+  })
+
+  test('a hosted process still fetches a source that is not localOnly', async () => {
+    const sources = createSources(client(sourceSettings([demo])), {
+      hosted: true,
+    })
+    const result = await sources.fetch(demo, 'list', {})
+    expect(result.data).toEqual([{ id: 'a' }])
+  })
+
+  test('a local run fetches a localOnly source', async () => {
+    const sources = createSources(client(sourceSettings([demo])))
+    const result = await sources.fetch(local, 'list', {})
+    expect(result.data).toEqual([{ id: 'a' }])
     expect(dispatched).toBe(1)
   })
 })

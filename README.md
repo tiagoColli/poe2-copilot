@@ -76,8 +76,9 @@ Run the server:
 pnpm --filter @poe2/server start
 ```
 
-It serves `http://127.0.0.1:8787` (`HTTP_PORT` changes the port). It listens
-on `127.0.0.1` only and has no auth yet, so never expose it.
+It serves `http://127.0.0.1:8787` (`HTTP_PORT` changes the port). Locally it
+listens on `127.0.0.1` only and has no auth, so never expose it; the hosted
+server below is the one that takes a token.
 
 Run the job worker, a separate process, next to it:
 
@@ -444,6 +445,24 @@ fly logs -a poe2-copilot-worker  # look for "worker started"
 Its secrets live in Fly: `DATABASE_URL` from `fly mpg attach`, and
 `HTTP_CONTACT` from `fly secrets set`. Stop the worker on your laptop while
 the hosted one runs, so jobs come from `main` only.
+
+## Hosted server
+
+The HTTP/MCP server runs as its own Fly app (`fly.server.toml`, same image,
+HTTPS only). With `HOSTED=true` every request needs
+`Authorization: Bearer <SERVER_TOKEN>`; anything else gets `401`. Sources
+marked `localOnly` (trade2) are refused on the server and the worker, and a
+`trade2` adapter without `localOnly` is rejected at startup.
+
+```sh
+export SERVER_TOKEN=$(openssl rand -hex 32)    # keep it in a password manager
+fly secrets set SERVER_TOKEN=$SERVER_TOKEN HTTP_CONTACT=<contact> -a poe2-copilot-server
+fly mpg attach <cluster-id> -a poe2-copilot-server
+fly deploy -c fly.server.toml
+curl -H "Authorization: Bearer $SERVER_TOKEN" https://poe2-copilot-server.fly.dev/tools
+```
+
+An MCP client sends the same header to `https://poe2-copilot-server.fly.dev/mcp`.
 
 ## Layout
 

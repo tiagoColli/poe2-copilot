@@ -28,7 +28,10 @@ export const DB_CLOSE_TIMEOUT_MS = 5000
 export const DB_STATEMENT_TIMEOUT_MS = 15_000
 
 export type RuntimeOptions = {
-  config: Pick<Config, 'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL'>
+  config: Pick<
+    Config,
+    'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL' | 'HOSTED'
+  >
   logger: Logger
   adapters?: readonly SourceAdapter[]
   dbConnectTimeoutMs?: number
@@ -102,7 +105,10 @@ export function createRuntime({
   dbCloseTimeoutMs = DB_CLOSE_TIMEOUT_MS,
   dbStatementTimeoutMs = DB_STATEMENT_TIMEOUT_MS,
 }: RuntimeOptions): Runtime {
-  const settings = sourceSettings(adapters)
+  const hosted = config.HOSTED
+  const settings = sourceSettings(
+    hosted ? adapters.filter(adapter => adapter.localOnly !== true) : adapters,
+  )
   const url = config.DATABASE_URL
   const handle =
     url === undefined
@@ -131,7 +137,7 @@ export function createRuntime({
   let closing: Promise<void> | undefined
   return {
     http,
-    sources: createSources(http),
+    sources: createSources(http, { hosted }),
     db: handle?.db,
     cacheStore: handle === undefined ? 'memory' : 'postgres',
     close: () =>
