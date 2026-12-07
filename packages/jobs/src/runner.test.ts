@@ -25,11 +25,12 @@ const list = createJobList([
   }),
 ])
 
-function start(disabledSchedules: string[]) {
+function start(disabledSchedules: string[], disabledJobs: string[] = []) {
   return startJobRunner({
     url: unreachable,
     jobs: list,
     disabledSchedules,
+    disabledJobs,
     logger,
     runtime: testJobRuntime(),
   })
@@ -42,6 +43,12 @@ describe('startJobRunner', () => {
     await expect(result).rejects.toThrow(
       'JOBS_DISABLED_SCHEDULES: unknown job "nope"',
     )
+  })
+
+  test('rejects an unknown disabled job before connecting', async () => {
+    const result = start([], ['nope'])
+    await expect(result).rejects.toBeInstanceOf(ConfigError)
+    await expect(result).rejects.toThrow('JOBS_DISABLED: unknown job "nope"')
   })
 
   test('rejects disabling a job that has no schedule', async () => {

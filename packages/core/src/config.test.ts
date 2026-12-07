@@ -76,6 +76,7 @@ describe('loadConfig', () => {
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
+      JOBS_DISABLED: [],
       RAW_STORE_PATH: 'data/raw',
       HOSTED: false,
     })
@@ -96,6 +97,7 @@ describe('loadConfig', () => {
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 5000,
       JOBS_DISABLED_SCHEDULES: [],
+      JOBS_DISABLED: [],
       RAW_STORE_PATH: 'data/raw',
       HOSTED: false,
     })
@@ -133,6 +135,7 @@ describe('loadConfig', () => {
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
+      JOBS_DISABLED: [],
       RAW_STORE_PATH: 'data/raw',
       HOSTED: false,
     })
@@ -275,25 +278,27 @@ describe('HTTP config', () => {
   })
 })
 
-describe('JOBS_DISABLED_SCHEDULES', () => {
-  test('JOBS_DISABLED_SCHEDULES splits, trims and de-duplicates names', () => {
-    const cases: [string | undefined, string[]][] = [
-      [undefined, []],
-      ['', []],
-      ['a,b', ['a', 'b']],
-      [' a , ,b ', ['a', 'b']],
-      ['a,a', ['a']],
-      [',', []],
-    ]
-    for (const [value, expected] of cases) {
-      expect(
-        loadConfig({ ...CONTACT, JOBS_DISABLED_SCHEDULES: value })
-          .JOBS_DISABLED_SCHEDULES,
-        `value ${JSON.stringify(value)}`,
-      ).toEqual(expected)
-    }
-  })
-})
+describe.each(['JOBS_DISABLED_SCHEDULES', 'JOBS_DISABLED'] as const)(
+  '%s',
+  key => {
+    test(`${key} splits, trims and de-duplicates names`, () => {
+      const cases: [string | undefined, string[]][] = [
+        [undefined, []],
+        ['', []],
+        ['a,b', ['a', 'b']],
+        [' a , ,b ', ['a', 'b']],
+        ['a,a', ['a']],
+        [',', []],
+      ]
+      for (const [value, expected] of cases) {
+        expect(
+          loadConfig({ ...CONTACT, [key]: value })[key],
+          `value ${JSON.stringify(value)}`,
+        ).toEqual(expected)
+      }
+    })
+  },
+)
 
 describe('RAW_STORE_PATH', () => {
   test('RAW_STORE_PATH defaults to data/raw when unset or empty', () => {

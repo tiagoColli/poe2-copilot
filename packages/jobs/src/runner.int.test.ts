@@ -82,14 +82,21 @@ async function start(
   list: JobList,
   {
     disabledSchedules = [],
+    disabledJobs = [],
     logger = testLogger().logger,
     inSchema = schema,
-  }: { disabledSchedules?: string[]; logger?: Logger; inSchema?: string } = {},
+  }: {
+    disabledSchedules?: string[]
+    disabledJobs?: string[]
+    logger?: Logger
+    inSchema?: string
+  } = {},
 ): Promise<PgBoss> {
   const runner = await startJobRunner({
     url,
     jobs: list,
     disabledSchedules,
+    disabledJobs,
     logger,
     runtime: testJobRuntime(),
     schema: inSchema,
@@ -364,6 +371,32 @@ describe('schedules', () => {
     if (id === null) throw new Error('send returned no id')
     await boss.drain(off.name)
     expect((await findJob(boss, off.name, id))?.state).toBe('completed')
+  })
+
+  test('a job named in JOBS_DISABLED is neither scheduled nor taken: a sent job stays queued', async () => {
+    const kept = job(`r5c-${suffix()}`, { cron: '0 * * * *' })
+    const off = job(`r5d-${suffix()}`, { cron: '0 * * * *' })
+    const list = createJobList([kept, off])
+    await start(list)
+    await stopAll()
+    const { out, logger } = testLogger()
+    const boss = await start(list, { disabledJobs: [off.name], logger })
+    expect(await schedules(boss)).toEqual([
+      { name: kept.name, cron: '0 * * * *' },
+    ])
+    expect(
+      out.lines().find(line => line.msg === 'jobs disabled'),
+    ).toMatchObject({ disabled: [off.name] })
+    const id = await sendJob(boss, off, {})
+    if (id === null) throw new Error('send returned no id')
+    const keptId = await sendJob(boss, kept, {})
+    if (keptId === null) throw new Error('send returned no id')
+    await until(async () =>
+      (await findJob(boss, kept.name, keptId))?.state === 'completed'
+        ? true
+        : undefined,
+    )
+    expect((await findJob(boss, off.name, id))?.state).toBe('created')
   })
 
   test('removes a stored schedule whose job is no longer declared', async () => {

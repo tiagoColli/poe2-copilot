@@ -38,10 +38,10 @@ describe.each(['fly.toml', 'fly.server.toml'])('%s', file => {
 })
 
 describe('fly.toml (worker)', () => {
-  test('keeps refresh-reference off its schedule: its disk cannot hold the raw store', () => {
-    expect(
-      table('fly.toml', 'env').map(env => env.values.JOBS_DISABLED_SCHEDULES),
-    ).toEqual(['refresh-reference'])
+  test('never runs refresh-reference, scheduled or sent: its disk cannot hold the raw store', () => {
+    const [env] = table('fly.toml', 'env')
+    expect(env?.values.JOBS_DISABLED).toBe('refresh-reference')
+    expect(env?.values.JOBS_DISABLED_SCHEDULES).toBeUndefined()
   })
 
   test('opens no port', () => {

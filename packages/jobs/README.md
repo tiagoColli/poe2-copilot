@@ -156,8 +156,9 @@ source `repoe`.
 1. **The index page** runs as the child run `index`. Its bytes go to the raw
    store, its title gives the export's label (`PoE2 version 0.5.5.10`), and
    `ensureGameVersion` records the game version (`0.5.5`) with an estimated
-   date: the page's `Last-Modified`. A page with no label, or two different
-   ones, fails the job before any dataset.
+   date: the page's `Last-Modified`. A page with no label, two different ones,
+   or one that isn't a version number (`0.5.5.10.`), fails the job before any
+   dataset.
 2. **Each of the 14 datasets** then runs as its own child run, in a fixed
    order: the file is fetched fresh (never cached), put in the raw store
    **before** it is parsed, parsed, turned into rows and imported with
@@ -176,11 +177,11 @@ for <datasets>`. It is a `FinalJobError` (no retry) only when every
    error, a 5xx or a database error (a `ReferenceDataError` with a `cause`)
    is retried.
 
-The hosted worker has the schedule off (`JOBS_DISABLED_SCHEDULES` in
-`fly.toml`): its disk is wiped on every deploy, so the raw store would not
-last there. Run it on a machine with a lasting `RAW_STORE_PATH`. To run it
-now, send it as in [Try it](#try-it), with `refreshReference` in place of
-`noop`.
+The hosted worker never runs it (`JOBS_DISABLED` in `fly.toml`): its disk is
+wiped on every deploy, so the raw store would not last there. A job sent to the
+shared database waits in its queue until a local worker takes it. Run it on a
+machine with a lasting `RAW_STORE_PATH`. To run it now, send it as in
+[Try it](#try-it), with `refreshReference` in place of `noop`.
 
 ## Run the worker
 
@@ -206,6 +207,9 @@ directly.
 - `JOBS_DISABLED_SCHEDULES=noop,refresh-leagues` turns those schedules off.
   The jobs still run when sent. A name that isn't in the list, or a job with no
   `cron`, stops the worker with an error.
+- `JOBS_DISABLED=refresh-reference` turns the schedule off and keeps this
+  worker from taking the job: one sent waits in its queue for another worker.
+  A name that isn't in the list stops the worker with an error.
 
 ## Database
 

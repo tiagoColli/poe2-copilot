@@ -86,6 +86,7 @@ export async function startWorker({
         url,
         jobs,
         disabledSchedules: config.JOBS_DISABLED_SCHEDULES,
+        disabledJobs: config.JOBS_DISABLED,
         logger,
         runtime: {
           http,

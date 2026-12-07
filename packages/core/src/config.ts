@@ -34,6 +34,8 @@ export const configSchema = z.object({
   ]),
   HTTP_MAX_WAIT_MS: z.coerce.number().int().positive().default(30000),
   JOBS_DISABLED_SCHEDULES: z.string().default('').transform(splitList),
+  /** Jobs this process neither schedules nor takes from the queue. */
+  JOBS_DISABLED: z.string().default('').transform(splitList),
   RAW_STORE_PATH: z.string().default('data/raw'),
   /**
    * True on a hosted machine. A hosted process refuses any source marked
