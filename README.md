@@ -598,7 +598,8 @@ The HTTP/MCP server runs as its own Fly app (`fly.server.toml`, same image,
 HTTPS only). With `HOSTED=true` every request needs
 `Authorization: Bearer <SERVER_TOKEN>`; anything else gets `401`. Sources
 marked `localOnly` (trade2) are refused on the server and the worker, and a
-`trade2` adapter without `localOnly` is rejected at startup.
+`trade2` adapter without `localOnly` is rejected at startup. `trade2-data` (the
+trade site's static data) is not local only.
 
 ```sh
 export SERVER_TOKEN=$(openssl rand -hex 32)    # keep it in a password manager

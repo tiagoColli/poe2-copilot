@@ -23,8 +23,13 @@ import {
   type RecordEntry,
 } from './fixtures.ts'
 import { repoeRecordEntries } from './repoe-fixtures.ts'
+import { trade2DataRecordEntries } from './trade2-data-fixtures.ts'
 
-const everyEntry = [...recordList, ...repoeRecordEntries()]
+const everyEntry = [
+  ...recordList,
+  ...repoeRecordEntries(),
+  ...trade2DataRecordEntries(),
+]
 
 const onDisk = globSync('**/*.json', { cwd: fixturesDir })
   .map(file => file.replaceAll('\\', '/'))

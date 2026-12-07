@@ -14,6 +14,7 @@ import {
 import { sourceSettings, type SourceAdapter } from './define.ts'
 import { fixturesDir } from './fixtures.ts'
 import { repoeDatasets } from './repoe.ts'
+import { trade2DataDatasets } from './trade2-data.ts'
 
 export type ReplayClient<S extends string> = {
   http: HttpClient<S>
@@ -66,5 +67,12 @@ export async function replayClient<const A extends readonly SourceAdapter[]>(
 export function repoeFixtureFiles(): string[] {
   return ['index', ...repoeDatasets].map(name =>
     resolve(fixturesDir, 'repoe', `${name}.json`),
+  )
+}
+
+/** The recorded trade2-data files, one per dataset. */
+export function trade2DataFixtureFiles(): string[] {
+  return trade2DataDatasets.map(name =>
+    resolve(fixturesDir, 'trade2-data', `${name}.json`),
   )
 }
