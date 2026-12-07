@@ -1,16 +1,49 @@
 import { performance } from 'node:perf_hooks'
-import { withLogContext, type Logger } from '@poe2/core'
+import { withLogContext, type Logger, type RedactedError } from '@poe2/core'
 import type { Job as PgJob } from 'pg-boss'
 import type { Job, JobContext, JobRuntime } from './define.ts'
-import { createRunLog, disabledRunLog, settle } from './run-log.ts'
+import { createRunLog, disabledRunLog, errorName, settle } from './run-log.ts'
 import { InvalidRunMeta, RUN_META_KEY, readRunMeta } from './run-meta.ts'
 
 export type Outcome = 'completed' | 'failed'
 
 type HandlerContext = Omit<JobContext, 'run'>
 
-function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error
+class RedactedJobError extends Error {
+  readonly code: string | undefined
+
+  constructor({ name, code, message }: RedactedError) {
+    super(message)
+    this.name = name
+    this.code = code
+  }
+}
+
+function messageWithCauses(error: Error): string {
+  const seen = new Set<unknown>([error])
+  let message = error.message
+  let cause = error.cause
+  while (cause instanceof Error && !seen.has(cause)) {
+    seen.add(cause)
+    message += `: ${cause.message}`
+    cause = cause.cause
+  }
+  return message
+}
+
+function redactThrown(
+  redactor: { error(error: unknown): RedactedError },
+  error: unknown,
+): RedactedJobError {
+  if (error instanceof RedactedJobError) return error
+  const flat =
+    error instanceof Error
+      ? Object.assign(new Error(messageWithCauses(error)), {
+          name: error.name,
+          code: (error as { code?: unknown }).code,
+        })
+      : error
+  return new RedactedJobError(redactor.error(flat))
 }
 
 async function runWithoutLog(
@@ -39,7 +72,7 @@ async function runWithLog(
     source: job.source ?? null,
     dataset: job.dataset ?? null,
     trigger: meta.trigger,
-    startedBy: meta.by,
+    startedBy: meta.by === null ? null : runRedactor.text(meta.by),
     params: runRedactor.value(rest),
     attempt,
     startedAt,
@@ -77,7 +110,9 @@ async function runWithLog(
   } catch (error) {
     log.error({ errorName: errorName(error), runId }, 'run log close failed')
   }
-  if (settled.threw) throw settled.error
+  if (settled.threw) {
+    throw redactThrown(runRedactor, settled.error)
+  }
 }
 
 function runOne(
@@ -104,8 +139,9 @@ function runOne(
       else await runWithLog(job, log, runtime, pgJob, ctx)
       outcome = 'completed'
     } catch (error) {
-      log.error({ err: error }, 'job failed')
-      throw error
+      const redacted = redactThrown(runtime.redactor, error)
+      log.error({ err: redacted }, 'job failed')
+      throw redacted
     } finally {
       const durationMs =
         Math.round((performance.now() - startedAt) * 1000) / 1000

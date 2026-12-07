@@ -39,6 +39,8 @@ const schema = `pgboss_t_${suffix()}`
 const cronSchema = `${schema}_cron`
 const running: JobRunner[] = []
 
+vi.setConfig({ testTimeout: 30_000 })
+
 async function sql<R extends pg.QueryResultRow>(
   text: string,
   values: unknown[] = [],

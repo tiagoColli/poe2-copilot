@@ -17,7 +17,15 @@ import {
 } from '@poe2/db'
 import { createTestDb } from '@poe2/db/testing'
 import type { PgBoss } from 'pg-boss'
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest'
 import { z } from 'zod'
 import { defineJob, type Job, type JobContext } from './define.ts'
 import { jobs as shippedJobs } from './index.ts'
@@ -37,6 +45,8 @@ const handle = createTestDb(config)
 const { db, pool } = handle
 const running: JobRunner[] = []
 const silent = createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} })
+
+vi.setConfig({ testTimeout: 30_000 })
 
 beforeAll(async () => {
   await installJobSchema(url, schema)
@@ -118,6 +128,14 @@ async function rowsText(runId: string): Promise<string> {
     [runId],
   )
   return result.rows.map(row => row.text).join('\n')
+}
+
+async function jobOutput(jobId: string): Promise<string> {
+  const result = await pool.query<{ text: string | null }>(
+    `select output::text as text from "${schema}".job where id = $1::uuid`,
+    [jobId],
+  )
+  return result.rows[0]?.text ?? ''
 }
 
 function probe(
@@ -267,6 +285,35 @@ describe('the runner writes a run for every job', () => {
       }),
     ])
   })
+
+  test('a retry resumes the child run of a dataset that failed on the first attempt', async () => {
+    const job = probe(
+      async (_data, ctx) => {
+        await ctx.run.dataset('mods', child => {
+          child.count({ upserted: ctx.retryCount + 1 })
+          if (ctx.retryCount === 0) throw new Error('first try')
+        })
+      },
+      { retry: { retryLimit: 1, retryDelay: 0 } },
+    )
+    const boss = await start([job])
+    const id = await send(boss, job.name, {})
+    const run = await until(async () => {
+      const found = await runOf(id)
+      return found?.status === 'succeeded' ? found : undefined
+    })
+    expect(run).toMatchObject({ attempt: 2 })
+    const details = await getRun(db, run.id, new Date())
+    expect(details?.children).toEqual([
+      expect.objectContaining({
+        dataset: 'mods',
+        attempt: 2,
+        status: 'succeeded',
+        upserted: 2,
+        error: null,
+      }),
+    ])
+  })
 })
 
 describe('what the run log stores is redacted', () => {
@@ -286,18 +333,35 @@ describe('what the run log stores is redacted', () => {
             target: `https://h.test/a?q=${conn}`,
             renamed: conn,
           })
+          ctx.run.setLabel(`v ${conn}`)
+          ctx.run.setRawHash(`h ${conn}`)
+          await ctx.run.addCost({ [`k-${conn}`]: 1 })
+          await ctx.run.dataset(`d-${conn}`, child =>
+            child.event('info', 'child', 'in the child'),
+          )
           throw new Error(`connect with ${conn} failed`)
         },
       })
       const boss = await start([job], {
         redactor: createRedactor({ [key]: secret }),
       })
-      const run = await finished(await send(boss, job.name, { conn: secret }))
+      const id = await send(boss, job.name, {
+        _run: { trigger: 'cli', by: secret },
+        conn: secret,
+      })
+      const run = await finished(id)
       expect(run.status).toBe('failed')
       const text = await rowsText(run.id)
       expect(text).toContain('calling')
+      expect(text).toContain('in the child')
       expect(text).toContain('[REDACTED]')
       expect(text).not.toContain(secret)
+      const output = await until(async () => {
+        const found = await jobOutput(id)
+        return found.includes('connect with') ? found : undefined
+      })
+      expect(output).toContain('[REDACTED]')
+      expect(output).not.toContain(secret)
     },
   )
 
@@ -314,12 +378,18 @@ describe('what the run log stores is redacted', () => {
       throw new Error(`could not parse near "${transcript.slice(40, 104)}"`)
     })
     const boss = await start([job])
-    const run = await finished(await send(boss, job.name, {}))
+    const id = await send(boss, job.name, {})
+    const run = await finished(id)
     expect(run.status).toBe('failed')
     const text = await rowsText(run.id)
     expect(text).toContain('odd line')
+    const output = await until(async () => {
+      const found = await jobOutput(id)
+      return found.includes('could not parse') ? found : undefined
+    })
     for (let i = 0; i + 32 <= transcript.length; i += 1) {
       expect(text).not.toContain(transcript.slice(i, i + 32))
+      expect(output).not.toContain(transcript.slice(i, i + 32))
     }
   })
 })

@@ -19,10 +19,13 @@ export type RunLog = {
   /** Adds money or tokens spent, by key. Written at once, and kept across attempts. */
   addCost(cost: Readonly<Record<string, number>>): Promise<void>
   /** Runs `fn` as the child run of one dataset, closed with its outcome; rethrows its error. */
-  dataset<T>(name: string, fn: (run: RunLog) => T | Promise<T>): Promise<T>
+  dataset<T>(name: string, fn: (run: ChildRunLog) => T | Promise<T>): Promise<T>
   /** Keeps `text`, and any 32-character run of it, out of every later write of this run. */
   protect(text: string): void
 }
+
+/** The `RunLog` of a dataset's child run: a child has no datasets of its own. */
+export type ChildRunLog = Omit<RunLog, 'dataset'>
 
 export type CloseStatus = RunClose['status']
 
@@ -42,7 +45,7 @@ export type Settled = { threw: boolean; error: unknown; aborted: boolean }
 
 export type RunLogHandle = {
   log: RunLog
-  /** Waits for every write this run and its children started. */
+  /** Waits for every dataset and every write this run and its children started. */
   flush(): Promise<void>
   /** Closes the run with `settled`'s status; false when a later attempt owns it. */
   close(settled: Settled, signal: AbortSignal): Promise<boolean>
@@ -57,9 +60,15 @@ type Scope = {
   signal: AbortSignal
   attempt: number
   writes: Writes
+  costKeys: Set<string>
 }
 
 const COUNT_KEYS = ['fetched', 'upserted', 'deleted', 'skipped'] as const
+
+export const MAX_RUN_COUNT = 2_147_483_647
+export const MAX_DATASET_NAME_LENGTH = 200
+export const MAX_COST_KEY_LENGTH = 64
+export const MAX_COST_KEYS = 64
 
 function zeroCounts(): RunCounts {
   return { fetched: 0, upserted: 0, deleted: 0, skipped: 0 }
@@ -85,6 +94,11 @@ function checkCounts(counts: Partial<RunCounts>): void {
 
 function checkCost(cost: Readonly<Record<string, number>>): void {
   for (const [key, value] of Object.entries(cost)) {
+    if (key.length > MAX_COST_KEY_LENGTH) {
+      throw new TypeError(
+        `run cost key over ${String(MAX_COST_KEY_LENGTH)} characters`,
+      )
+    }
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
       throw new TypeError(
         `run cost ${key} must be a finite non-negative number, got ${String(value)}`,
@@ -96,6 +110,18 @@ function checkCost(cost: Readonly<Record<string, number>>): void {
 function reasonMessage(reason: unknown): string {
   if (reason instanceof Error) return reason.message
   return typeof reason === 'string' ? reason : 'the job expired'
+}
+
+function checkDatasetName(name: unknown): void {
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name.length > MAX_DATASET_NAME_LENGTH
+  ) {
+    throw new TypeError(
+      `a dataset name is 1 to ${String(MAX_DATASET_NAME_LENGTH)} characters`,
+    )
+  }
 }
 
 function addCounts(into: RunCounts, from: Readonly<RunCounts>): void {
@@ -112,6 +138,7 @@ function createScopedRunLog(
   const known = typeof runId === 'string' ? { runId } : {}
   const counts = zeroCounts()
   const datasets = new Set<string>()
+  const running = new Set<Promise<void>>()
   let label: string | null = null
   let rawHash: string | null = null
 
@@ -146,7 +173,16 @@ function createScopedRunLog(
 
     count(more) {
       checkCounts(more)
-      for (const key of COUNT_KEYS) counts[key] += more[key] ?? 0
+      const next = { ...counts }
+      for (const key of COUNT_KEYS) {
+        next[key] += more[key] ?? 0
+        if (next[key] > MAX_RUN_COUNT) {
+          throw new TypeError(
+            `run count ${key} would pass ${String(MAX_RUN_COUNT)}`,
+          )
+        }
+      }
+      Object.assign(counts, next)
     },
 
     setLabel(value) {
@@ -159,38 +195,32 @@ function createScopedRunLog(
 
     addCost(cost) {
       checkCost(cost)
-      const copy = { ...cost }
+      const copy = Object.fromEntries(
+        Object.entries(cost).map(([key, value]) => [redactor.text(key), value]),
+      )
+      const added = Object.keys(copy).filter(key => !scope.costKeys.has(key))
+      if (scope.costKeys.size + added.length > MAX_COST_KEYS) {
+        throw new TypeError(
+          `a run has at most ${String(MAX_COST_KEYS)} cost keys`,
+        )
+      }
+      for (const key of added) scope.costKeys.add(key)
       if (Object.keys(copy).length === 0) return Promise.resolve()
       return write('run cost write failed', to => store.addCost(to, copy))
     },
 
-    async dataset<T>(
+    dataset<T>(
       name: string,
-      fn: (run: RunLog) => T | Promise<T>,
+      fn: (run: ChildRunLog) => T | Promise<T>,
     ): Promise<T> {
-      if (parent !== undefined) {
-        throw new Error(`dataset "${name}" cannot run inside another dataset`)
-      }
-      if (datasets.has(name)) {
-        throw new Error(`dataset "${name}" already ran in this attempt`)
-      }
-      datasets.add(name)
-      const childId = await store.openChild(await id, {
-        dataset: name,
-        attempt: scope.attempt,
-        startedAt: new Date(),
-      })
-      const child = createScopedRunLog(scope, childId, counts)
-      const settled = await settle(() => fn(child.log), scope.signal)
-      await child.flush()
-      await child.close(settled, scope.signal).catch((error: unknown) => {
-        logger.error(
-          { errorName: errorName(error), runId: childId },
-          'run log close failed',
-        )
-      })
-      if (settled.threw) throw settled.error
-      return settled.value as T
+      const task = runDataset(name, fn)
+      const tracked = task.then(
+        () => undefined,
+        () => undefined,
+      )
+      running.add(tracked)
+      void tracked.then(() => running.delete(tracked))
+      return task
     },
 
     protect(text) {
@@ -198,9 +228,48 @@ function createScopedRunLog(
     },
   }
 
+  async function runDataset<T>(
+    name: string,
+    fn: (run: ChildRunLog) => T | Promise<T>,
+  ): Promise<T> {
+    if (parent !== undefined) {
+      throw new Error(`dataset "${name}" cannot run inside another dataset`)
+    }
+    checkDatasetName(name)
+    if (datasets.has(name)) {
+      throw new Error(`dataset "${name}" already ran in this attempt`)
+    }
+    datasets.add(name)
+    let childId: string
+    try {
+      childId = await store.openChild(await id, {
+        dataset: redactor.text(name),
+        attempt: scope.attempt,
+        startedAt: new Date(),
+      })
+    } catch (error) {
+      datasets.delete(name)
+      throw error
+    }
+    const child = createScopedRunLog(scope, childId, counts)
+    const settled = await settle(() => fn(child.log), scope.signal)
+    await child.flush()
+    await child.close(settled, scope.signal).catch((error: unknown) => {
+      logger.error(
+        { errorName: errorName(error), runId: childId },
+        'run log close failed',
+      )
+    })
+    if (settled.threw) throw settled.error
+    return settled.value as T
+  }
+
   return {
     log,
-    flush: () => writes.tail,
+    async flush() {
+      while (running.size > 0) await Promise.all(running)
+      await writes.tail
+    },
     async close(settled, signal) {
       if (parent !== undefined) addCounts(parent, counts)
       const status = closeStatus(settled)
@@ -226,7 +295,7 @@ function createScopedRunLog(
   }
 }
 
-function errorName(error: unknown): string {
+export function errorName(error: unknown): string {
   return error instanceof Error ? error.name : typeof error
 }
 
@@ -257,7 +326,7 @@ export type CreateRunLogOptions = {
 export function createRunLog(options: CreateRunLogOptions): RunLogHandle {
   const { runId, ...rest } = options
   return createScopedRunLog(
-    { ...rest, writes: { tail: Promise.resolve() } },
+    { ...rest, writes: { tail: Promise.resolve() }, costKeys: new Set() },
     runId,
     undefined,
   )

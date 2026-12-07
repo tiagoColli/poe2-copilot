@@ -57,8 +57,11 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   statement into batches. Never run a session-level `set statement_timeout`:
   it stays on the pooled connection for whoever borrows it next.
 - A source error (`SourceSchemaError`, `HttpNetworkError`, …) is **not**
-  turned into a `ToolError` as it is for a tool. It fails the run as it is,
-  is logged with `job failed`, and pg-boss retries the job.
+  turned into a `ToolError` as it is for a tool. It fails the run, and pg-boss
+  retries the job. Like every error a handler throws, it leaves the runner
+  redacted, as an `Error` with only its `name`, `code` and `message`: that is
+  what the `job failed` line and pg-boss's job output hold (no stack, cause or
+  extra fields).
 - In a job's test, build the context with `testJobContext({ sources, db })`
   from `@poe2/jobs/testing`. Its `http`, `sources` and `db` fail with a clear
   message until you pass your own. Its `run` writes to a memory store:
@@ -70,32 +73,41 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
 Every run of a job writes one row in `ingest_runs` (see
 [`packages/db/README.md`](../db/README.md)), opened before the handler and
 closed after it: `succeeded`, `failed` (the handler threw, or the data failed
-its schema) or `expired` (pg-boss gave up on it at `expireInSeconds`). A retry
+its schema) or `expired` (pg-boss gave up on it at `expireInSeconds`, or the
+worker stopped before the handler finished). A retry
 resumes the same row as the next `attempt`. A run left `running` past its
 expiry reads as `abandoned`.
 
 `ctx.run` is what the handler adds to it:
 
-| Call                                             | What                                                                                                                                         |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `event(level, step, message, data?)`             | One event (`debug`, `info`, `warn`, `error`). Written in call order; a failed write is logged, never thrown.                                 |
-| `count({ fetched, upserted, deleted, skipped })` | Adds to the run's counts, written when the run closes. Non-negative integers only.                                                           |
-| `setLabel(label)`                                | The source's version label (`0.3.1`, a patch name). Last call wins.                                                                          |
-| `setRawHash(hash)`                               | The hash of the raw data imported. Last call wins.                                                                                           |
-| `addCost({ key: amount })`                       | Money or tokens spent, summed per key. Written at once and kept across retries.                                                              |
-| `dataset(name, fn)`                              | Runs `fn(childRun)` as a child run of one dataset, closed with `fn`'s outcome; its counts and cost add to the parent. Rethrows `fn`'s error. |
-| `protect(text)`                                  | Keeps `text`, and any 32-character run of it, out of every later write of this run.                                                          |
+| Call                                             | What                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event(level, step, message, data?)`             | One event (`debug`, `info`, `warn`, `error`). Written in call order; a failed write is logged, never thrown.                                                                                                                                                                     |
+| `count({ fetched, upserted, deleted, skipped })` | Adds to the run's counts, written when the run closes. Non-negative integers; a run's total per count stays at most 2,147,483,647.                                                                                                                                               |
+| `setLabel(label)`                                | The source's version label (`0.3.1`, a patch name). Last call wins.                                                                                                                                                                                                              |
+| `setRawHash(hash)`                               | The hash of the raw data imported. Last call wins.                                                                                                                                                                                                                               |
+| `addCost({ key: amount })`                       | Money or tokens spent, summed per key. Written at once and kept across retries. At most 64 keys per run, 64 characters each.                                                                                                                                                     |
+| `dataset(name, fn)`                              | Runs `fn(childRun)` as a child run of one dataset, closed with `fn`'s outcome; its counts and cost add to the parent. Rethrows `fn`'s error. **Await it.** A name is 1 to 200 characters and runs once per attempt (a retry resumes it); a child run has no datasets of its own. |
+| `protect(text)`                                  | Keeps `text`, and any 32-character run of it, out of every later write of this run.                                                                                                                                                                                              |
 
 **Call `protect` as soon as you hold text you must not store** (a transcript,
 a document's body). It does not reach back to what was already written, and a
-fragment shorter than 32 characters is not caught.
+fragment shorter than 32 characters is not caught. It covers the run log and
+the error the job throws; it does **not** cover lines you write with
+`ctx.logger`.
+
+**Never put such text in the job's data**: pass an id and load the text in the
+handler. The data (without `_run`) is stored as the run's `params` before the
+handler starts, so `protect` cannot reach it.
 
 Everything written is redacted first: secret values from the config, keys like
-`password` or `token`, URL query values, and long strings are cut. An error is
-stored as `{ name, code?, message }`, without its stack.
+`password` or `token`, URL query values, and long strings are cut (`params`
+over 8 KB is stored as its size only). An error is stored as
+`{ name, code?, message }`, without its stack.
 
 **Who started a run** comes from the `_run` key of the job's data:
-`{ trigger: 'cron' | 'admin' | 'cli' | 'tool', by?: string }`. The runner takes
+`{ trigger: 'cron' | 'admin' | 'cli' | 'tool', by?: string }` (`by` at most
+200 characters, stored redacted). The runner takes
 it out before parsing the data, so a job's schema never sees it and may not
 declare it. Without `_run` the run is `cron`. A `_run` that isn't valid fails
 the run before the handler, with an `invalid _run metadata` event.
@@ -137,7 +149,8 @@ directly.
 
 - Each run writes its run log row (above) and one `job run` line with `job`, `jobId`, `retryCount`,
   `durationMs` and `outcome` (`completed` or `failed`), plus an `error` line
-  when it fails. Job data and results are never logged.
+  when it fails. Job data and results are never logged; the data is stored,
+  redacted, as the run's `params`.
 - **Schedules** come from the `cron` fields. On every start the worker
   schedules each job with a `cron` and removes every other stored schedule
   (jobs that no longer have one, and extra keyed schedules), so a deleted

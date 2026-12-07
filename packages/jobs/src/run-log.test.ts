@@ -7,7 +7,12 @@ import {
   type MemoryRunStore,
 } from '@poe2/db/run-store-testing'
 import { beforeEach, describe, expect, test } from 'vitest'
-import { closeStatus, createRunLog, disabledRunLog } from './run-log.ts'
+import {
+  closeStatus,
+  createRunLog,
+  disabledRunLog,
+  type RunLog,
+} from './run-log.ts'
 
 let out: Capture
 let logger: Logger
@@ -29,17 +34,20 @@ async function openRun(
     store?: RunStore
     redactor?: ReturnType<ReturnType<typeof createRedactor>['forRun']>
     signal?: AbortSignal
+    jobId?: string
+    attempt?: number
   } = {},
 ) {
+  const attempt = options.attempt ?? 1
   const runId = await store.open({
-    jobId: randomUUID(),
+    jobId: options.jobId ?? randomUUID(),
     job: 'probe',
     source: null,
     dataset: null,
     trigger: 'cron',
     startedBy: null,
     params: {},
-    attempt: 1,
+    attempt,
     startedAt: new Date(),
     expiresAt: new Date(Date.now() + 900_000),
   })
@@ -50,7 +58,7 @@ async function openRun(
     logger,
     signal,
     runId,
-    attempt: 1,
+    attempt,
   })
   return { runId, handle, signal }
 }
@@ -244,6 +252,82 @@ describe('RunLog', () => {
       expect.objectContaining({ msg: 'run cost write failed' }),
     )
   })
+
+  test('setRawHash keeps the last value', async () => {
+    const { runId, handle } = await openRun()
+    handle.log.setRawHash('a'.repeat(64))
+    handle.log.setRawHash('b'.repeat(64))
+    await handle.close(SUCCEEDED, new AbortController().signal)
+    expect((await stored(runId)).run.rawHash).toBe('b'.repeat(64))
+  })
+
+  test('setLabel and setRawHash are stored redacted', async () => {
+    const secret = 'secret-value-123'
+    const redactor = createRedactor({ API_KEY: secret }).forRun()
+    const { runId, handle } = await openRun({ redactor })
+    handle.log.setLabel(`v1 ${secret}`)
+    handle.log.setRawHash(`h ${secret}`)
+    await handle.close(SUCCEEDED, new AbortController().signal)
+    expect((await stored(runId)).run).toMatchObject({
+      sourceVersion: 'v1 [REDACTED]',
+      rawHash: 'h [REDACTED]',
+    })
+  })
+
+  test('a slow first write still lands before a fast second one', async () => {
+    const slowFirst: RunStore = {
+      ...store,
+      event: async (runId, input) => {
+        if (input.message === 'one') {
+          await new Promise(resolve => setImmediate(resolve))
+        }
+        return store.event(runId, input)
+      },
+    }
+    const { runId, handle } = await openRun({ store: slowFirst })
+    void handle.log.event('info', 's', 'one')
+    void handle.log.event('info', 's', 'two')
+    await handle.flush()
+    expect((await stored(runId)).events.map(e => e.message)).toEqual([
+      'one',
+      'two',
+    ])
+  })
+
+  test('cost keys are stored redacted', async () => {
+    const secret = 'secret-value-123'
+    const redactor = createRedactor({ API_KEY: secret }).forRun()
+    const { runId, handle } = await openRun({ redactor })
+    await handle.log.addCost({ [`k-${secret}`]: 1 })
+    expect((await stored(runId)).run.cost).toEqual({ 'k-[REDACTED]': 1 })
+  })
+
+  test('a cost key over 64 characters, or more than 64 keys in one run, throws a TypeError', async () => {
+    const { handle } = await openRun()
+    expect(() => handle.log.addCost({ ['k'.repeat(65)]: 1 })).toThrow(TypeError)
+    const many = Object.fromEntries(
+      Array.from({ length: 64 }, (_, i) => [`k${String(i)}`, 1]),
+    )
+    await handle.log.addCost(many)
+    expect(() => handle.log.addCost({ one_more: 1 })).toThrow(TypeError)
+    await expect(handle.log.addCost({ k0: 2 })).resolves.toBeUndefined()
+  })
+
+  test('a count that would pass the int4 limit throws a TypeError and leaves the counts as they were', async () => {
+    const { runId, handle } = await openRun()
+    expect(() => {
+      handle.log.count({ fetched: 2 ** 31 })
+    }).toThrow(TypeError)
+    handle.log.count({ fetched: 2 ** 31 - 1 })
+    expect(() => {
+      handle.log.count({ skipped: 1, fetched: 1 })
+    }).toThrow(TypeError)
+    await handle.close(SUCCEEDED, new AbortController().signal)
+    expect((await stored(runId)).run).toMatchObject({
+      fetched: 2 ** 31 - 1,
+      skipped: 0,
+    })
+  })
 })
 
 describe('RunLog.dataset', () => {
@@ -301,7 +385,7 @@ describe('RunLog.dataset', () => {
   test('dataset inside a dataset throws', async () => {
     const { handle } = await openRun()
     await expect(
-      handle.log.dataset('a', child => child.dataset('b', () => 1)),
+      handle.log.dataset('a', child => (child as RunLog).dataset('b', () => 1)),
     ).rejects.toThrow('dataset "b" cannot run inside another dataset')
   })
 
@@ -353,9 +437,162 @@ describe('RunLog.dataset', () => {
     await b.handle.log.event('info', 's', transcript)
     expect((await stored(b.runId)).events[0]?.message).toBe(transcript)
   })
+
+  test('a retry resumes the same child run as the next attempt', async () => {
+    const jobId = randomUUID()
+    const first = await openRun({ jobId })
+    await expect(
+      first.handle.log.dataset('mods', child => {
+        child.count({ upserted: 1 })
+        throw new Error('first try')
+      }),
+    ).rejects.toThrow('first try')
+    await first.handle.close(
+      { threw: true, error: new Error('first try'), aborted: false },
+      new AbortController().signal,
+    )
+    const second = await openRun({ jobId, attempt: 2 })
+    expect(second.runId).toBe(first.runId)
+    await second.handle.log.dataset('mods', child => {
+      child.count({ upserted: 5 })
+    })
+    await second.handle.close(SUCCEEDED, new AbortController().signal)
+    expect(children(first.runId)).toEqual([
+      expect.objectContaining({
+        dataset: 'mods',
+        attempt: 2,
+        status: 'succeeded',
+        upserted: 5,
+        error: null,
+      }),
+    ])
+  })
+
+  test('a child writes its pending events before it closes', async () => {
+    const calls: string[] = []
+    const watching: RunStore = {
+      ...store,
+      event: async (runId, input) => {
+        await new Promise(resolve => setImmediate(resolve))
+        calls.push(`event ${input.message}`)
+        return store.event(runId, input)
+      },
+      close: async (runId, close) => {
+        calls.push(`close ${runId}`)
+        return store.close(runId, close)
+      },
+    }
+    const { runId, handle } = await openRun({ store: watching })
+    await handle.log.dataset('mods', child => {
+      void child.event('info', 'mods', 'late')
+    })
+    const childId = children(runId)[0]?.id ?? ''
+    expect(calls).toEqual(['event late', `close ${childId}`])
+  })
+
+  test('a child run the store cannot close is logged and the dataset still returns', async () => {
+    const { runId } = await openRun()
+    const childCloseFails: RunStore = {
+      ...store,
+      close: (id, close) =>
+        id === runId
+          ? store.close(id, close)
+          : Promise.reject(new Error('db down')),
+    }
+    const scoped = createRunLog({
+      store: childCloseFails,
+      redactor: createRedactor({}).forRun(),
+      logger,
+      signal: new AbortController().signal,
+      runId,
+      attempt: 1,
+    })
+    await expect(scoped.log.dataset('mods', () => 'ok')).resolves.toBe('ok')
+    expect(out.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: 'run log close failed',
+        errorName: 'Error',
+      }),
+    )
+  })
+
+  test('a child the store cannot open rejects without calling fn, and the name can be tried again', async () => {
+    let refused = 0
+    const flaky: RunStore = {
+      ...store,
+      openChild: (parentId, child) => {
+        if (refused === 0) {
+          refused += 1
+          return Promise.reject(new Error('db hiccup'))
+        }
+        return store.openChild(parentId, child)
+      },
+    }
+    const { runId, handle } = await openRun({ store: flaky })
+    let calls = 0
+    await expect(
+      handle.log.dataset('mods', () => (calls += 1)),
+    ).rejects.toThrow('db hiccup')
+    expect(calls).toBe(0)
+    await expect(handle.log.dataset('mods', () => (calls += 1))).resolves.toBe(
+      1,
+    )
+    expect(children(runId).map(c => c.status)).toEqual(['succeeded'])
+  })
+
+  test('a dataset name with a secret is stored redacted; an empty or over-200-character name throws', async () => {
+    const secret = 'secret-value-123'
+    const { runId, handle } = await openRun({
+      redactor: createRedactor({ API_KEY: secret }).forRun(),
+    })
+    await handle.log.dataset(`mods-${secret}`, () => null)
+    expect(children(runId).map(c => c.dataset)).toEqual(['mods-[REDACTED]'])
+    await expect(handle.log.dataset('', () => null)).rejects.toThrow(TypeError)
+    await expect(
+      handle.log.dataset('d'.repeat(201), () => null),
+    ).rejects.toThrow(TypeError)
+  })
+
+  test('flush waits for a dataset the handler did not await, and a rejecting one is not left unhandled', async () => {
+    const { runId, handle } = await openRun()
+    let release = () => {}
+    const gate = new Promise<void>(resolve => (release = resolve))
+    void handle.log.dataset('slow', async child => {
+      await gate
+      child.count({ fetched: 2 })
+    })
+    void handle.log.dataset('bad', async () => {
+      await gate
+      throw new Error('bad child')
+    })
+    const flushed = handle.flush()
+    release()
+    await flushed
+    await handle.close(SUCCEEDED, new AbortController().signal)
+    expect((await stored(runId)).run.fetched).toBe(2)
+    expect(children(runId).map(c => [c.dataset, c.status])).toEqual([
+      ['slow', 'succeeded'],
+      ['bad', 'failed'],
+    ])
+  })
 })
 
 describe('disabledRunLog', () => {
+  test('setLabel, setRawHash, addCost and dataset throw too', async () => {
+    expect(() => {
+      disabledRunLog.setLabel('x')
+    }).toThrow('this job has runLog: false')
+    expect(() => {
+      disabledRunLog.setRawHash('x')
+    }).toThrow('this job has runLog: false')
+    expect(() => disabledRunLog.addCost({ usd: 1 })).toThrow(
+      'this job has runLog: false',
+    )
+    await expect(
+      (async () => disabledRunLog.dataset('x', () => 1))(),
+    ).rejects.toThrow('this job has runLog: false')
+  })
+
   test('every call throws', () => {
     expect(() => disabledRunLog.event('info', 's', 'm')).toThrow(
       'this job has runLog: false',

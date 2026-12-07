@@ -57,6 +57,13 @@ describe('readRunMeta', () => {
     },
   )
 
+  test('an array that carries a _run key is not read as run metadata', () => {
+    const raw = Object.assign([1, 2], { _run: { trigger: 'cli' } })
+    const read = readRunMeta(raw)
+    expect(read.meta).toEqual(cron)
+    expect(read.rest).toBe(raw)
+  })
+
   test('extra keys inside _run are ignored', () => {
     expect(readRunMeta({ _run: { trigger: 'cli', extra: 1 } })).toEqual({
       meta: { trigger: 'cli', by: null },
