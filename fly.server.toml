@@ -1,0 +1,48 @@
+# The hosted HTTP/MCP server (E0-13 slice 2, D45 option A: its own app).
+# Deploy with `fly deploy -c fly.server.toml`, only after Tiago's OK.
+# Secrets, set with `fly secrets set` and never here:
+#   SERVER_TOKEN  bearer token for every request (32+ characters)
+#   HTTP_CONTACT  contact for the upstream sources
+#   DATABASE_URL  from `fly mpg attach dzx6qo63ezkojpv5 -a poe2-copilot-server`
+# The health check is TCP, so no unauthenticated route exists on this app.
+app = 'poe2-copilot-server'
+primary_region = 'gru'
+kill_signal = 'SIGTERM'
+kill_timeout = '30s'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[experimental]
+  # The image's default command runs the worker; this app runs the HTTP server.
+  cmd = ['node', 'apps/server/src/index.ts']
+
+[env]
+  NODE_ENV = 'production'
+  LOG_LEVEL = 'info'
+  HOSTED = 'true'
+  HTTP_PORT = '8787'
+
+[[services]]
+  protocol = 'tcp'
+  internal_port = 8787
+  auto_stop_machines = 'off'
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 443
+    handlers = ['tls', 'http']
+
+  [[services.ports]]
+    port = 80
+    handlers = ['http']
+
+  [[services.tcp_checks]]
+    interval = '15s'
+    timeout = '2s'
+    grace_period = '10s'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '256mb'

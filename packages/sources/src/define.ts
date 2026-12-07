@@ -40,6 +40,11 @@ export type SourceAdapter<
 > = {
   name: N
   /**
+   * The source may run only from the user's own machine (D8, trade2). A
+   * hosted server refuses it before any request is made.
+   */
+  localOnly?: true
+  /**
    * Scheme, host and port of the source, such as `https://example.com`. The
    * client refuses a request of this source to any other origin.
    */

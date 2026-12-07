@@ -28,7 +28,10 @@ export const DB_CLOSE_TIMEOUT_MS = 5000
 export const DB_STATEMENT_TIMEOUT_MS = 15_000
 
 export type RuntimeOptions = {
-  config: Pick<Config, 'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL'>
+  config: Pick<Config, 'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL'> & {
+    /** Hosted runs refuse `localOnly` sources (D8). Off when not given. */
+    HOSTED?: boolean
+  }
   logger: Logger
   adapters?: readonly SourceAdapter[]
   dbConnectTimeoutMs?: number
@@ -131,7 +134,7 @@ export function createRuntime({
   let closing: Promise<void> | undefined
   return {
     http,
-    sources: createSources(http),
+    sources: createSources(http, { hosted: config.HOSTED === true }),
     db: handle?.db,
     cacheStore: handle === undefined ? 'memory' : 'postgres',
     close: () =>

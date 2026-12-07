@@ -36,6 +36,19 @@ export abstract class SourceError extends Error {
   }
 }
 
+/** A source that may not run on this server (D8: `localOnly` on a hosted process). */
+export class SourceRefusedError extends SourceError {
+  override name = 'SourceRefusedError'
+  readonly code = 'POE2_SOURCE_REFUSED'
+
+  constructor(fields: SourceErrorFields) {
+    super(
+      fields,
+      `${fields.source} is not available on this server: it runs only from a local install`,
+    )
+  }
+}
+
 export class SourceResponseError extends SourceError {
   override name = 'SourceResponseError'
   readonly code = 'POE2_SOURCE_RESPONSE'

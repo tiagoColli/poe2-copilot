@@ -11,6 +11,7 @@ import {
   localhostOriginValidation,
   NodeStreamableHTTPServerTransport,
 } from '@modelcontextprotocol/node'
+import { isAuthorized } from './auth.ts'
 import { toMcpServer } from './mcp.ts'
 import { runTool, type Outcome, type ToolRuntime } from './run-tool.ts'
 
@@ -179,11 +180,37 @@ async function route(
   }
 }
 
-export function createHttpServer(deps: Deps): Server {
+export type HttpOptions = {
+  /**
+   * Hosted mode (E0-13): every request must send `Authorization: Bearer <token>`.
+   * The localhost Host and Origin checks are replaced by this check, since the
+   * hosted server is reached through its Fly hostname.
+   */
+  bearerToken?: string | undefined
+}
+
+function unauthorized(res: ServerResponse): void {
+  sendJson(
+    res,
+    401,
+    { error: 'unauthorized' },
+    { 'WWW-Authenticate': 'Bearer' },
+  )
+}
+
+export function createHttpServer(
+  deps: Deps,
+  { bearerToken }: HttpOptions = {},
+): Server {
   const validHost = localhostHostValidation()
   const validOrigin = localhostOriginValidation()
   return createServer((req, res) => {
-    if (!validHost(req, res) || !validOrigin(req, res)) return
+    if (bearerToken === undefined) {
+      if (!validHost(req, res) || !validOrigin(req, res)) return
+    } else if (!isAuthorized(req.headers.authorization, bearerToken)) {
+      unauthorized(res)
+      return
+    }
     route(deps, req, res).catch((err: unknown) => {
       deps.logger.error({ err }, 'http request failed')
       if (res.headersSent) res.destroy()

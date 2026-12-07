@@ -26,6 +26,37 @@ function configError(fn: () => unknown): ConfigError {
   throw new Error('expected a ConfigError')
 }
 
+describe('hosted settings (E0-13)', () => {
+  const TOKEN = 'x'.repeat(32)
+
+  test('HOSTED defaults to false and parses true and false', () => {
+    expect(loadConfig(CONTACT).HOSTED).toBe(false)
+    expect(loadConfig({ ...CONTACT, HOSTED: 'true' }).HOSTED).toBe(true)
+    expect(loadConfig({ ...CONTACT, HOSTED: 'false' }).HOSTED).toBe(false)
+  })
+
+  test('HOSTED rejects a value that is not a boolean', () => {
+    const error = configError(() =>
+      loadConfig({ ...CONTACT, HOSTED: 'yes please' }),
+    )
+    expect(error.message).toContain('HOSTED')
+  })
+
+  test('SERVER_TOKEN must be at least 32 characters', () => {
+    expect(loadConfig({ ...CONTACT, SERVER_TOKEN: TOKEN }).SERVER_TOKEN).toBe(
+      TOKEN,
+    )
+    const error = configError(() =>
+      loadConfig({ ...CONTACT, SERVER_TOKEN: 'short' }),
+    )
+    expect(error.message).toContain('SERVER_TOKEN')
+  })
+
+  test('SERVER_TOKEN is a secret key, so logs redact it', () => {
+    expect(secretKeys).toContain('SERVER_TOKEN')
+  })
+})
+
 describe('loadConfig', () => {
   test('returns typed defaults for an empty env', () => {
     const config = loadConfig(CONTACT)
@@ -37,6 +68,7 @@ describe('loadConfig', () => {
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
       RAW_STORE_PATH: 'data/raw',
+      HOSTED: false,
     })
   })
 
@@ -56,6 +88,7 @@ describe('loadConfig', () => {
       HTTP_MAX_WAIT_MS: 5000,
       JOBS_DISABLED_SCHEDULES: [],
       RAW_STORE_PATH: 'data/raw',
+      HOSTED: false,
     })
   })
 
@@ -92,6 +125,7 @@ describe('loadConfig', () => {
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
       RAW_STORE_PATH: 'data/raw',
+      HOSTED: false,
     })
   })
 
@@ -148,7 +182,11 @@ describe('database URLs', () => {
   })
 
   test('marks both URLs as secrets', () => {
-    expect(secretKeys).toEqual(['DATABASE_URL', 'TEST_DATABASE_URL'])
+    expect(secretKeys).toEqual([
+      'DATABASE_URL',
+      'TEST_DATABASE_URL',
+      'SERVER_TOKEN',
+    ])
   })
 })
 
