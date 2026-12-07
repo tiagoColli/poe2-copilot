@@ -13,7 +13,7 @@ import {
 } from '@poe2/core'
 import { registry as defaultRegistry, type Registry } from '@poe2/tools'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
-import { createHttpServer } from './http.ts'
+import { createHttpServer, type HttpAuth } from './http.ts'
 import { toMcpServer } from './mcp.ts'
 import {
   closeAll,
@@ -22,14 +22,14 @@ import {
   type Runtime,
 } from './runtime.ts'
 
-/** Local runs listen on loopback only. */
-const HOST = '127.0.0.1'
-/** A hosted server is reached through the Fly proxy, so it listens on every interface (E0-13). */
+const LOCAL_HOST = '127.0.0.1'
+/** A hosted server is reached through its provider's proxy. */
 const HOSTED_HOST = '0.0.0.0'
 
-/** The address the HTTP server listens on for this config. */
-export function listenHost(config: Pick<Config, 'HOSTED'>): string {
-  return config.HOSTED ? HOSTED_HOST : HOST
+function httpAuth(config: Readonly<Config>): HttpAuth | undefined {
+  if (!config.HOSTED) return { mode: 'local' }
+  const bearerToken = config.SERVER_TOKEN
+  return bearerToken === undefined ? undefined : { mode: 'hosted', bearerToken }
 }
 
 export type StartOptions = {
@@ -134,18 +134,17 @@ async function startHttp({
   config,
   stderr,
 }: Loaded): Promise<StartResult> {
-  if (config.HOSTED && config.SERVER_TOKEN === undefined) {
+  const auth = httpAuth(config)
+  if (auth === undefined) {
     stderr(
       'SERVER_TOKEN is required when HOSTED=true (the HTTP server is authenticated)',
     )
     return { code: 1 }
   }
-  const server = createHttpServer(
-    { registry, logger, runtime },
-    { bearerToken: config.HOSTED ? config.SERVER_TOKEN : undefined },
-  )
+  const server = createHttpServer({ registry, logger, runtime }, auth)
+  const host = auth.mode === 'hosted' ? HOSTED_HOST : LOCAL_HOST
   try {
-    await listen(server, listenHost(config), config.HTTP_PORT)
+    await listen(server, host, config.HTTP_PORT)
   } catch (error) {
     if (!isAddressInUse(error)) throw error
     stderr(`HTTP_PORT ${String(config.HTTP_PORT)} is already in use`)

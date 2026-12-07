@@ -14,8 +14,8 @@ export type Sources<N extends string> = {
 
 export type CreateSourcesOptions = {
   /**
-   * True on a hosted process (E0-13). A `localOnly` source is refused before
-   * any request is made (D8).
+   * True on a hosted process. A `localOnly` source is refused before any
+   * request is made.
    */
   hosted?: boolean
 }

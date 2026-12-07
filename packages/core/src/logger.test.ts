@@ -220,6 +220,31 @@ describe('secret redaction', () => {
     expect(text).toBe('failed: [REDACTED]')
   })
 
+  const secretValues = {
+    DATABASE_URL: 'postgres://u:pw-live-7c1d@h:5432/db',
+    TEST_DATABASE_URL: 'postgres://u:pw-test-4e8a@h:5432/db_test',
+    SERVER_TOKEN: 'tok-9f2c6b1e0d4a8f3c7e5b2a9d6c1f0e8b',
+  } satisfies Record<(typeof secretKeys)[number], string>
+
+  test.each(Object.keys(secretValues) as (keyof typeof secretValues)[])(
+    'a logger built from loadConfig redacts %s wherever it leaks',
+    key => {
+      const value = secretValues[key]
+      const config = loadConfig({
+        NODE_ENV: 'test',
+        HTTP_CONTACT: 'dev@example.com',
+        [key]: value,
+      })
+      const out = capture()
+      const log = createLogger(loggerSettings(config), out.stream)
+      log.info({ renamed: value }, 'field')
+      log.error({ err: new Error(`failed with ${value}`) }, 'error')
+      log.info({ headers: { authorization: `Bearer ${value}` } }, 'header')
+      expect(out.lines()).toHaveLength(3)
+      expect(out.text()).not.toContain(value)
+    },
+  )
+
   test('scrubEnvSecrets leaves text alone when no secret is set', () => {
     expect(scrubEnvSecrets({}, 'plain')).toBe('plain')
   })

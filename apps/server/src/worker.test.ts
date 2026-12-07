@@ -12,11 +12,13 @@ const DUMMY_URL = 'postgres://u:secret-pw-91@127.0.0.1:1/x_test'
 let root: string
 let built: number
 let closed: number
+let hosted: boolean[]
 
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'poe2-worker-')))
   built = 0
   closed = 0
+  hosted = []
 })
 
 afterEach(() => {
@@ -44,6 +46,7 @@ async function run(
     ...(jobs === undefined ? {} : { jobs }),
     createRuntime: options => {
       built += 1
+      hosted.push(options.config.HOSTED)
       const runtime = createRuntime(options)
       return {
         ...runtime,
@@ -73,6 +76,17 @@ describe('startWorker', () => {
     })
     expect(code).toBe(1)
     expect([built, closed]).toEqual([1, 1])
+  })
+
+  test('a hosted worker needs no SERVER_TOKEN and builds a hosted runtime', async () => {
+    const { code, err } = await run({
+      DATABASE_URL: DUMMY_URL,
+      HOSTED: 'true',
+      JOBS_DISABLED_SCHEDULES: 'nope-x7',
+    })
+    expect(code).toBe(1)
+    expect(err).toBe('JOBS_DISABLED_SCHEDULES: unknown job "nope-x7"')
+    expect(hosted).toEqual([true])
   })
 
   test('an unknown name in JOBS_DISABLED_SCHEDULES fails start with a ConfigError', async () => {

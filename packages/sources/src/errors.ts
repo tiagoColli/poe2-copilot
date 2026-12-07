@@ -25,7 +25,7 @@ export abstract class SourceError extends Error {
   abstract readonly code: string
   readonly source: string
   readonly endpoint: string
-  /** Query values are redacted. */
+  /** Query values are redacted. A refused source has only its origin here. */
   readonly url: string
 
   constructor({ source, endpoint, url }: SourceErrorFields, message: string) {
@@ -36,7 +36,7 @@ export abstract class SourceError extends Error {
   }
 }
 
-/** A source that may not run on this server (D8: `localOnly` on a hosted process). */
+/** A source that may not run on this server: `localOnly` on a hosted process. */
 export class SourceRefusedError extends SourceError {
   override name = 'SourceRefusedError'
   readonly code = 'POE2_SOURCE_REFUSED'

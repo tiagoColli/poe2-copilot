@@ -180,41 +180,48 @@ async function route(
   }
 }
 
-export type HttpOptions = {
-  /**
-   * Hosted mode (E0-13): every request must send `Authorization: Bearer <token>`.
-   * The localhost Host and Origin checks are replaced by this check, since the
-   * hosted server is reached through its Fly hostname.
-   */
-  bearerToken?: string | undefined
-}
+/**
+ * `local`: loopback only, the localhost Host and Origin checks.
+ * `hosted`: every request must send `Authorization: Bearer <token>`; this
+ * replaces the localhost checks, since the server is reached by its public name.
+ */
+export type HttpAuth =
+  { mode: 'local' } | { mode: 'hosted'; bearerToken: string }
 
 function unauthorized(res: ServerResponse): void {
   sendJson(
     res,
     401,
     { error: 'unauthorized' },
-    { 'WWW-Authenticate': 'Bearer' },
+    { 'WWW-Authenticate': 'Bearer', Connection: 'close' },
   )
 }
 
-export function createHttpServer(
-  deps: Deps,
-  { bearerToken }: HttpOptions = {},
-): Server {
+export function createHttpServer(deps: Deps, auth: HttpAuth): Server {
   const validHost = localhostHostValidation()
   const validOrigin = localhostOriginValidation()
-  return createServer((req, res) => {
-    if (bearerToken === undefined) {
-      if (!validHost(req, res) || !validOrigin(req, res)) return
-    } else if (!isAuthorized(req.headers.authorization, bearerToken)) {
-      unauthorized(res)
-      return
+  const admitted = (req: IncomingMessage, res: ServerResponse): boolean => {
+    if (auth.mode === 'local') {
+      return validHost(req, res) && validOrigin(req, res)
     }
+    if (isAuthorized(req.headers.authorization, auth.bearerToken)) return true
+    unauthorized(res)
+    return false
+  }
+  const handle = (req: IncomingMessage, res: ServerResponse): void => {
     route(deps, req, res).catch((err: unknown) => {
       deps.logger.error({ err }, 'http request failed')
       if (res.headersSent) res.destroy()
       else sendJson(res, 500, { error: 'internal' })
     })
+  }
+  const server = createServer((req, res) => {
+    if (admitted(req, res)) handle(req, res)
   })
+  server.on('checkContinue', (req: IncomingMessage, res: ServerResponse) => {
+    if (!admitted(req, res)) return
+    res.writeContinue()
+    handle(req, res)
+  })
+  return server
 }

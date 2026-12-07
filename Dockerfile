@@ -1,5 +1,6 @@
-# The job worker for Fly Machines. Packages run their TypeScript sources
-# directly, so the image keeps the workspace layout.
+# The image for Fly Machines: the job worker by default, the HTTP server with
+# fly.server.toml's command. Packages run their TypeScript sources directly,
+# so the image keeps the workspace layout.
 FROM node:26-slim AS deps
 WORKDIR /app
 RUN npm install -g pnpm@12.25.1

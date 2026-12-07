@@ -7,7 +7,7 @@ function digest(value: string): Buffer {
 }
 
 /**
- * True when `header` is `Bearer <token>` with the expected token (E0-13 AC7).
+ * True when `header` is `Bearer <token>` with the expected token.
  * Both values are hashed first, so the comparison takes the same time for any
  * token length and reveals nothing about the token.
  */

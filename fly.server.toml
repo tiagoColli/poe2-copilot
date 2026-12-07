@@ -1,9 +1,10 @@
-# The hosted HTTP/MCP server (E0-13 slice 2, D45 option A: its own app).
-# Deploy with `fly deploy -c fly.server.toml`, only after Tiago's OK.
+# The hosted HTTP/MCP server, its own app next to the worker.
+# Deploy with `fly deploy -c fly.server.toml`.
 # Secrets, set with `fly secrets set` and never here:
-#   SERVER_TOKEN  bearer token for every request (32+ characters)
+#   SERVER_TOKEN  bearer token for every request (`openssl rand -hex 32`)
 #   HTTP_CONTACT  contact for the upstream sources
-#   DATABASE_URL  from `fly mpg attach dzx6qo63ezkojpv5 -a poe2-copilot-server`
+#   DATABASE_URL  from `fly mpg attach <cluster-id> -a poe2-copilot-server`
+# HTTPS only: a port 80 service would receive the token in cleartext.
 # The health check is TCP, so no unauthenticated route exists on this app.
 app = 'poe2-copilot-server'
 primary_region = 'gru'
@@ -33,10 +34,6 @@ kill_timeout = '30s'
   [[services.ports]]
     port = 443
     handlers = ['tls', 'http']
-
-  [[services.ports]]
-    port = 80
-    handlers = ['http']
 
   [[services.tcp_checks]]
     interval = '15s'

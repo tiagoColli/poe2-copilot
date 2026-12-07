@@ -91,7 +91,11 @@ describe('startWorker against the test database', () => {
     expect(errors).toEqual([])
     if (result.code !== 0) throw new Error('worker did not start')
     expect(out.lines()).toContainEqual(
-      expect.objectContaining({ msg: 'worker started', jobs: ['noop'] }),
+      expect.objectContaining({
+        msg: 'worker started',
+        jobs: ['noop'],
+        hosted: false,
+      }),
     )
     expect(out.lines()).toContainEqual(
       expect.objectContaining({ msg: 'schedules synced', scheduled: ['noop'] }),

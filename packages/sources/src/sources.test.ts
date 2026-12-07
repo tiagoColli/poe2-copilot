@@ -160,7 +160,7 @@ describe('createSources', () => {
   })
 })
 
-describe('createSources: localOnly on a hosted process (D8)', () => {
+describe('createSources: localOnly on a hosted process', () => {
   const local = { ...demo, localOnly: true as const }
 
   test('a hosted process refuses a localOnly source before any request', async () => {
@@ -171,7 +171,7 @@ describe('createSources: localOnly on a hosted process (D8)', () => {
       .fetch(local, 'list', {})
       .catch((err: unknown) => err)
     expect(error).toBeInstanceOf(SourceRefusedError)
-    expect((error as SourceRefusedError).code).toBe('POE2_SOURCE_REFUSED')
+    expect(error).toMatchObject({ code: 'POE2_SOURCE_REFUSED' })
     expect(dispatched).toBe(0)
   })
 

@@ -40,7 +40,7 @@ export type SourceAdapter<
 > = {
   name: N
   /**
-   * The source may run only from the user's own machine (D8, trade2). A
+   * The source may run only from the user's own machine, such as trade2. A
    * hosted server refuses it before any request is made.
    */
   localOnly?: true
@@ -110,7 +110,18 @@ function checkOrigin({ name, origin }: SourceAdapter): string {
   return origin
 }
 
+const LOCAL_ONLY_SOURCES: ReadonlySet<string> = new Set(['trade2'])
+
+function checkLocalOnly({ name, localOnly }: SourceAdapter): void {
+  if (LOCAL_ONLY_SOURCES.has(name) && localOnly !== true) {
+    throw new Error(
+      `${name}: this source runs only from a local install, so it needs localOnly: true`,
+    )
+  }
+}
+
 function settingsOf(adapter: SourceAdapter): SourceSettings {
+  checkLocalOnly(adapter)
   const origin = checkOrigin(adapter)
   checkRateLimit(adapter)
   checkTtl(adapter.name, adapter.cacheTtlMs)

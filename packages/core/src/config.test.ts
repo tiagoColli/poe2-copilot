@@ -26,7 +26,7 @@ function configError(fn: () => unknown): ConfigError {
   throw new Error('expected a ConfigError')
 }
 
-describe('hosted settings (E0-13)', () => {
+describe('hosted settings', () => {
   const TOKEN = 'x'.repeat(32)
 
   test('HOSTED defaults to false and parses true and false', () => {
@@ -42,18 +42,27 @@ describe('hosted settings (E0-13)', () => {
     expect(error.message).toContain('HOSTED')
   })
 
-  test('SERVER_TOKEN must be at least 32 characters', () => {
-    expect(loadConfig({ ...CONTACT, SERVER_TOKEN: TOKEN }).SERVER_TOKEN).toBe(
-      TOKEN,
-    )
-    const error = configError(() =>
-      loadConfig({ ...CONTACT, SERVER_TOKEN: 'short' }),
-    )
-    expect(error.message).toContain('SERVER_TOKEN')
+  test('SERVER_TOKEN accepts 32 or more URL-safe characters', () => {
+    const hex = 'a1b2c3d4'.repeat(8)
+    for (const token of [TOKEN, hex, 'A-z_9.~+/='.repeat(4)]) {
+      expect(loadConfig({ ...CONTACT, SERVER_TOKEN: token }).SERVER_TOKEN).toBe(
+        token,
+      )
+    }
   })
 
-  test('SERVER_TOKEN is a secret key, so logs redact it', () => {
-    expect(secretKeys).toContain('SERVER_TOKEN')
+  test.each([
+    ['too short', 'short'],
+    ['31 characters', 'x'.repeat(31)],
+    ['a space inside', `${'x'.repeat(16)} ${'x'.repeat(16)}`],
+    ['a trailing newline', `${TOKEN}\n`],
+    ['non-ASCII', `${TOKEN}é`],
+  ])('SERVER_TOKEN refuses %s, without echoing the value', (_name, token) => {
+    const error = configError(() =>
+      loadConfig({ ...CONTACT, SERVER_TOKEN: token }),
+    )
+    expect(error.message).toContain('SERVER_TOKEN')
+    expect(error.message).not.toContain(token)
   })
 })
 

@@ -294,6 +294,23 @@ describe('sourceSettings', () => {
   })
 })
 
+describe('sourceSettings: sources that run only locally', () => {
+  test('a trade2 adapter without localOnly is refused', () => {
+    expect(() => sourceSettings([adapter('trade2')])).toThrow(
+      'trade2: this source runs only from a local install, so it needs localOnly: true',
+    )
+  })
+
+  test('a trade2 adapter with localOnly is accepted', () => {
+    const settings = sourceSettings([{ ...adapter('trade2'), localOnly: true }])
+    expect(settings.trade2.origin).toBe(ORIGIN)
+  })
+
+  test('another adapter needs no localOnly', () => {
+    expect(() => sourceSettings([adapter('poe2scout')])).not.toThrow()
+  })
+})
+
 describe('defineEndpoint', () => {
   test('returns the endpoint with typed url params', () => {
     const typed = defineEndpoint({

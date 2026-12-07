@@ -36,12 +36,18 @@ export const configSchema = z.object({
   JOBS_DISABLED_SCHEDULES: z.string().default('').transform(splitList),
   RAW_STORE_PATH: z.string().default('data/raw'),
   /**
-   * True on Fly (E0-13). A hosted process refuses any source marked `localOnly`
-   * (D8), and the HTTP server requires `SERVER_TOKEN`.
+   * True on a hosted machine. A hosted process refuses any source marked
+   * `localOnly`, and the HTTP server requires `SERVER_TOKEN`.
    */
   HOSTED: z.stringbool().default(false),
-  /** Bearer token for the hosted HTTP server. Required when `HOSTED` and HTTP mode. */
-  SERVER_TOKEN: z.string().min(32).optional(),
+  /** Bearer token for the hosted HTTP server, such as `openssl rand -hex 32`. */
+  SERVER_TOKEN: z
+    .string()
+    .regex(/^[A-Za-z0-9._~+/=-]{32,}$/, {
+      error:
+        'must be 32 or more URL-safe characters (A-Z a-z 0-9 . _ ~ + / = -)',
+    })
+    .optional(),
 })
 
 export type Config = z.infer<typeof configSchema>

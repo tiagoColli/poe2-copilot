@@ -11,7 +11,7 @@ import {
   type Logger,
 } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
-import { createSources, type Sources } from '@poe2/sources'
+import { createSources, SourceRefusedError, type Sources } from '@poe2/sources'
 import pg from 'pg'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
@@ -75,6 +75,7 @@ function runtime(
       HTTP_CONTACT: CONTACT,
       HTTP_MAX_WAIT_MS: 30000,
       DATABASE_URL: databaseUrl,
+      HOSTED: false,
     },
     logger,
     adapters,
@@ -188,6 +189,7 @@ describe('createRuntime', () => {
         HTTP_CONTACT: CONTACT,
         HTTP_MAX_WAIT_MS: 30000,
         DATABASE_URL: undefined,
+        HOSTED: false,
       },
       logger,
     })
@@ -286,6 +288,7 @@ describe('createRuntime', () => {
           HTTP_CONTACT: CONTACT,
           HTTP_MAX_WAIT_MS: 30000,
           DATABASE_URL: url,
+          HOSTED: false,
         },
         logger,
         adapters: (([first, second]) => [first, second, first])(
@@ -304,6 +307,51 @@ describe('createRuntime', () => {
     await demoSources(built).fetch(demo(), 'list', {})
     const again = await direct.fetch(demo(), 'list', {})
     expect(again.cache).toBe('hit')
+  })
+})
+
+describe('createRuntime: localOnly sources', () => {
+  const local = () => ({ ...demo(), localOnly: true as const })
+
+  function hostedRuntime(hosted: boolean): Runtime {
+    const built = createRuntime({
+      config: {
+        HTTP_CONTACT: CONTACT,
+        HTTP_MAX_WAIT_MS: 30000,
+        DATABASE_URL: undefined,
+        HOSTED: hosted,
+      },
+      logger,
+      adapters: [local()],
+    })
+    opened.push(built)
+    return built
+  }
+
+  test('a hosted runtime refuses a localOnly source through its sources', async () => {
+    const built = hostedRuntime(true)
+    const error: unknown = await built.sources
+      .fetch(local(), 'list', {})
+      .catch((err: unknown) => err)
+    expect(error).toBeInstanceOf(SourceRefusedError)
+    expect(source.seen).toEqual([])
+  })
+
+  test('a hosted runtime’s client does not know a localOnly source', async () => {
+    const built = hostedRuntime(true)
+    const error: unknown = await built.http
+      .get('demo', `${source.base}/list`)
+      .catch((err: unknown) => err)
+    expect(error).toBeInstanceOf(HttpRequestError)
+    expect((error as Error).message).toBe('demo: unknown HTTP source')
+    expect(source.seen).toEqual([])
+  })
+
+  test('a local runtime fetches a localOnly source', async () => {
+    const built = hostedRuntime(false)
+    const result = await built.sources.fetch(local(), 'list', {})
+    expect(result.data).toEqual([{ id: 'a' }])
+    expect(source.seen).toHaveLength(1)
   })
 })
 

@@ -75,6 +75,7 @@ export async function startWorker({
             envFile,
             jobs: jobs.list().map(job => job.name),
             cache: runtime.cacheStore,
+            hosted: config.HOSTED,
           },
           'worker started',
         )
