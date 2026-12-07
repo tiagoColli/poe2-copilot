@@ -26,7 +26,8 @@ const SENSITIVE_WORDS = [
   'credential',
   'sessionid',
 ]
-const COUNT_KEY = /(tokens|tokencount)$/
+const COUNT_KEY =
+  /^(input|output|total|prompt|completion|max|cache|cached|read|creation|reasoning|used|remaining)*(tokens|tokencount)$/
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }

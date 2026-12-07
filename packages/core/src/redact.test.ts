@@ -127,13 +127,43 @@ describe('secret values', () => {
     })
   })
 
-  test.each(['inputTokens', 'outputTokens', 'tokens', 'max_tokens', 'author'])(
-    'a count or plain field named %s is kept',
+  test.each([
+    'accessTokens',
+    'refresh_tokens',
+    'authTokens',
+    'secretTokens',
+    'idTokens',
+    'bearerTokens',
+    'sessionTokenCount',
+  ])(
+    'a credential field named %s is redacted though it ends in tokens',
     name => {
       const r = createRedactor({})
-      expect(r.value({ [name]: 12 })).toEqual({ [name]: 12 })
+      expect(r.value({ [name]: ['t0ken-v4lue'] })).toEqual({
+        [name]: '[REDACTED]',
+      })
     },
   )
+
+  test.each([
+    'inputTokens',
+    'outputTokens',
+    'tokens',
+    'max_tokens',
+    'author',
+    'cacheReadInputTokens',
+    'cache_creation_input_tokens',
+    'reasoningTokens',
+    'completion_tokens',
+    'prompt_tokens',
+    'totalTokens',
+    'outputTokenCount',
+    'usedTokens',
+    'remainingTokens',
+  ])('a count or plain field named %s is kept', name => {
+    const r = createRedactor({})
+    expect(r.value({ [name]: 12 })).toEqual({ [name]: 12 })
+  })
 
   test.each(keys)('a value of %s used as an object key is scrubbed', key => {
     const secret = secretFor(key)
