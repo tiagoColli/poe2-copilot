@@ -8,7 +8,8 @@
     "./testing": "./src/test-replay.ts"
   },
   "scripts": {
-    "fixtures:record": "node src/record-cli.ts"
+    "fixtures:record": "node src/record-cli.ts",
+    "fixtures:record:repoe": "node src/repoe-record-cli.ts"
   },
   "dependencies": {
     "@poe2/core": "workspace:*",

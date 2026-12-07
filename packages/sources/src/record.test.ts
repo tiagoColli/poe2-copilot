@@ -83,6 +83,15 @@ beforeEach(async () => {
       res.end('[{"nope":1}]')
     } else if (name === 'overview') {
       res.end(JSON.stringify({ lines: TEN_LINES }))
+    } else if (name === 'big') {
+      res.setHeader('content-type', 'application/json')
+      res.end(
+        JSON.stringify(
+          Array.from({ length: 60_000 }, (_row, i) => ({
+            id: `${String(i)}-${'x'.repeat(100)}`,
+          })),
+        ),
+      )
     } else {
       res.setHeader('content-type', 'application/json')
       res.setHeader('etag', '"v1"')
@@ -801,5 +810,57 @@ describe('runRecord: a POST endpoint', () => {
     ).rejects.toThrow(/No snapshot found for POST/)
     expect(seen).toHaveLength(1)
     await replay.close()
+  })
+})
+
+describe('recording with a trim', () => {
+  function bigEntry(trim: (body: Buffer) => Buffer): RecordEntry {
+    const [entry] = entriesOf('trimmed', ['big'])
+    if (entry === undefined) throw new Error('no entry')
+    return { ...entry, trim }
+  }
+
+  test('a transformBody that shrinks a 6 MB body is saved', async () => {
+    const keepFirst = (body: Buffer) =>
+      Buffer.from(
+        JSON.stringify((JSON.parse(body.toString()) as unknown[]).slice(0, 1)),
+      )
+    expect(await run([bigEntry(keepFirst)])).toBe(0)
+    expect(errors).toEqual([])
+    const [saved] = JSON.parse(
+      await readFile(at('trimmed/big.json'), 'utf8'),
+    ) as { snapshot: { responses: { body: string }[] } }[]
+    const body = Buffer.from(
+      saved?.snapshot.responses[0]?.body ?? '',
+      'base64',
+    ).toString()
+    expect(JSON.parse(body)).toEqual([{ id: `0-${'x'.repeat(100)}` }])
+  })
+
+  test('a trim that leaves the body at 6 MB is refused', async () => {
+    expect(await run([bigEntry(body => body)])).toBe(1)
+    expect(errors).toEqual([
+      'trimmed big (trimmed/big.json): not saved: the response body is larger than 5 MB',
+    ])
+    expect(await exists('trimmed/big.json')).toBe(false)
+  })
+
+  test('a trimmed body that breaks the schema is reported and not saved', async () => {
+    expect(await run([bigEntry(() => Buffer.from('[]'))])).toBe(1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain(
+      'trimmed big (trimmed/big.json): not saved: trimmed fixture no longer matches its schema',
+    )
+    expect(await exists('trimmed/big.json')).toBe(false)
+  })
+
+  test('a trim that throws is reported with its message', async () => {
+    const missing = () => {
+      throw new Error('repoe base_items: seed FourRing1 is missing')
+    }
+    expect(await run([bigEntry(missing)])).toBe(1)
+    expect(errors).toEqual([
+      'trimmed big (trimmed/big.json): not saved: repoe base_items: seed FourRing1 is missing',
+    ])
   })
 })

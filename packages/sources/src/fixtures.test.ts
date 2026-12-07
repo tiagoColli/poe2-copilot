@@ -17,6 +17,9 @@ import {
   trimOverview,
   type RecordEntry,
 } from './fixtures.ts'
+import { repoeRecordEntries } from './repoe-fixtures.ts'
+
+const everyEntry = [...recordList, ...repoeRecordEntries()]
 
 const onDisk = globSync('**/*.json', { cwd: fixturesDir })
   .map(file => file.replaceAll('\\', '/'))
@@ -93,8 +96,8 @@ describe('committed fixtures', () => {
     },
   )
 
-  test('the fixtures on disk are exactly the record list', () => {
-    expect(onDisk).toEqual(recordList.map(entry => entry.file).sort())
+  test('the fixtures on disk are exactly the record lists', () => {
+    expect(onDisk).toEqual(everyEntry.map(entry => entry.file).sort())
   })
 
   test.each(recordList)(
@@ -112,24 +115,24 @@ describe('committed fixtures', () => {
     },
   )
 
-  test.each(recordList)('no recordList URL is a forum URL ($file)', entry => {
+  test.each(everyEntry)('no recorded URL is a forum URL ($file)', entry => {
     const definition = entry.adapter.endpoints[entry.endpoint]
     if (definition === undefined) {
       throw new Error(`no endpoint ${entry.endpoint}`)
     }
-    const { params } = replayOf(entry)
+    const params = replayed.has(entry) ? replayOf(entry).params : entry.params
     const url = definition.url(definition.params.parse(params))
     expect(isForbiddenUrl(url)).toBe(false)
   })
 
-  test('every adapter endpoint has a recordList entry, so the forum check covers it', () => {
+  test('every adapter endpoint has a record entry, so the forum check covers it', () => {
     const declared = adapters.flatMap(adapter =>
       Object.keys(adapter.endpoints).map(
         endpoint => `${adapter.name}/${endpoint}`,
       ),
     )
     const recorded = new Set(
-      recordList.map(({ adapter, endpoint }) => `${adapter.name}/${endpoint}`),
+      everyEntry.map(({ adapter, endpoint }) => `${adapter.name}/${endpoint}`),
     )
     expect(declared.filter(key => !recorded.has(key))).toEqual([])
   })
