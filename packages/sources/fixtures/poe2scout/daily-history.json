@@ -1,0 +1,26 @@
+[
+  {
+    "hash": "6YZmT78mZgrNYXlQ5Kb-EicHgnfAEcixtfCewwOeoL8",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://api.poe2scout.com/poe2/Leagues/Forbidden%20Rites/Items/291/DailyStatsHistory?dayCount=3",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Mon, 07 Dec 2026 22:53:10 GMT"
+          },
+          "body": "eyJEYWlseVN0YXRzIjpbeyJUaW1lIjoiMjAyNi0xMi0wNSIsIk9wZW4iOjM1Ny43NjA0MDEyMjEwMjk1LCJIaWdoIjo1MzUuMzE3MDQ5ODg1NDM0MSwiTG93IjozMjkuNzgxNzU2MzE3MTQ5OSwiQ2xvc2UiOjQ0NC44NDkxNDUyMzcxMjExLCJBdmVyYWdlIjo0MjMuOTI5NDg4NjY1NzQ5OTQsIlZvbHVtZSI6MjYwNTk0MX0seyJUaW1lIjoiMjAyNi0xMi0wNiIsIk9wZW4iOjQxOC42MDUzNzk3NDU5OTY5NywiSGlnaCI6NTYzLjg2MDM2MTIyMDMxMzgsIkxvdyI6MzY1Ljk0NDgzNzM3MDQ3MDU3LCJDbG9zZSI6NDA3LjY3MTAyNzI5ODIxMDgsIkF2ZXJhZ2UiOjQ0My43MzUwOTE1Mjc2OTUyLCJWb2x1bWUiOjI2MzczOTV9LHsiVGltZSI6IjIwMjYtMTItMDciLCJPcGVuIjozODkuNTU2OTA2MjIyODY2LCJIaWdoIjo1MTEuNjMxNDcwMjg0Mjc1MDUsIkxvdyI6MzI1LjE4OTQ5Nzk2MDUyMzA2LCJDbG9zZSI6MzI1LjE4OTQ5Nzk2MDUyMzA2LCJBdmVyYWdlIjo0MjMuMjM2NDE3MDQzMjcyMiwiVm9sdW1lIjoyMDc5MDg2fV0sIkhhc01vcmUiOnRydWUsIkJhc2VDdXJyZW5jeUFwaUlkIjoiZXhhbHRlZCIsIkJhc2VDdXJyZW5jeUJhc2VJdGVtVHlwZUlkIjoiTWV0YWRhdGEvSXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJCYXNlQ3VycmVuY3lUZXh0IjoiRXhhbHRlZCBPcmIifQ==",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T22:53:10.234Z"
+    }
+  }
+]

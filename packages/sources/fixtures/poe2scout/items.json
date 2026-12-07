@@ -1,0 +1,26 @@
+[
+  {
+    "hash": "OzingBEIJ7_hJGYzWZE7J2JPFdnc9L9RdmA8O5LjQbk",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://api.poe2scout.com/poe2/Leagues/Forbidden%20Rites/Items",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Mon, 07 Dec 2026 22:53:04 GMT"
+          },
+          "body": "W3siSXRlbUlkIjoyNSwiQ2F0ZWdvcnlBcGlJZCI6ImFjY2Vzc29yeSIsIlRleHQiOiJJZ25pZmVyaXMgQ3JpbXNvbiBBbXVsZXQiLCJOYW1lIjoiSWduaWZlcmlzIiwiVHlwZSI6IkNyaW1zb24gQW11bGV0IiwiQXBpSWQiOm51bGwsIkJhc2VJdGVtVHlwZUlkIjpudWxsLCJDdXJyZW50UHJpY2UiOjEsIkljb25VcmwiOiJodHRwczovL3dlYi5wb2VjZG4uY29tL2dlbi9pbWFnZS9XekkxTERFMExIc2laaUk2SWpKRVNYUmxiWE12UVcxMWJHVjBjeTlWYm1seGRXVnpMMGxuYm1sbVpYSnBjeUlzSW5jaU9qRXNJbWdpT2pFc0luTmpZV3hsSWpveExDSnlaV0ZzYlNJNkluQnZaVElpZlYwLzUyODNkMzJjY2IvSWduaWZlcmlzLnBuZyJ9LHsiSXRlbUlkIjoyNCwiQ2F0ZWdvcnlBcGlJZCI6ImFjY2Vzc29yeSIsIlRleHQiOiJJZG9sIG9mIFVsZHVybiBDcmltc29uIEFtdWxldCIsIk5hbWUiOiJJZG9sIG9mIFVsZHVybiIsIlR5cGUiOiJDcmltc29uIEFtdWxldCIsIkFwaUlkIjpudWxsLCJCYXNlSXRlbVR5cGVJZCI6bnVsbCwiQ3VycmVudFByaWNlIjo0LCJJY29uVXJsIjoiaHR0cHM6Ly93ZWIucG9lY2RuLmNvbS9nZW4vaW1hZ2UvV3pJMUxERTBMSHNpWmlJNklqSkVTWFJsYlhNdlFXMTFiR1YwY3k5VmJtbHhkV1Z6TDBsa2IyeFBabFZzWkhWeWJpSXNJbmNpT2pFc0ltZ2lPakVzSW5OallXeGxJam94TENKeVpXRnNiU0k2SW5CdlpUSWlmVjAvODZiZjRiZDVkNy9JZG9sT2ZVbGR1cm4ucG5nIn0seyJJdGVtSWQiOjQzLCJDYXRlZ29yeUFwaUlkIjoiYWNjZXNzb3J5IiwiVGV4dCI6IlNlcnBlbnQncyBFZ2cgR29sZCBBbXVsZXQiLCJOYW1lIjoiU2VycGVudCdzIEVnZyIsIlR5cGUiOiJHb2xkIEFtdWxldCIsIkFwaUlkIjpudWxsLCJCYXNlSXRlbVR5cGVJZCI6bnVsbCwiQ3VycmVudFByaWNlIjoxLCJJY29uVXJsIjoiaHR0cHM6Ly93ZWIucG9lY2RuLmNvbS9nZW4vaW1hZ2UvV3pJMUxERTBMSHNpWmlJNklqSkVTWFJsYlhNdlFXMTFiR1YwY3k5VmJtbHhkV1Z6TDFSb1pWTmxjbkJsYm5SelJXZG5JaXdpZHlJNk1Td2lhQ0k2TVN3aWMyTmhiR1VpT2pFc0luSmxZV3h0SWpvaWNHOWxNaUo5WFEvZmU2MDMzMTkxMS9UaGVTZXJwZW50c0VnZy5wbmcifSx7Ikl0ZW1JZCI6MjkxLCJDYXRlZ29yeUFwaUlkIjoiY3VycmVuY3kiLCJUZXh0IjoiRGl2aW5lIE9yYiIsIk5hbWUiOm51bGwsIlR5cGUiOm51bGwsIkFwaUlkIjoiZGl2aW5lIiwiQmFzZUl0ZW1UeXBlSWQiOiJNZXRhZGF0YS9JdGVtcy9DdXJyZW5jeS9DdXJyZW5jeU1vZFZhbHVlcyIsIkN1cnJlbnRQcmljZSI6MzI1LjE4OTQ5Nzk2MDUyMzA2LCJJY29uVXJsIjoiaHR0cHM6Ly93ZWIucG9lY2RuLmNvbS8vZ2VuL2ltYWdlL1d6STFMREUwTEhzaVppSTZJakpFU1hSbGJYTXZRM1Z5Y21WdVkza3ZRM1Z5Y21WdVkzbE5iMlJXWVd4MVpYTWlMQ0p6WTJGc1pTSTZNU3dpY21WaGJHMGlPaUp3YjJVeUluMWQvMjk4NmUyMjBiMy9DdXJyZW5jeU1vZFZhbHVlcy5wbmcifV0=",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T22:53:04.920Z"
+    }
+  }
+]

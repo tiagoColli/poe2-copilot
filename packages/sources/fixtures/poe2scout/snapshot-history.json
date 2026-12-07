@@ -1,0 +1,26 @@
+[
+  {
+    "hash": "Q4l-KhcpbwiWGBzP3JjPgpxTgjttjy5o3hW1MQbSYbM",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://api.poe2scout.com/poe2/Leagues/Forbidden%20Rites/SnapshotHistory?limit=3",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Mon, 07 Dec 2026 22:53:12 GMT"
+          },
+          "body": "eyJEYXRhIjpbeyJFcG9jaCI6MTc5NjY3NzIwMCwiTWFya2V0Q2FwIjo0MDM0NjYwMjcuMDA1MjkxNTAsIlZvbHVtZSI6NDIwODczNTUuMDU1ODI5MDR9LHsiRXBvY2giOjE3OTY2NzM2MDAsIk1hcmtldENhcCI6NDU0MjU2MzY0LjE3ODY1ODYxLCJWb2x1bWUiOjMzNDk3MDQ5LjUzMzM1MjUzfSx7IkVwb2NoIjoxNzk2NjcwMDAwLCJNYXJrZXRDYXAiOjYyNDI4OTk1MC41ODU3MDc5OSwiVm9sdW1lIjozNjQ4NTYyNS4zODAzNTQ0NX1dLCJNZXRhIjp7Ikhhc01vcmUiOnRydWV9LCJCYXNlQ3VycmVuY3lBcGlJZCI6ImV4YWx0ZWQiLCJCYXNlQ3VycmVuY3lCYXNlSXRlbVR5cGVJZCI6Ik1ldGFkYXRhL0l0ZW1zL0N1cnJlbmN5L0N1cnJlbmN5QWRkTW9kVG9SYXJlIiwiQmFzZUN1cnJlbmN5VGV4dCI6IkV4YWx0ZWQgT3JiIn0=",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T22:53:12.295Z"
+    }
+  }
+]

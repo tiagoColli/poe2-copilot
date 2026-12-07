@@ -352,6 +352,42 @@ The `trade2` adapter reads the Path of Exile 2 trade site's data API on
   100 characters with no control character. Anything else is a
   `SourceSchemaError`.
 
+## poe2scout
+
+The `poe2scout` adapter reads the economy API on `https://api.poe2scout.com`
+(realm `poe2`). Calls are sent at least 2 seconds apart, cached for 5
+minutes, and every request carries the contact User-Agent. Seven endpoints,
+all GET; the bulk routes (`PriceHistory`, `SnapshotPairs`) are never called.
+
+| Endpoint                 | Params                                             | Result                                            |
+| ------------------------ | -------------------------------------------------- | ------------------------------------------------- |
+| `leagues`                | none                                               | every league with its prices in the base currency |
+| `categories`             | `league`                                           | currency and unique category ids                  |
+| `items`                  | `league`                                           | one request, every item with its current price    |
+| `currencies-by-category` | `league`, `category`, `page` (default 1)           | one page of 200 items with `priceLogs`            |
+| `hourly-history`         | `league`, `itemId`, `count` (max 1000), `endTime?` | hourly points                                     |
+| `daily-history`          | `league`, `itemId`, `count` (max 400), `endDate?`  | open, high, low, close, average, volume per day   |
+| `snapshot-history`       | `league`, `count` (max 1000), `endEpoch?`          | market cap and volume per hour                    |
+
+- every series comes out oldest first, and the order is checked: a source that
+  changes it fails with `SourceSchemaError`;
+- window ends (`endTime`, `endDate`, `endEpoch`) are exclusive: to page back,
+  pass the oldest time you got. `hasMore` says whether older data exists;
+- hourly labels are anchored to the request's end. Without an hour-aligned
+  `endTime` the same hour gets a different instant on each fetch, so callers
+  that store points pass an aligned one;
+- times are UTC instants (`toISOString()`); a daily stat is midnight UTC;
+- a `null` in `priceLogs` is a gap, never a price. A price of `0` is a price;
+- no result carries a currency except `baseCurrency` (daily, snapshots) and
+  the league's own. Prices with no `baseCurrency` are in the league's base
+  currency, from `leagues`;
+- numbers must be JSON numbers; a numeric string is a `SourceSchemaError`;
+- an unknown league is a 400 (`SourceResponseError`); an unknown item is an
+  empty answer, except `daily-history`, which answers 404. Check ids against
+  `items` or `categories` before reading an empty answer as "no data";
+- a full walk of the 17 currency categories is 34 seconds of rate limit, over
+  the default 30 second wait: a caller that walks them sets `maxWaitMs`.
+
 ## Backfill adapters
 
 `@poe2/sources/backfill` holds the adapters of the one-off history backfill
@@ -364,6 +400,7 @@ server and the job worker never load them, and lint refuses the import in
   `unique-overview` and `unique-history` to `leagues`.
 - `poe2scoutBackfill` is named `poe2scout` (`https://api.poe2scout.com`,
   1 request per 2 s) with `leagues`, `items` and `daily-history`.
+- `poe2scoutBackfill` shares its name and limiter with `poe2scout`.
 - Both cache nothing and wait up to 15 minutes for the rate limiter, longer
   than the 60 s a 429 without `Retry-After` blocks a source.
 - Their response schemas check only the fields the backfill reads. The raw

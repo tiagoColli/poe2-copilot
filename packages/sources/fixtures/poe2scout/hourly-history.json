@@ -1,0 +1,26 @@
+[
+  {
+    "hash": "qd7ukPIGmUU27_9VttbUhcudiL6X-6l5Co8-k5CkjM4",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://api.poe2scout.com/poe2/Leagues/Forbidden%20Rites/Items/291/History?logCount=3",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "last-modified": "Mon, 07 Dec 2026 22:53:08 GMT"
+          },
+          "body": "eyJQcmljZUhpc3RvcnkiOlt7IlByaWNlIjozMjUuMTg5NDk3OTYwNTIzMDYsIlRpbWUiOiIyMDI2LTEyLTA3VDIwOjUzOjA4LjEzNzE5ODBaIiwiUXVhbnRpdHkiOjEwMzgxNX0seyJQcmljZSI6Mzc0Ljc0MDEwMTgwOTk1NDgsIlRpbWUiOiIyMDI2LTEyLTA3VDE5OjUzOjA4LjEzNzE5ODBaIiwiUXVhbnRpdHkiOjg2MzQ0fSx7IlByaWNlIjozOTguNDY5OTczMjY5OTczMjUsIlRpbWUiOiIyMDI2LTEyLTA3VDE4OjUzOjA4LjEzNzE5ODBaIiwiUXVhbnRpdHkiOjg0OTQyfV0sIkhhc01vcmUiOnRydWV9",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T22:53:08.271Z"
+    }
+  }
+]

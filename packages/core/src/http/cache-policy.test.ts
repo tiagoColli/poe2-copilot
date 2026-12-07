@@ -90,7 +90,6 @@ describe('cacheTtlMs', () => {
 
   test.each([
     ['ggg', 300_000],
-    ['poe2scout', 300_000],
     ['poe2db', 300_000],
     ['trade2', undefined],
   ] as const)('the default %s source caches for %s ms', (source, expected) => {

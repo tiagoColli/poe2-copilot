@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { z } from 'zod'
 import type { SourceAdapter, SourceEndpoints } from './define.ts'
 import { gggtracker } from './gggtracker.ts'
+import { poe2scout } from './poe2scout.ts'
 import { poeNinja } from './poe-ninja.ts'
 import { trade2 } from './trade2.ts'
 
@@ -293,6 +294,64 @@ export function currentLeague(leagues: readonly { name: string }[]): string {
   return first.name
 }
 
+const scoutLeague = (leagues: Parameters<typeof currentScoutLeague>[0]) => ({
+  league: currentScoutLeague(leagues),
+})
+
+function poe2scoutEntries(): RecordEntry[] {
+  const history = { itemId: DIVINE_ITEM_ID, count: 3 }
+  return [
+    recordEntry(poe2scout, 'leagues', {}, 'poe2scout/leagues.json', {
+      trim: trimScoutLeagues,
+    }),
+    recordEntryAfter(
+      poe2scout,
+      'categories',
+      'leagues',
+      scoutLeague,
+      'poe2scout/categories.json',
+      { trim: trimScoutCategories },
+    ),
+    recordEntryAfter(
+      poe2scout,
+      'items',
+      'leagues',
+      scoutLeague,
+      'poe2scout/items.json',
+      { trim: trimScoutItems },
+    ),
+    recordEntryAfter(
+      poe2scout,
+      'currencies-by-category',
+      'leagues',
+      leagues => ({ ...scoutLeague(leagues), category: 'currency' }),
+      'poe2scout/currencies-currency.json',
+      { trim: trimScoutCategoryPage },
+    ),
+    recordEntryAfter(
+      poe2scout,
+      'hourly-history',
+      'leagues',
+      leagues => ({ ...scoutLeague(leagues), ...history }),
+      'poe2scout/hourly-history.json',
+    ),
+    recordEntryAfter(
+      poe2scout,
+      'daily-history',
+      'leagues',
+      leagues => ({ ...scoutLeague(leagues), ...history }),
+      'poe2scout/daily-history.json',
+    ),
+    recordEntryAfter(
+      poe2scout,
+      'snapshot-history',
+      'leagues',
+      leagues => ({ ...scoutLeague(leagues), count: 3 }),
+      'poe2scout/snapshot-history.json',
+    ),
+  ]
+}
+
 export const recordList: readonly RecordEntry[] = [
   recordEntry(poeNinja, 'leagues', {}, 'poe-ninja/leagues.json'),
   recordEntryAfter(
@@ -324,4 +383,5 @@ export const recordList: readonly RecordEntry[] = [
     scrub: scrubActivityBodies,
   }),
   recordEntry(trade2, 'leagues', {}, 'trade2/leagues.json'),
+  ...poe2scoutEntries(),
 ]
