@@ -22,6 +22,12 @@ export {
   type GameVersionKind,
   type ParsedGameVersion,
 } from './game-version.ts'
+export {
+  isHardcoreLeague,
+  leagueDay,
+  leagueDayOfDate,
+  POE2_REALM,
+} from './league.ts'
 export { logContext, withLogContext, type LogContext } from './log-context.ts'
 export {
   createLogger,
