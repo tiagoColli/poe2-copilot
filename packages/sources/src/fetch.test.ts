@@ -28,7 +28,7 @@ import {
 import { z } from 'zod'
 import { defineEndpoint, defineSource, sourceSettings } from './define.ts'
 import { SourceResponseError, SourceSchemaError } from './errors.ts'
-import { fetchSource, type SourceHttp } from './fetch.ts'
+import { fetchRaw, fetchSource, type SourceHttp } from './fetch.ts'
 import { createSources } from './sources.ts'
 
 const ORIGIN = 'https://s.test'
@@ -931,5 +931,133 @@ describe('fetchSource: types', () => {
 
   test('wrong endpoint names, params and clients do not compile', () => {
     expectTypeOf(typeCases).toBeFunction()
+  })
+})
+
+describe('fetchRaw', () => {
+  const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' }
+
+  test('a 200 returns the same bytes, status, content type, fetchedAt and the scrubbed url', async () => {
+    const served = '[{"id":"a","name":"A","extra":1}]'
+    reply('/item?id=a%20b', 200, served, { headers: JSON_HEADERS })
+    const result = await fetchRaw(http, demo, 'item', { id: 'a b' })
+    expect(result).toEqual({
+      statusCode: 200,
+      body: Buffer.from(served),
+      contentType: 'application/json; charset=utf-8',
+      fetchedAt: new Date(0),
+      url: `${ORIGIN}/item?id=[REDACTED]`,
+    })
+  })
+
+  test('a 200 body that is HTML is returned as it came', async () => {
+    reply('/list', 200, '<html>challenge</html>', {
+      headers: { 'content-type': 'text/html' },
+    })
+    const result = await fetchRaw(http, demo, 'list', {})
+    expect(result.body.toString()).toBe('<html>challenge</html>')
+    expect(result.contentType).toBe('text/html')
+  })
+
+  test('a 404 comes back with its status instead of throwing', async () => {
+    reply('/list', 404, '{"error":"nope"}', { headers: JSON_HEADERS })
+    const result = await fetchRaw(http, demo, 'list', {})
+    expect(result.statusCode).toBe(404)
+    expect(result.body.toString()).toBe('{"error":"nope"}')
+  })
+
+  test('a 503 on every attempt throws the client’s HttpStatusError', async () => {
+    reply('/list', 503, 'down', { times: 3 })
+    const error = await failure(fetchRaw(http, demo, 'list', {}), 5000)
+    expect(error).toBeInstanceOf(HttpStatusError)
+    expect(error).toMatchObject({ status: 503, attempts: 3 })
+  })
+
+  test.each(['nope', 'toString'])(
+    'the unknown endpoint %s throws before any request',
+    async name => {
+      const error = await failure(
+        fetchRaw(http, demo, name as never, {} as never),
+      )
+      expect((error as Error).message).toBe(`demo: unknown endpoint ${name}`)
+      expect(dispatched).toHaveLength(0)
+    },
+  )
+
+  test('params that fail their schema throw a ZodError before any request', async () => {
+    reply('/item?id=1', 200, { id: '1', name: 'A' })
+    const error = await failure(
+      fetchRaw(http, demo, 'item', { id: 1 } as never),
+    )
+    expect(error).toBeInstanceOf(z.ZodError)
+    expect(dispatched).toHaveLength(0)
+  })
+
+  test('an http URL is refused before any request', async () => {
+    const bad = defineSource({
+      ...demo,
+      endpoints: {
+        list: defineEndpoint({
+          params: z.object({}),
+          url: () => 'http://s.test/list',
+          response: z.unknown(),
+        }),
+      },
+    })
+    const error = await failure(fetchRaw(http, bad, 'list', {}))
+    expect((error as Error).message).toBe(
+      'demo list: url() must return an absolute https URL',
+    )
+    expect(dispatched).toHaveLength(0)
+  })
+
+  test('fetchRaw sends the contact User-Agent', async () => {
+    let userAgent = ''
+    agent
+      .get(ORIGIN)
+      .intercept({ path: '/list', method: 'GET' })
+      .reply(200, opts => {
+        userAgent = header(opts.headers, 'user-agent')
+        return JSON.stringify(GOOD)
+      })
+    await fetchRaw(http, demo, 'list', {})
+    expect(userAgent).toContain('dev@example.com')
+  })
+
+  test('two poe.ninja-paced requests start at least 2000 ms apart', async () => {
+    reply('/list', 200)
+    reply('/item?id=a', 200, { id: 'a', name: 'A' })
+    const calls = [
+      settle(fetchRaw(http, slow, 'list', {})),
+      settle(fetchRaw(http, slow, 'item', { id: 'a' })),
+    ]
+    await vi.advanceTimersByTimeAsync(2000)
+    for (const call of calls) expect((await call).ok).toBe(true)
+    expect(dispatched).toEqual([
+      { path: '/list', at: 0 },
+      { path: '/item?id=a', at: 2000 },
+    ])
+  })
+
+  test('a POST endpoint is refused before any request', async () => {
+    replyPost(200)
+    const error = await failure(fetchRaw(http, demo, 'search', { q: 'x' }))
+    expect((error as Error).message).toBe(
+      'demo search: fetchRaw only reads GET endpoints',
+    )
+    expect(dispatched).toHaveLength(0)
+  })
+
+  test('no content-type header gives application/octet-stream', async () => {
+    reply('/list', 200, 'bytes')
+    const result = await fetchRaw(http, demo, 'list', {})
+    expect(result.contentType).toBe('application/octet-stream')
+  })
+
+  test('an Age header moves fetchedAt back', async () => {
+    vi.setSystemTime(100_000)
+    reply('/list', 200, GOOD, { headers: { age: '30' } })
+    const { fetchedAt } = await fetchRaw(http, demo, 'list', {})
+    expect(fetchedAt).toEqual(new Date(70_000))
   })
 })
