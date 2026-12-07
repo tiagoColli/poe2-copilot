@@ -15,9 +15,8 @@ import {
   createSnapshotRecorder,
   type SnapshotRecorder,
 } from '@poe2/core/http-snapshots'
-import { ZodError } from 'zod'
 import { sourceSettings, type SourceAdapter } from './define.ts'
-import { formatIssuePath, SourceError } from './errors.ts'
+import { errorText, SourceError } from './errors.ts'
 import { fetchSource } from './fetch.ts'
 import {
   fixturePath,
@@ -49,11 +48,6 @@ function repeatedFiles(entries: readonly RecordEntry[]): string[] {
   ]
 }
 
-function messageOf(error: Error): string {
-  const code = (error as { code?: unknown }).code
-  return error.message || `${error.name} (${String(code)})`
-}
-
 function checkEntries(entries: readonly RecordEntry[]): void {
   if (entries.length === 0) throw new Error('the record list is empty')
   for (const { file } of entries) {
@@ -64,20 +58,6 @@ function checkEntries(entries: readonly RecordEntry[]): void {
   if (repeated.length > 0) {
     throw new Error(`two record entries write ${repeated.join(', ')}`)
   }
-}
-
-export function errorText(error: unknown): string {
-  if (error instanceof ZodError) {
-    const issues = error.issues.map(
-      issue => `${formatIssuePath(issue.path)}: ${issue.message}`,
-    )
-    return `invalid params (${issues.join('; ')})`
-  }
-  if (!(error instanceof Error)) return String(error)
-  const text = messageOf(error)
-  return error.cause instanceof Error
-    ? `${text}: ${messageOf(error.cause)}`
-    : text
 }
 
 type StoredSnapshot = { snapshot?: { responses?: { body?: unknown }[] } }

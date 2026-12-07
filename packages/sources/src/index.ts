@@ -10,6 +10,7 @@ export {
   type SourceEndpoints,
 } from './define.ts'
 export {
+  errorText,
   formatIssuePath,
   SourceError,
   SourceRefusedError,
