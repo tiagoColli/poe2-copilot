@@ -1,3 +1,4 @@
+import { kbSearch } from './kb-search.ts'
 import { leagueState } from './league-state.ts'
 import { ping } from './ping.ts'
 import { createRegistry } from './registry.ts'
@@ -27,4 +28,4 @@ export {
 export { sourceToolError } from './source-errors.ts'
 
 // Adding a tool: one file in this folder and one entry in this list.
-export const registry = createRegistry([ping, leagueState])
+export const registry = createRegistry([ping, leagueState, kbSearch])
