@@ -339,6 +339,19 @@ threads, forums, posters, titles and times, but every `body_html` is
 replaced by a short synthetic stand-in when it is recorded: no GGG text is
 committed.
 
+## trade2
+
+The `trade2` adapter reads the Path of Exile 2 trade site's data API on
+`https://www.pathofexile.com`.
+
+- it is `localOnly`: a hosted process refuses it with `SourceRefusedError`
+  before any request is made, and a hosted client is built without it;
+- calls are sent at least 5 seconds apart and cached for 5 minutes;
+- one endpoint, `leagues`: `{ result: [{ id, realm, text }] }` with 1 to 200
+  entries. PoE2 leagues have `realm: "poe2"`; `id` is the league name, 1 to
+  100 characters with no control character. Anything else is a
+  `SourceSchemaError`.
+
 ## Backfill adapters
 
 `@poe2/sources/backfill` holds the adapters of the one-off history backfill

@@ -57,3 +57,4 @@ export {
   type CreateSourcesOptions,
   type Sources,
 } from './sources.ts'
+export { trade2 } from './trade2.ts'

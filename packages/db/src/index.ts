@@ -47,6 +47,20 @@ export {
 } from './ingest-runs.ts'
 export { installJobSchema, JOB_SCHEMA } from './jobs-schema.ts'
 export {
+  findLeagueState,
+  leagueDayOf,
+  linkGameVersions,
+  setLeagueStart,
+  syncLeagues,
+  type InsertedLeague,
+  type League,
+  type LeagueQuery,
+  type LeagueState,
+  type ListedLeagueInput,
+  type SyncLeaguesInput,
+  type SyncLeaguesResult,
+} from './leagues.ts'
+export {
   migrateDatabase,
   SHARED_ENV_FILE,
   type MigrateResult,
