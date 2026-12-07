@@ -9,6 +9,12 @@ kill_timeout = '30s'
 [build]
   dockerfile = 'Dockerfile'
 
+[deploy]
+  # Before the new version starts, a temporary Machine with this app's secrets
+  # applies pending migrations to the shared database. A failure stops the
+  # deploy and the running version stays.
+  release_command = 'node packages/db/src/migrate-cli.ts'
+
 [env]
   NODE_ENV = 'production'
   LOG_LEVEL = 'info'

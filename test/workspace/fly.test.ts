@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { parse } from 'yaml'
 
 const root = join(import.meta.dirname, '..', '..')
 
@@ -42,6 +43,52 @@ describe('fly.toml (worker)', () => {
     expect(names).not.toContain('services')
     expect(names).not.toContain('http_service')
   })
+
+  test('migrates the database before a new version starts', () => {
+    const migrateCli = 'packages/db/src/migrate-cli.ts'
+    expect(table('fly.toml', 'deploy').map(d => d.values)).toEqual([
+      { release_command: `node ${migrateCli}` },
+    ])
+    expect(existsSync(join(root, migrateCli))).toBe(true)
+  })
+})
+
+describe('deploy workflow', () => {
+  type Step = { name?: string; run?: string; env?: Record<string, string> }
+  type Workflow = {
+    on: Record<string, unknown>
+    jobs: { deploy: { if: string; steps: Step[] } }
+  }
+  const workflow = parse(
+    readFileSync(join(root, '.github/workflows/deploy.yml'), 'utf8'),
+  ) as Workflow
+  const steps = workflow.jobs.deploy.steps
+
+  test('runs only by hand, and only on main', () => {
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch'])
+    expect(workflow.jobs.deploy.if).toBe("github.ref == 'refs/heads/main'")
+  })
+
+  test('checks CI before it deploys the worker, then the server', () => {
+    const order = steps
+      .map(step => step.run ?? '')
+      .flatMap(run =>
+        run.includes('gh run list')
+          ? ['ci']
+          : (/flyctl deploy --config (\S+)/.exec(run)?.slice(1) ?? []),
+      )
+    expect(order).toEqual(['ci', 'fly.toml', 'fly.server.toml'])
+  })
+
+  test('each app deploys with its own token', () => {
+    const tokens = steps
+      .filter(step => step.run?.startsWith('flyctl deploy'))
+      .map(step => step.env?.FLY_API_TOKEN)
+    expect(tokens).toEqual([
+      '${{ secrets.FLY_API_TOKEN_WORKER }}',
+      '${{ secrets.FLY_API_TOKEN_SERVER }}',
+    ])
+  })
 })
 
 describe('fly.server.toml (server)', () => {
@@ -57,5 +104,9 @@ describe('fly.server.toml (server)', () => {
     expect(ports.map(port => port.values)).toEqual([
       { port: '443', handlers: "['tls', 'http']" },
     ])
+  })
+
+  test('leaves migrations to the worker', () => {
+    expect(table('fly.server.toml', 'deploy')).toEqual([])
   })
 })

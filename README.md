@@ -431,14 +431,34 @@ branch's migration never reaches the shared schema before it merges. It reads
 runs the worker; pg-boss is safe with more than one, but a second worker on
 another branch would write that branch's data.
 
+## Deploys
+
+Deploy from GitHub: **Actions → Deploy → Run workflow** on `main`. The
+workflow refuses any other branch and any commit whose CI did not pass. It
+deploys the worker, then the server. The worker's `release_command` applies
+pending migrations to the shared database before its new version starts; if a
+migration fails, the deploy stops and both apps keep running their current
+version.
+
+It needs two repository secrets in the `production` environment, one deploy
+token per app:
+
+```sh
+fly tokens create deploy -a poe2-copilot-worker   # → FLY_API_TOKEN_WORKER
+fly tokens create deploy -a poe2-copilot-server   # → FLY_API_TOKEN_SERVER
+```
+
+Migrations still run only from `main`: a deploy is the usual way, and
+`pnpm db:migrate:shared` from a clean, up-to-date `main` still works.
+
 ## Hosted worker
 
 The job worker runs on a Fly Machine (`fly.toml`, `Dockerfile`) in the same
-region as the shared database. It opens no port. Deploy from a clean,
-up-to-date `main`, after `pnpm db:migrate:shared`:
+region as the shared database. It opens no port. To deploy by hand, from a
+clean, up-to-date `main`:
 
 ```sh
-fly deploy                       # builds the image and replaces the Machine
+fly deploy                       # migrates, builds the image and replaces the Machine
 fly logs -a poe2-copilot-worker  # look for "worker started"
 ```
 
