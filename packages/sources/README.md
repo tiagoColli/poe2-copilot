@@ -296,3 +296,22 @@ The recorded fixture `gggtracker/activity.json` keeps the page's real ids,
 threads, forums, posters, titles and times, but every `body_html` is
 replaced by a short synthetic stand-in when it is recorded: no GGG text is
 committed.
+
+## Backfill adapters
+
+`@poe2/sources/backfill` holds the adapters of the one-off history backfill
+(`pnpm backfill`, see the root README). They are not in `adapters`, so the
+server and the job worker never load them, and lint refuses the import in
+`packages/tools` and `packages/jobs`.
+
+- `poeNinjaBackfill` is named `poe-ninja`, like `poeNinja`, so it shares its
+  rate limit. It adds `exchange-overview`, `exchange-details`,
+  `unique-overview` and `unique-history` to `leagues`.
+- `poe2scoutBackfill` is named `poe2scout` (`https://api.poe2scout.com`,
+  1 request per 2 s) with `leagues`, `items` and `daily-history`.
+- Both cache nothing and wait up to 15 minutes for the rate limiter, longer
+  than the 60 s a 429 without `Retry-After` blocks a source.
+- Their response schemas check only the fields the backfill reads. The raw
+  store accepts every (source, endpoint) pair of both (`rawRegistry`).
+- Call them with `fetchRaw`, which returns the status and the body bytes
+  unparsed instead of throwing on a non-200.
