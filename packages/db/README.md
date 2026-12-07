@@ -261,6 +261,42 @@ The database refuses a `guide_link` with a body or a summary
 (`docs_guide_link_no_text`) and a `video` with a body (`docs_video_no_body`):
 a video is stored with its summary only.
 
+### Searching documents
+
+**`searchDocs(db, { query, kind?, gameVersion?, limit })`** returns
+`{ results, newestGameVersion }`: one result per document, best first.
+`newestGameVersion` is `null` when no version is stored, and is set even when
+nothing matches.
+
+- **Matching.** Any word matches. Text inside double quotes is a phrase.
+  Nothing else is syntax: `-word`, `OR`, `|` and `&` are plain text, and a
+  control character is a space. Postgres lexes each term for the row's
+  language config (`english`, `portuguese`, `simple` for any other or none), so
+  a stop word that the English config drops still searches Portuguese rows.
+  A question with no term (`???`, `""`) returns no results. Only the first
+  `MAX_TERMS` (20) distinct terms are searched, which bounds the statement.
+- **Score.** `ts_rank(search, query, 1)` on the best chunk and on the document
+  (`docs.search`; a `guide_link` also counts every string value of `meta`, at
+  any depth, no numbers and no key names, the first `MAX_META_CHARS` (10,000)
+  characters of them joined). A document's score is the greater of
+  the two. A result carries its best chunk (`headingPath`, `snippet`); a
+  document that matched only by title, summary or `meta` has `headingPath: null`.
+- **Boosts**, multiplied into the score and never a filter, in `RANKING`
+  (`search-docs.ts`): `1 + versionBoost / (1 + versions behind)` for a document
+  with a version (`versionBoost` is `0.1`, so the newest gets 1.1 and the one
+  before it 1.05), and `trusted` (1.1) for a patch note or a reviewed document
+  or `stale` (0.8) for a stale one that is not a patch note.
+- **Order.** Score, then `published_at` newest first (no date last), then `id`.
+  `limit` applies after grouping by document.
+- **Filters.** `kind` keeps one kind. `gameVersion` is a stored `major.minor.patch`
+  and leaves out documents with no version; one that is not stored throws
+  `UnknownGameVersionError` naming the newest.
+- `versionsBehind` is the number of stored versions released after the
+  document's, `0` for the newest, `null` for a document with no version.
+- A failed search statement (timeout, lost connection) throws
+  `SearchFailedError`, whose `cause` is the Postgres error. It never carries
+  the statement or the question.
+
 ## HTTP cache
 
 `http_cache` holds the HTTP client's response cache (`getCached` in

@@ -1,7 +1,7 @@
 // Tables are exported from here. Conventions: packages/db/README.md.
 export { docChunks } from './doc-chunks.ts'
 export { docMentions } from './doc-mentions.ts'
-export { docs } from './docs.ts'
+export { docKinds, docs } from './docs.ts'
 export { gameVersions } from './game-versions.ts'
 export { httpCache } from './http-cache.ts'
 export {
