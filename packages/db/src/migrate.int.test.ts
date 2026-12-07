@@ -41,6 +41,8 @@ async function freshDatabase(): Promise<string> {
   return urlForDatabase(serverUrl, name)
 }
 
+const FRESH_DATABASE_MS = 30_000
+
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'poe2-migrate-'))
 })
@@ -48,9 +50,9 @@ beforeAll(() => {
 afterAll(async () => {
   rmSync(root, { recursive: true, force: true })
   for (const name of created) await dropDatabase(serverUrl, name)
-})
+}, FRESH_DATABASE_MS)
 
-describe('migrateDatabase', () => {
+describe('migrateDatabase', { timeout: FRESH_DATABASE_MS }, () => {
   test('migrations alone build a fresh database: vector extension installed', async () => {
     const url = await freshDatabase()
     expect(await hasVector(url)).toBe(false)
@@ -84,7 +86,7 @@ describe('migrateDatabase', () => {
   })
 })
 
-describe('runMigrate', () => {
+describe('runMigrate', { timeout: FRESH_DATABASE_MS }, () => {
   async function run(databaseUrl: string) {
     let out = ''
     const errors: string[] = []
