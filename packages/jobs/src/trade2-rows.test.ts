@@ -177,6 +177,26 @@ describe('trade2Rows', () => {
     expect(rows[0]?.data.entry['x']).toBe(1)
   })
 
+  test('R12: a group with a null or missing label is stored without a label', () => {
+    const { rows } = trade2Rows.static({
+      result: [
+        { id: 'Misc', label: null, entries: [{ id: 'a', text: 'A' }] },
+        { id: 'Other', entries: [{ id: 'b', text: 'B' }] },
+      ],
+    })
+    expect(rows.map(row => row.data.group)).toEqual([
+      { id: 'Misc' },
+      { id: 'Other' },
+    ])
+  })
+
+  test('R13: a hidden filter group stays hidden', () => {
+    const { rows } = trade2Rows.filters({
+      result: [{ id: 'misc_filters', hidden: true, filters: [{ id: 'x' }] }],
+    })
+    expect(rows[0]?.data.group).toEqual({ id: 'misc_filters', hidden: true })
+  })
+
   test('R11: every fixture entry gives one row or one skip', () => {
     const expectAll = (
       dataset: string,

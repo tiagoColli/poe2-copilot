@@ -512,8 +512,18 @@ describe('newestGameVersion', () => {
       .values({ version, releasedAt: new Date(releasedAt) })
   }
 
-  test('G1: no game version row throws NoGameVersionError, a ReferenceDataError without a cause', async () => {
+  async function withNoVersions(fn: (tx: Db) => Promise<void>) {
     await withRollback(db, async tx => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('game_versions'))`,
+      )
+      await tx.delete(gameVersions)
+      await fn(tx)
+    })
+  }
+
+  test('G1: no game version row throws NoGameVersionError, a ReferenceDataError without a cause', async () => {
+    await withNoVersions(async tx => {
       const error: unknown = await newestGameVersion(tx).catch(
         (thrown: unknown) => thrown,
       )
@@ -525,7 +535,7 @@ describe('newestGameVersion', () => {
   })
 
   test('G2: the newest of three rows by released_at, not by insert order', async () => {
-    await withRollback(db, async tx => {
+    await withNoVersions(async tx => {
       await insert(tx, '0.5.5', '2026-09-02T00:00:00Z')
       await insert(tx, '0.5.3', '2026-06-01T00:00:00Z')
       await insert(tx, '0.5.6', '2026-11-01T00:00:00Z')
@@ -534,7 +544,7 @@ describe('newestGameVersion', () => {
   })
 
   test('G3: a single row is the newest', async () => {
-    await withRollback(db, async tx => {
+    await withNoVersions(async tx => {
       await insert(tx, '0.5.5', '2026-09-02T00:00:00Z')
       expect((await newestGameVersion(tx)).version).toBe('0.5.5')
     })
