@@ -2,10 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { migrationsFolder } from '../migrate.ts'
-import { ReferenceDataError } from '../reference-error.ts'
 import { createTableSql, seedStatements } from '../test-fixture.ts'
-import { gameVersions, leagues, rawObjects, refMods } from './index.ts'
-import { versionedRefTable } from './versioned-ref-table.ts'
+import { gameVersions, leagues, rawObjects } from './index.ts'
 
 async function ddl(table: Parameters<typeof createTableSql>[0]) {
   return (await createTableSql(table)).join('\n')
@@ -65,78 +63,6 @@ describe('raw_objects', () => {
     expect(sql).toMatch(
       /UNIQUE NULLS NOT DISTINCT\("hash","source","dataset","label"\)/,
     )
-  })
-})
-
-describe('versionedRefTable', () => {
-  const twoKeys = versionedRefTable('ref_pairs', ['b', 'a'])
-
-  test('versionedRefTable creates id, game_version_id FK not null, text key columns, data jsonb not null and timestamps', async () => {
-    const sql = await ddl(twoKeys)
-    expect(sql).toContain('"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL')
-    expect(sql).toContain('"game_version_id" uuid NOT NULL')
-    expect(sql).toContain('"b" text NOT NULL')
-    expect(sql).toContain('"a" text NOT NULL')
-    expect(sql).toContain('"data" jsonb NOT NULL')
-    for (const column of ['created_at', 'updated_at']) {
-      expect(sql).toContain(
-        `"${column}" timestamp with time zone DEFAULT now() NOT NULL`,
-      )
-    }
-    expect(sql).toMatch(
-      /ALTER TABLE "ref_pairs" ADD CONSTRAINT "[^"]+" FOREIGN KEY \("game_version_id"\) REFERENCES "public"\."game_versions"\("id"\)/,
-    )
-  })
-
-  test('versionedRefTable puts game_version_id and every key column in one unique constraint', async () => {
-    const sql = await ddl(twoKeys)
-    expect(sql.match(/UNIQUE\(/g)).toHaveLength(1)
-    expect(sql).toContain('UNIQUE("game_version_id","b","a")')
-  })
-
-  test.each(['id', 'gameVersionId', 'data', 'createdAt', 'updatedAt'])(
-    'versionedRefTable refuses a key named like a fixed column: %s',
-    key => {
-      expect(() => versionedRefTable('x', [key])).toThrow(ReferenceDataError)
-    },
-  )
-
-  test.each(['id', 'game_version_id', 'data', 'created_at', 'updated_at'])(
-    'versionedRefTable refuses a key whose column name is a fixed column: %s',
-    key => {
-      expect(() => versionedRefTable('x', [key])).toThrow(
-        new ReferenceDataError(
-          `x: key column "${key}" has the name of a fixed column`,
-        ),
-      )
-    },
-  )
-
-  test.each([
-    [['a', 'a'], 'a'],
-    [['modId', 'mod_id'], 'mod_id'],
-  ])(
-    'versionedRefTable refuses two keys with the same column name: %j',
-    (keys, column) => {
-      expect(() => versionedRefTable('x', keys as [string])).toThrow(
-        new ReferenceDataError(`x: two key columns are named "${column}"`),
-      )
-    },
-  )
-
-  test('versionedRefTable without keys is a type error and throws', () => {
-    // @ts-expect-error a table without key columns
-    expect(() => versionedRefTable('x', [])).toThrow(
-      new ReferenceDataError('x: a versioned table needs at least one key'),
-    )
-  })
-
-  test('ref_mods is a versioned reference table keyed by mod_id', async () => {
-    const sql = await ddl(refMods)
-    expect(sql).toMatch(/^CREATE TABLE "ref_mods" \(/)
-    expect(sql).toContain('"mod_id" text NOT NULL')
-    expect(sql).toContain('"data" jsonb NOT NULL')
-    expect(sql).toContain('UNIQUE("game_version_id","mod_id")')
   })
 })
 

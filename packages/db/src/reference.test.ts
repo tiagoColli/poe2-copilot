@@ -5,17 +5,17 @@ import type { Db } from './client.ts'
 import {
   chunk,
   findDuplicateKeys,
+  importCurrent,
   importLockKey,
-  importVersion,
   missingKeysCondition,
   type ImportRow,
 } from './reference.ts'
 import { refMods } from './schema/index.ts'
-import { refKeyNames, versionedRefTable } from './schema/versioned-ref-table.ts'
+import { refKeyNames, refTable } from './schema/ref-table.ts'
 import { referenceError } from './test-fixture.ts'
 
 const dialect = new PgDialect({ casing })
-const pairs = versionedRefTable('ref_pairs', ['b', 'a'])
+const pairs = refTable('ref_pairs', ['b', 'a'])
 
 const untouchable = new Proxy<Db>({} as never, {
   get(_target, property) {
@@ -83,57 +83,55 @@ describe('refKeyNames', () => {
 })
 
 describe('missingKeysCondition', () => {
-  const versionId = '0190c8d4-0000-7000-8000-000000000000'
-
   test('missingKeysCondition binds one array parameter per key column, whatever the number of keys', () => {
     const three = ['a', 'b', 'c'].map(modId => ({ modId }))
-    const one = dialect.sqlToQuery(
-      missingKeysCondition(refMods, versionId, three),
-    )
-    expect(one.params).toEqual([versionId, ['a', 'b', 'c']])
-    expect(one.sql).toContain(
-      '("ref_mods"."mod_id") not in (select * from unnest($2::text[]))',
+    const one = dialect.sqlToQuery(missingKeysCondition(refMods, three))
+    expect(one.params).toEqual([['a', 'b', 'c']])
+    expect(one.sql).toBe(
+      '("ref_mods"."mod_id") not in (select * from unnest($1::text[]))',
     )
 
     const many = Array.from({ length: 70_000 }, (_, i) => ({
       modId: String(i),
     }))
     expect(
-      dialect.sqlToQuery(missingKeysCondition(refMods, versionId, many)).params,
-    ).toHaveLength(2)
+      dialect.sqlToQuery(missingKeysCondition(refMods, many)).params,
+    ).toHaveLength(1)
 
     const rows = [
       { b: 'x', a: '1' },
       { b: 'y', a: '1' },
       { b: 'x', a: '2' },
     ]
-    const two = dialect.sqlToQuery(missingKeysCondition(pairs, versionId, rows))
-    expect(two.params).toEqual([versionId, ['x', 'y', 'x'], ['1', '1', '2']])
-    expect(two.sql).toContain(
-      '("ref_pairs"."b", "ref_pairs"."a") not in (select * from unnest($2::text[], $3::text[]))',
+    const two = dialect.sqlToQuery(missingKeysCondition(pairs, rows))
+    expect(two.params).toEqual([
+      ['x', 'y', 'x'],
+      ['1', '1', '2'],
+    ])
+    expect(two.sql).toBe(
+      '("ref_pairs"."b", "ref_pairs"."a") not in (select * from unnest($1::text[], $2::text[]))',
     )
   })
 })
 
 describe('importLockKey', () => {
-  test('hashes the table name and the version id', () => {
-    const query = dialect.sqlToQuery(importLockKey(refMods, 'v1'))
-    expect(query.sql).toBe("hashtextextended($1::text || ':' || $2::text, 0)")
-    expect(query.params).toEqual(['ref_mods', 'v1'])
+  test('the lock key names the table', () => {
+    const query = dialect.sqlToQuery(importLockKey(refMods))
+    expect(query.sql).toBe("hashtextextended('ref:' || $1::text, 0)")
+    expect(query.params).toEqual(['ref_mods'])
   })
 })
 
-describe('importVersion input checks', () => {
-  test('importVersion refuses an empty input before touching the database', async () => {
-    const error = await referenceError(
-      importVersion(untouchable, refMods, '1.0.0', []),
-    )
+describe('importCurrent input checks', () => {
+  test('importCurrent refuses an empty input before touching the database', async () => {
+    const error = await referenceError(importCurrent(untouchable, refMods, []))
     expect(error.message).toBe(
-      'refusing to import an empty snapshot into ref_mods for 1.0.0; pass { allowEmpty: true }',
+      'refusing to import nothing into ref_mods; pass { allowEmpty: true }',
     )
+    expect(error.cause).toBeUndefined()
   })
 
-  test('importVersion refuses duplicate keys before touching the database', async () => {
+  test('importCurrent refuses duplicate keys before touching the database', async () => {
     const rows: ImportRow<typeof refMods>[] = [
       'a',
       'a',
@@ -143,11 +141,22 @@ describe('importVersion input checks', () => {
       'c',
     ].map(modId => ({ modId, data: {} }))
     const error = await referenceError(
-      importVersion(untouchable, refMods, '1.0.0', rows),
+      importCurrent(untouchable, refMods, rows),
     )
     expect(error.message).toBe(
       'duplicate keys in ref_mods input: modId=a; modId=b',
     )
+    expect(error.cause).toBeUndefined()
+  })
+
+  test('importCurrent refuses a repeated pair of two key columns', async () => {
+    const error = await referenceError(
+      importCurrent(untouchable, pairs, [
+        { b: 'x', a: '1', data: {} },
+        { b: 'x', a: '1', data: {} },
+      ]),
+    )
+    expect(error.message).toBe('duplicate keys in ref_pairs input: b=x, a=1')
   })
 
   test.each([
@@ -156,14 +165,14 @@ describe('importVersion input checks', () => {
     ['undefined', undefined, 'modId=undefined'],
     ['a bigint', 1n, 'modId=1'],
   ])(
-    'importVersion refuses a key that is %s before touching the database',
+    'importCurrent refuses a key that is %s before touching the database',
     async (_label, modId, shown) => {
       const rows = [
         { modId: '1', data: {} },
         { modId, data: {} },
       ] as unknown as ImportRow<typeof refMods>[]
       const error = await referenceError(
-        importVersion(untouchable, refMods, '1.0.0', rows),
+        importCurrent(untouchable, refMods, rows),
       )
       expect(error.message).toBe(
         `key columns must be strings: ref_mods input row 1 has ${shown}`,
@@ -181,5 +190,10 @@ describe('importVersion input checks', () => {
     // @ts-expect-error data cannot be null
     const nullData: ModRow = { modId: 'a', data: null }
     expect([row, missing, nullData]).toHaveLength(3)
+  })
+
+  test('a string is valid data', () => {
+    const row: ImportRow<typeof refMods> = { modId: 'a', data: 'text' }
+    expect(row.data).toBe('text')
   })
 })

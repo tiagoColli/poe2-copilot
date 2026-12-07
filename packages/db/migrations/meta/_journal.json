@@ -50,6 +50,13 @@
       "when": 1796609111431,
       "tag": "0006_ingest_run_log",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796611489970,
+      "tag": "0007_repoe_reference",
+      "breakpoints": true
     }
   ]
 }

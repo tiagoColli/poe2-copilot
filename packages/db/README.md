@@ -47,50 +47,72 @@ export const notes = pgTable('notes', {
 })
 ```
 
-## Versioned reference tables
+## Reference data
 
-Game data (mods, uniques, base items) changes with each game version. A
-**snapshot** is every row of one table for one game version. Each version's
-snapshot is kept, so old builds can still be read against the data they were
-made with.
-
-```ts
-import { versionedRefTable } from './versioned-ref-table.ts'
-
-export const refMods = versionedRefTable('ref_mods', ['modId'])
-```
-
-`versionedRefTable(name, keys)` makes a table with `id`, `game_version_id`
-(a foreign key to `game_versions`), one `text not null` column per key,
-`data jsonb not null` and the timestamps, unique on `game_version_id` plus
-the keys. Keys are always text; every other field goes inside `data`. It
-throws `ReferenceDataError` for no keys, two keys with the same column name, or
-a key whose column name is one of the fixed columns.
+Game data (mods, base items, uniques, stat texts) is **current only**: each
+`ref_*` table holds the data of the latest export an importer read, and a new
+import replaces it. No table keeps older game versions; the export's label
+goes to the import's run log and to `game_versions`.
 
 ```ts
-import { importVersion, latestForVersion, refMods } from '@poe2/db'
+import { refTable } from './ref-table.ts'
 
-await importVersion(db, refMods, '0.4.0', rows)
-const mods = await latestForVersion(db, refMods, '0.5.0')
+export const refMods = refTable('ref_mods', ['modId'])
+export const refUniques = refTable('ref_uniques', ['name', 'visualId'])
 ```
 
-- **`importVersion(db, table, version, rows, { allowEmpty? })`** makes the
-  version's snapshot equal `rows` in one transaction: it inserts new keys,
-  updates rows whose `data` changed and deletes keys missing from `rows`. It
-  returns `{ upserted, deleted }`. Importing the same rows again changes
-  nothing, not even `updated_at`. It refuses an empty `rows` unless
-  `allowEmpty: true` (which deletes the snapshot), and refuses duplicate keys
-  or a key that is not a string, before any query. Only one import of a
-  (table, version) runs at a time; others wait. Rows are written in chunks, so
-  any number of rows works. Only the key columns and `data` of each row are
-  written. Every error is a `ReferenceDataError`: an unknown version, a bad
-  input, or a failed write, whose message names the chunk and whose `cause` is
-  the Postgres error (it never carries the rows).
-- **`latestForVersion(db, table, version)`** returns the snapshot of the
-  newest version, by `released_at`, at or before `version` that has rows in
-  this table, ordered by key. It returns `[]` when there is none, and throws
-  `ReferenceDataError` for an unknown version. A snapshot emptied with
-  `allowEmpty` has no rows, so the version falls back to the older snapshot.
+`refTable(name, keys)` makes a table with `id`, one `text not null` column per
+key, `data jsonb not null` (the source's record as it came, or a string) and
+the timestamps, with one unique constraint over the keys. Keys are always
+text; every other field stays inside `data`. It throws `ReferenceDataError`
+for no keys, two keys with the same column name, or a key whose column name is
+one of the fixed columns (`id`, `data`, `created_at`, `updated_at`).
+
+The RePoE tables, one per dataset, with their keys:
+
+| Table                     | Keys                                                         |
+| ------------------------- | ------------------------------------------------------------ |
+| `ref_item_classes`        | `item_class_id`                                              |
+| `ref_base_items`          | `base_id`                                                    |
+| `ref_mods`                | `mod_id`                                                     |
+| `ref_mods_by_base`        | `item_class_name`, `tag_set` (one row per class and tag set) |
+| `ref_stat_value_handlers` | `handler`                                                    |
+| `ref_stat_translations`   | `stat_ids` (the entry's stat ids joined with `,`)            |
+| `ref_stats_by_file`       | `template`                                                   |
+| `ref_uniques`             | `name`, `visual_id` (one name can have several art variants) |
+| `ref_flavour`             | `flavour_id` (`data` is the text)                            |
+| `ref_skill_gems`          | `gem_id`                                                     |
+| `ref_ascendancies`        | `ascendancy_id`                                              |
+| `ref_augments`            | `augment_id`                                                 |
+| `ref_keywords`            | `keyword_id`                                                 |
+| `ref_tag_details`         | `tag`                                                        |
+
+```ts
+import { importCurrent, refMods } from '@poe2/db'
+
+const { upserted, deleted } = await importCurrent(db, refMods, rows)
+```
+
+**`importCurrent(db, table, rows, { allowEmpty? })`** makes the table hold
+exactly `rows`, in one transaction:
+
+- It inserts new keys, updates rows whose `data` changed and deletes keys
+  missing from `rows`, and returns `{ upserted, deleted }`. A row whose `data`
+  is the same JSON (key order and `1` versus `1.0` don't count) is not
+  written, so importing the same rows again returns `{ 0, 0 }` and leaves
+  `updated_at` alone.
+- Before any query it refuses an empty `rows` (unless `allowEmpty: true`,
+  which empties the table), a key that is not a string and a key repeated in
+  the input. These errors have no `cause`.
+- Only one import of a table runs at a time: it holds the advisory lock
+  `hashtextextended('ref:' || <table>, 0)` until it commits, and others wait.
+  Imports of different tables don't block each other.
+- Rows are written 1,000 at a time and the delete sends one array per key
+  column, so any number of rows works. Only the key columns and `data` of a
+  row are written.
+- A failed database step rolls everything back and throws a
+  `ReferenceDataError` naming the table and the step (the chunk, the delete),
+  whose `cause` is the Postgres error. It never carries the rows.
 
 `game_versions` is filled by `ensureGameVersion` and `setGameVersion` (see
 [Game versions](#game-versions)), and `leagues` by `upsertLeague(db, { name,
