@@ -5,6 +5,11 @@ import { join } from 'node:path'
 import { findRepoRoot } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
 import { migrateDatabase } from '@poe2/db'
+import {
+  createScratchDatabase,
+  queryDatabase,
+  type ScratchDatabase,
+} from '@poe2/db/testing'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/client'
 import {
   afterAll,
@@ -18,11 +23,6 @@ import {
 import type { RuntimeOptions } from './runtime.ts'
 import { start, type StartResult } from './start.ts'
 import { closed, collect, waitForLine } from './test-process.ts'
-import {
-  createScratchDatabase,
-  query,
-  type ScratchDatabase,
-} from './test-scratch-db.ts'
 import { startSourceServer, type SourceServer } from './test-source-server.ts'
 import { testRegistry, testRuntime } from './test-tools.ts'
 
@@ -38,7 +38,7 @@ let unmigrated: ScratchDatabase[]
 let children: ChildProcess[]
 
 async function cachedUrls(databaseUrl: string): Promise<string[]> {
-  const rows = await query<{ url: string }>(
+  const rows = await queryDatabase<{ url: string }>(
     databaseUrl,
     'select url from http_cache where url like $1 order by url',
     [`${source.base}%`],
@@ -47,7 +47,7 @@ async function cachedUrls(databaseUrl: string): Promise<string[]> {
 }
 
 function clearCache(): Promise<unknown> {
-  return query(url, 'delete from http_cache where url like $1', [
+  return queryDatabase(url, 'delete from http_cache where url like $1', [
     `${source.base}%`,
   ])
 }

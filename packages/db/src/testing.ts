@@ -99,3 +99,9 @@ export async function prepareTestDatabase(
   await ensureDatabase(url)
   return migrateDatabase(url)
 }
+
+export {
+  createScratchDatabase,
+  queryDatabase,
+  type ScratchDatabase,
+} from './test-scratch-db.ts'

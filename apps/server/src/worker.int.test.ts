@@ -12,6 +12,11 @@ import { join } from 'node:path'
 import { loadDatabaseConfig, loadEnvFile, type HttpClient } from '@poe2/core'
 import { capture } from '@poe2/core/testing'
 import { installJobSchema, migrateDatabase } from '@poe2/db'
+import {
+  createScratchDatabase,
+  queryDatabase as scratchQuery,
+  type ScratchDatabase,
+} from '@poe2/db/testing'
 import { createJobList, defineJob, sendJob } from '@poe2/jobs'
 import type { Sources } from '@poe2/sources'
 import { sql } from 'drizzle-orm'
@@ -29,11 +34,6 @@ import {
 import { z } from 'zod'
 import type { createRuntime } from './runtime.ts'
 import { startSourceServer, type SourceServer } from './test-source-server.ts'
-import {
-  createScratchDatabase,
-  query as scratchQuery,
-  type ScratchDatabase,
-} from './test-scratch-db.ts'
 import { testAdapter, testRuntime } from './test-tools.ts'
 import { startWorker } from './worker.ts'
 
