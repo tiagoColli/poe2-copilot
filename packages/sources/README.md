@@ -226,6 +226,13 @@ before the file is written back, so a source whose text we may not commit
 (gggtracker's post bodies) is recorded with its real shape and synthetic
 text. The replay test still checks the scrubbed body against the schema.
 
+An entry whose params come from another answer uses
+`recordEntryAfter(adapter, endpoint, after, params, file)`: `params` gets the
+data an earlier entry of the same adapter recorded for the `after` endpoint
+(the current league from `leagues`). The run stops before any request when no
+earlier entry, or more than one, records that endpoint; when that entry was
+not saved cleanly, this one is reported as `not saved: needs <after>`.
+
 When a source changes:
 
 1. Run `pnpm fixtures:record`. It saves the new response and exits 1 with

@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defaultSources } from '@poe2/core'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import * as backfill from './backfill.ts'
 import { sourceSettings } from './define.ts'
 import { SourceSchemaError } from './errors.ts'
 import { fetchSource } from './fetch.ts'
 import { fixturePath } from './fixtures.ts'
-import { poeNinja } from './poe-ninja.ts'
+import { EXCHANGE_TYPES, poeNinja, UNIQUE_TYPES } from './poe-ninja.ts'
 import { replayClient, type ReplayClient } from './test-replay.ts'
 
 const FIXTURE = 'poe-ninja/leagues.json'
@@ -142,5 +143,12 @@ describe('poe.ninja leagues', () => {
       'https://poe.ninja/poe2/api/economy/leagues',
     )
     expect(Object.keys(defaultSources)).not.toContain('poe-ninja')
+  })
+})
+
+describe('poe.ninja type lists', () => {
+  test("the backfill's type lists are the adapter's lists", () => {
+    expect(backfill.EXCHANGE_TYPES).toBe(EXCHANGE_TYPES)
+    expect(backfill.UNIQUE_TYPES).toBe(UNIQUE_TYPES)
   })
 })

@@ -1,6 +1,38 @@
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
 
+export const EXCHANGE_TYPES = [
+  'Currency',
+  'Fragments',
+  'Abyss',
+  'UncutGems',
+  'LineageSupportGems',
+  'Essences',
+  'SoulCores',
+  'Idols',
+  'Runes',
+  'Ritual',
+  'Expedition',
+  'Delirium',
+  'Breach',
+  'Verisium',
+] as const
+
+export const UNIQUE_TYPES = [
+  'UniqueWeapons',
+  'UniqueArmours',
+  'UniqueAccessories',
+  'UniqueFlasks',
+  'UniqueCharms',
+  'UniqueJewels',
+  'UniqueSanctumRelics',
+  'UniqueTablets',
+  'PrecursorTablets',
+] as const
+
+export type ExchangeType = (typeof EXCHANGE_TYPES)[number]
+export type UniqueType = (typeof UNIQUE_TYPES)[number]
+
 export const poeNinja = defineSource({
   name: 'poe-ninja',
   origin: 'https://poe.ninja',

@@ -1,38 +1,13 @@
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
-import { poeNinja } from './poe-ninja.ts'
+import { EXCHANGE_TYPES, poeNinja, UNIQUE_TYPES } from './poe-ninja.ts'
 
-export const EXCHANGE_TYPES = [
-  'Currency',
-  'Fragments',
-  'Abyss',
-  'UncutGems',
-  'LineageSupportGems',
-  'Essences',
-  'SoulCores',
-  'Idols',
-  'Runes',
-  'Ritual',
-  'Expedition',
-  'Delirium',
-  'Breach',
-  'Verisium',
-] as const
-
-export const UNIQUE_TYPES = [
-  'UniqueWeapons',
-  'UniqueArmours',
-  'UniqueAccessories',
-  'UniqueFlasks',
-  'UniqueCharms',
-  'UniqueJewels',
-  'UniqueSanctumRelics',
-  'UniqueTablets',
-  'PrecursorTablets',
-] as const
-
-export type ExchangeType = (typeof EXCHANGE_TYPES)[number]
-export type UniqueType = (typeof UNIQUE_TYPES)[number]
+export {
+  EXCHANGE_TYPES,
+  UNIQUE_TYPES,
+  type ExchangeType,
+  type UniqueType,
+} from './poe-ninja.ts'
 
 const ECONOMY = `${poeNinja.origin}/poe2/api/economy`
 const BACKFILL_MAX_WAIT_MS = 900_000
