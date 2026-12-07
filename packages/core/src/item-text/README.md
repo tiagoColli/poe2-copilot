@@ -31,6 +31,8 @@ The client copies an item in two ways. Both are sections separated by `--------`
 
 `parseItemText(text, options?)` returns `{ ok: true, item }` or `{ ok: false, error }`. It never throws: text that is not an item gives `code: 'not-an-item'`, and an unexpected failure gives `code: 'internal'` with a message that holds no item text.
 
+Before parsing, a leading byte order mark, CRLF or CR line endings, trailing spaces and tabs, and indentation common to every line (a copy pasted from a chat quote) are removed.
+
 Options:
 
 | Option      | Meaning                                                                                                                                                                                  |
@@ -52,7 +54,7 @@ Options:
 | `gem`                                                    | Gems only: `tags`, `level`, and every other gem section as text.                                                                                                               |
 | `mods`                                                   | See below.                                                                                                                                                                     |
 | `description`, `flavourText`                             | Usage text (sections whose lines end in `.`; every section of a currency item) and a unique's flavour text.                                                                    |
-| `unparsedLines`                                          | Every line the parser could not place, with its section index and a reason. Nothing is dropped.                                                                                |
+| `unparsedLines`                                          | Every line the parser could not place, with its section index and a reason, including a second item level, sockets, stack size or note section. Nothing is dropped.            |
 
 Each mod:
 
@@ -121,7 +123,7 @@ The same line copied with Ctrl+C:
 
 ## Purity
 
-A lint block for this folder allows imports from `./` only and forbids `import()`, `fetch`, `process`, `require`, `Date.now` and `Math.random` outside tests.
+A lint block for this folder allows imports from `./` only and forbids `import()`, `fetch`, `process`, `require`, `Date`, `performance` and `Math.random` outside tests.
 
 ## Attribution
 

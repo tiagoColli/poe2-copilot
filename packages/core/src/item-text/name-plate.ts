@@ -10,14 +10,14 @@ const CANNOT_USE = 'You cannot use this item'
 // Example: `Superior Divine Crown`
 const SUPERIOR = 'Superior '
 
-const RARITIES: Readonly<Record<string, Rarity>> = {
-  Normal: 'normal',
-  Magic: 'magic',
-  Rare: 'rare',
-  Unique: 'unique',
-  Currency: 'currency',
-  Gem: 'gem',
-}
+const RARITIES: ReadonlyMap<string, Rarity> = new Map([
+  ['Normal', 'normal'],
+  ['Magic', 'magic'],
+  ['Rare', 'rare'],
+  ['Unique', 'unique'],
+  ['Currency', 'currency'],
+  ['Gem', 'gem'],
+])
 
 export interface NamePlateClaim {
   readonly line: number
@@ -42,7 +42,7 @@ export type NamePlateResult =
   | { readonly ok: false; readonly message: string }
 
 function rarityOf(text: string): Rarity {
-  return RARITIES[text] ?? 'other'
+  return RARITIES.get(text) ?? 'other'
 }
 
 interface Names {

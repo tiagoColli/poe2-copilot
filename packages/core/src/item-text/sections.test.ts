@@ -45,6 +45,21 @@ describe('normalizeLines and splitSections', () => {
     expect(sectionTexts('a\rb\r--------\rc')).toEqual([['a', 'b'], ['c']])
   })
 
+  test('N8: a long run of spaces inside a line is trimmed in linear time', () => {
+    const line = `x${' '.repeat(100_000)}y`
+    const started = performance.now()
+    expect(normalizeLines(`${line} \t`)).toEqual([line])
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
+  test('N9: a leading byte order mark is dropped', () => {
+    expect(normalizeLines('\uFEFFa\nb')).toEqual(['a', 'b'])
+  })
+
+  test('N10: indentation common to every line is removed, blank lines aside', () => {
+    expect(normalizeLines('  a\n    b\n\n  c')).toEqual(['a', '  b', '', 'c'])
+  })
+
   test('line numbers point at the normalized lines', () => {
     const split = splitSections(normalizeLines('a\n--------\nb'))
     expect(split.sections[1]?.lines).toEqual([{ line: 2, text: 'b' }])

@@ -120,4 +120,15 @@ describe('readNamePlate', () => {
     expect(plate.name).toBe('Sapphire Ring of the Whale')
     expect(plate.baseType).toEqual({ resolved: false })
   })
+
+  test('NP10: a rarity word that names an Object member is other', () => {
+    for (const word of [
+      'constructor',
+      'toString',
+      '__proto__',
+      'hasOwnProperty',
+    ]) {
+      expect(okPlate(`Rarity: ${word}\nFoo`).rarity, word).toBe('other')
+    }
+  })
 })

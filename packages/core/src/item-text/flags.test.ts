@@ -56,4 +56,16 @@ describe('flags and small sections', () => {
     )
     expect(readGrantedSkill('Grants Skill: Raise Shield')).toBe('Raise Shield')
   })
+
+  test('F13: a line that names an Object member is not a flag', () => {
+    for (const line of [
+      'constructor',
+      'toString',
+      '__proto__',
+      'hasOwnProperty',
+    ]) {
+      expect(readFlag(line), line).toBeUndefined()
+      expect(isFlagSection([line]), line).toBe(false)
+    }
+  })
 })

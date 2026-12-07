@@ -12,6 +12,7 @@ import { detectFormat } from './format.ts'
 import { readGemLine } from './gem.ts'
 import { magicBaseType } from './magic-name.ts'
 import { isHeaderLine } from './mod-header.ts'
+import { lineSuffix } from './mod-line.ts'
 import { groupMods } from './mods.ts'
 import { readNamePlate } from './name-plate.ts'
 import { normalizeLines } from './normalize.ts'
@@ -37,6 +38,7 @@ import type {
 
 export const UNREAD_LINE = 'line not readable in this section'
 export const UNCLAIMED_LINE = 'no recognizer claimed this line'
+export const DUPLICATE_SECTION = 'a second section of a kind the item has once'
 
 export interface TracedParse {
   readonly result: ParseItemTextResult
@@ -53,6 +55,8 @@ interface MutableFlags {
   cannotUse: boolean
   unidentifiedTier?: number
 }
+
+type SingleOwner = 'itemLevel' | 'sockets' | 'stack' | 'note'
 
 interface RequirementLine {
   readonly line: SourceLine
@@ -73,6 +77,10 @@ function linesOf(section: Section): string[] {
 
 function hasHeader(section: Section): boolean {
   return section.lines.some(line => isHeaderLine(line.text))
+}
+
+function hasSourceSuffix(section: Section): boolean {
+  return section.lines.some(line => lineSuffix(line.text) !== undefined)
 }
 
 function endsSentences(section: Section): boolean {
@@ -120,10 +128,21 @@ class ItemBuilder {
     this.unparsedLines.push({ text: line.text, section, reason })
   }
 
-  rejectRest(section: Section, from: number): void {
+  rejectRest(section: Section, from: number, reason = UNREAD_LINE): void {
     for (const line of section.lines.slice(from)) {
-      this.reject(line, section.index, UNREAD_LINE)
+      this.reject(line, section.index, reason)
     }
+  }
+
+  /** Claims the first line of a section the item has once; a repeat is unparsed. */
+  claimOnce(section: Section, owner: SingleOwner, taken: boolean): boolean {
+    const [first] = section.lines
+    if (taken || first === undefined) {
+      this.rejectRest(section, 0, DUPLICATE_SECTION)
+      return false
+    }
+    this.claims.claim(first.line, owner, owner)
+    return true
   }
 
   addProperty(line: SourceLine, property: ItemProperty): void {
@@ -164,39 +183,12 @@ class ItemBuilder {
       }
       return true
     }
-    const itemLevel = readItemLevel(first.text)
-    if (itemLevel !== undefined) {
-      this.claims.claim(first.line, 'itemLevel', 'itemLevel')
-      this.itemLevel = itemLevel
-      this.rejectRest(section, 1)
-      return true
-    }
-    const sockets = readSockets(first.text)
-    if (sockets !== undefined) {
-      this.claims.claim(first.line, 'sockets', 'sockets')
-      this.sockets = sockets
-      this.rejectRest(section, 1)
-      return true
-    }
-    const stack = readStack(first.text)
-    if (stack !== undefined) {
-      this.claims.claim(first.line, 'stack', 'stack')
-      this.stack = stack
-      this.rejectRest(section, 1)
-      return true
-    }
+    if (this.readSingleValueSection(section, first.text)) return true
     if (isFlagSection(texts)) {
       for (const line of section.lines) {
         const flag = readFlag(line.text)
         if (flag !== undefined) this.setFlag(line, flag.flag, flag.tier)
       }
-      return true
-    }
-    const note = readNote(first.text)
-    if (note !== undefined) {
-      this.claims.claim(first.line, 'note', 'note')
-      this.note = note
-      this.rejectRest(section, 1)
       return true
     }
     if (texts.every(text => readGrantedSkill(text) !== undefined)) {
@@ -211,6 +203,41 @@ class ItemBuilder {
       return true
     }
     return false
+  }
+
+  /** Item level, sockets, stack size and note: one each per item. */
+  readSingleValueSection(section: Section, first: string): boolean {
+    const itemLevel = readItemLevel(first)
+    if (itemLevel !== undefined) {
+      if (this.claimOnce(section, 'itemLevel', this.itemLevel !== undefined)) {
+        this.itemLevel = itemLevel
+        this.rejectRest(section, 1)
+      }
+      return true
+    }
+    const sockets = readSockets(first)
+    if (sockets !== undefined) {
+      if (this.claimOnce(section, 'sockets', this.sockets !== undefined)) {
+        this.sockets = sockets
+        this.rejectRest(section, 1)
+      }
+      return true
+    }
+    const stack = readStack(first)
+    if (stack !== undefined) {
+      if (this.claimOnce(section, 'stack', this.stack !== undefined)) {
+        this.stack = stack
+        this.rejectRest(section, 1)
+      }
+      return true
+    }
+    const note = readNote(first)
+    if (note === undefined) return false
+    if (this.claimOnce(section, 'note', this.note !== undefined)) {
+      this.note = note
+      this.rejectRest(section, 1)
+    }
+    return true
   }
 
   readGemSections(sections: readonly Section[], firstBody: number): void {
@@ -311,7 +338,9 @@ function sortDescriptionAndFlavour(
     const lastHeader = Math.max(
       ...body.filter(hasHeader).map(section => section.index),
     )
-    const after = rest.filter(section => section.index > lastHeader)
+    const after = rest.filter(
+      section => section.index > lastHeader && !hasSourceSuffix(section),
+    )
     after.forEach((section, i) => {
       builder.addText(section, i === 0 ? 'flavour' : 'description')
     })
@@ -431,13 +460,13 @@ function parseText(text: string, options: ParseItemTextOptions): TracedParse {
 
 export function parseItemTextTraced(
   text: string,
-  options: ParseItemTextOptions = {},
+  options: ParseItemTextOptions | null = {},
 ): TracedParse {
   if (typeof text !== 'string') {
     return { result: notAnItem('the input is not text'), trace: [] }
   }
   try {
-    return parseText(text, options)
+    return parseText(text, options ?? {})
   } catch (error) {
     return {
       result: {

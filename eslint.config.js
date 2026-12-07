@@ -186,6 +186,8 @@ export default defineConfig(
         { name: 'fetch', message: NETWORK_MESSAGE },
         { name: 'process', message: ITEM_TEXT_MESSAGE },
         { name: 'require', message: ITEM_TEXT_MESSAGE },
+        { name: 'Date', message: ITEM_TEXT_MESSAGE },
+        { name: 'performance', message: ITEM_TEXT_MESSAGE },
       ],
       'no-restricted-properties': [
         'error',

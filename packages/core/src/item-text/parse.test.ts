@@ -1,11 +1,16 @@
 import { describe, expect, test } from 'vitest'
 import { NO_HEADER } from './mods.ts'
-import { parseItemText, parseItemTextTraced } from './parse.ts'
+import {
+  DUPLICATE_SECTION,
+  parseItemText,
+  parseItemTextTraced,
+} from './parse.ts'
 import type {
   ItemMod,
   ModHeader,
   ModValue,
   ParsedItem,
+  ParseItemTextOptions,
   ParseItemTextResult,
 } from './types.ts'
 
@@ -597,6 +602,85 @@ describe('parseItemText', () => {
     const item = parsed(text)
     expect(item.description).toEqual(['Fortune favours the brave.'])
     expect(item.flavourText).toEqual([])
+  })
+
+  test('P21: a second item level, sockets, stack size or note section is unparsed and the first value stays', () => {
+    const extra = ['Item Level: 99', 'Sockets: S S S', 'Note: ~price 9 exalted']
+    const item = parsed(
+      `${RARE_ITEM}--------\nSockets: S\n--------\nNote: ~b/o 1 aug\n${extra.map(line => `--------\n${line}\n`).join('')}`,
+    )
+    expect(item.itemLevel).toBe(80)
+    expect(item.sockets).toEqual(['S'])
+    expect(item.note).toBe('~b/o 1 aug')
+    expect(item.unparsedLines).toEqual([
+      { text: 'Item Level: 99', section: 7, reason: DUPLICATE_SECTION },
+      { text: 'Sockets: S S S', section: 8, reason: DUPLICATE_SECTION },
+      { text: 'Note: ~price 9 exalted', section: 9, reason: DUPLICATE_SECTION },
+    ])
+
+    const currency = parsed(
+      `${CURRENCY}--------\nStack Size: 9/20\nLimited to: 1\n`,
+    )
+    expect(currency.stack).toEqual({ size: 7, max: 20 })
+    expect(currency.unparsedLines.map(line => line.text)).toEqual([
+      'Stack Size: 9/20',
+      'Limited to: 1',
+    ])
+  })
+
+  test('P22: a byte order mark and indentation on every line give the same result', () => {
+    const indented = RARE_ITEM.split('\n')
+      .map(line => (line === '' ? line : `    ${line}`))
+      .join('\n')
+    expect(parseItemText(`\uFEFF${indented}`)).toEqual(parseItemText(RARE_ITEM))
+  })
+
+  test('P23: null options read as no options', () => {
+    expect(
+      parseItemText(RARE_ITEM, null as unknown as ParseItemTextOptions),
+    ).toEqual(parseItemText(RARE_ITEM))
+  })
+
+  test('P24: the cannot-use line sets the flag and the item is otherwise the same', () => {
+    const unusable = RARE_ITEM.replace(
+      'Rarity: Rare\n',
+      'Rarity: Rare\nYou cannot use this item. Its stats will be ignored\n--------\n',
+    )
+    const usable = parsed(RARE_ITEM)
+    expect(parsed(unusable)).toEqual({
+      ...usable,
+      flags: { ...usable.flags, cannotUse: true },
+    })
+  })
+
+  test('P25: after the last header of an advanced unique, the first plain section is flavour, later ones description, and a rune section stays a mod', () => {
+    const flavour = [
+      "A flash of blue, a stormcloud's kiss,",
+      'her motionless dance the pulse of bliss',
+    ]
+    const withRune = UNIQUE_ITEM.replace(
+      `--------\n${flavour[0] ?? ''}`,
+      `--------\n20% increased Mana Regeneration Rate (rune)\n--------\n${flavour[0] ?? ''}`,
+    )
+    const item = parsed(
+      `${withRune}--------\nA second section after the flavour\n`,
+    )
+    expect(item.flavourText).toEqual(flavour)
+    expect(item.description).toEqual(['A second section after the flavour'])
+    expect(item.mods.at(-1)).toMatchObject({
+      source: 'rune',
+      text: '20% increased Mana Regeneration Rate (rune)',
+    })
+  })
+
+  test('P26: lines that name Object members are read as text, not as keys', () => {
+    const odd = parsed('Rarity: constructor\nFoo')
+    expect(odd.rarity).toBe('other')
+    expect(JSON.parse(JSON.stringify(odd))).toEqual(odd)
+
+    const item = parsed(`${RARE_ITEM}--------\ntoString\n`)
+    expect(item.flags).toEqual(NO_FLAGS)
+    expect(item.unparsedLines.map(line => line.text)).toEqual(['toString'])
   })
 
   test('a plain unique keeps its last section as flavour', () => {

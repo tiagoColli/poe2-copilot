@@ -70,6 +70,12 @@ const forbiddenCalls = [
   ['process.env', 'export const e = process.env.X', 'no-restricted-globals'],
   ['require', "export const r = require('node:fs')", 'no-restricted-globals'],
   ['Date.now', 'export const t = Date.now()', 'no-restricted-properties'],
+  ['new Date()', 'export const d = new Date()', 'no-restricted-globals'],
+  [
+    'performance.now',
+    'export const t = performance.now()',
+    'no-restricted-globals',
+  ],
   ['Math.random', 'export const n = Math.random()', 'no-restricted-properties'],
 ] as const
 

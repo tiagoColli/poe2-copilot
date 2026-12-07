@@ -8,14 +8,14 @@ export type FlagName =
   | 'fractured'
   | 'unmodifiable'
 
-const FLAG_LINES: Readonly<Record<string, FlagName>> = {
-  Corrupted: 'corrupted',
-  Unidentified: 'unidentified',
-  Mirrored: 'mirrored',
-  Sanctified: 'sanctified',
-  'Fractured Item': 'fractured',
-  Unmodifiable: 'unmodifiable',
-}
+const FLAG_LINES: ReadonlyMap<string, FlagName> = new Map([
+  ['Corrupted', 'corrupted'],
+  ['Unidentified', 'unidentified'],
+  ['Mirrored', 'mirrored'],
+  ['Sanctified', 'sanctified'],
+  ['Fractured Item', 'fractured'],
+  ['Unmodifiable', 'unmodifiable'],
+])
 
 // Example: `Unidentified (Tier 4)`
 const UNIDENTIFIED_TIER = /^Unidentified \(Tier (\d+)\)$/
@@ -36,7 +36,7 @@ export interface FlagLine {
 }
 
 export function readFlag(text: string): FlagLine | undefined {
-  const flag = FLAG_LINES[text]
+  const flag = FLAG_LINES.get(text)
   if (flag !== undefined) return { flag }
   const tier = UNIDENTIFIED_TIER.exec(text)?.[1]
   return tier === undefined
