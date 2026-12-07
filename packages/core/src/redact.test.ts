@@ -182,15 +182,61 @@ describe('secret values', () => {
     )
   })
 
-  test('a URL ends before a backslash and before trailing punctuation', () => {
+  test.each([
+    [
+      'see https://x.test/a?q=1), then',
+      'see https://x.test/a?q=[REDACTED]), then',
+    ],
+    ['at https://y.test/b?c=2.', 'at https://y.test/b?c=[REDACTED].'],
+    [
+      '(https://y.test/b?c=2, https://y.test/b?d=3;',
+      '(https://y.test/b?c=[REDACTED], https://y.test/b?d=[REDACTED];',
+    ],
+    [
+      '[https://y.test/b?c=2]! {https://y.test/b?d=3}?',
+      '[https://y.test/b?c=[REDACTED]]! {https://y.test/b?d=[REDACTED]}?',
+    ],
+    [
+      'db postgres://u:pw@h.test/db?x=1:',
+      'db postgres://h.test/db?x=[REDACTED]:',
+    ],
+    [
+      '{"u":"https://z.test/p?k=v\\n"}',
+      '{"u":"https://z.test/p?k=[REDACTED]\\n"}',
+    ],
+    [
+      '{"u":"https://z.test/p?k=v\\t\\""}',
+      '{"u":"https://z.test/p?k=[REDACTED]\\t\\""}',
+    ],
+    ['ipv6 http://[::1]:8080/a?k=v', 'ipv6 http://[::1]:8080/a?k=[REDACTED]'],
+    ['at http://[::1]', 'at http://[::1]/'],
+    [
+      'wiki https://en.wikipedia.org/wiki/Foo_(bar).',
+      'wiki https://en.wikipedia.org/wiki/Foo_(bar).',
+    ],
+  ])(
+    'trailing punctuation and JSON escapes stay outside a URL: %s',
+    (input, expected) => {
+      expect(createRedactor({}).text(input)).toBe(expected)
+    },
+  )
+
+  test.each([
+    '{"u":"https://h.test/a?a=1\\u0026sig=s3cr3tv4lue"}',
+    'https://z.test/p\\q?sig=s3cr3tv4lue',
+    'https://z.test/p?a=1\\n\\u0026sig=s3cr3tv4lue',
+  ])('a backslash inside a URL does not end it: %s', input => {
+    const out = createRedactor({}).text(input)
+    expect(out).not.toContain('s3cr3tv4lue')
+    expect(out).toContain('[REDACTED]')
+  })
+
+  test('a URL with a long run of closing brackets is scrubbed in linear time', () => {
     const r = createRedactor({})
-    expect(
-      r.text(
-        'see https://x.test/a?q=1), then https://y.test/b?c=2. and {"u":"https://z.test/p?k=v\\n"} or postgres://u:pw@h.test/db).',
-      ),
-    ).toBe(
-      'see https://x.test/a?q=[REDACTED]), then https://y.test/b?c=[REDACTED]. and {"u":"https://z.test/p?k=[REDACTED]\\n"} or postgres://h.test/db).',
-    )
+    const started = performance.now()
+    const out = r.text(`https://h.test/a?q=${')'.repeat(50_000)}x`)
+    expect(performance.now() - started).toBeLessThan(1000)
+    expect(out).toBe('https://h.test/a?q=[REDACTED]')
   })
 
   test('scrubs a secret from an error message', () => {

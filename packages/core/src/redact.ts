@@ -14,8 +14,13 @@ const MAX_DEPTH = 8
 const REDACTED = '[REDACTED]'
 const UNREDACTABLE = '[unredactable]'
 const CUT = '…[cut]'
-const URL_PATTERN = /[a-z][a-z0-9+.-]{0,31}:\/\/[^\s"'<>`\\]+/gi
-const URL_TAIL = /[.,;:!?)\]}]+$/
+const URL_PATTERN = /[a-z][a-z0-9+.-]{0,31}:\/\/[^\s"'<>`]+/gi
+const URL_TAIL_PUNCTUATION = new Set(['.', ',', ';', ':', '!', '?'])
+const URL_CLOSERS = new Map([
+  [')', '('],
+  [']', '['],
+  ['}', '{'],
+])
 const SENSITIVE_WORDS = [
   'password',
   'passwd',
@@ -179,6 +184,36 @@ function scrubQuery(search: string): string {
     .join('&')
   return query === '' ? '' : `?${query}`
 }
+function countOf(text: string, char: string): number {
+  let count = 0
+  for (const c of text) if (c === char) count++
+  return count
+}
+
+function urlEnd(match: string): number {
+  const unmatched = new Map(
+    [...URL_CLOSERS].map(([close, open]) => [
+      close,
+      countOf(match, close) - countOf(match, open),
+    ]),
+  )
+  let end = match.length
+  while (end > 0) {
+    const c = match.charAt(end - 1)
+    if (c === '\\' || URL_TAIL_PUNCTUATION.has(c)) {
+      end -= 1
+    } else if ('nrt'.includes(c) && match.charAt(end - 2) === '\\') {
+      end -= 2
+    } else if ((unmatched.get(c) ?? 0) > 0) {
+      unmatched.set(c, (unmatched.get(c) ?? 0) - 1)
+      end -= 1
+    } else {
+      break
+    }
+  }
+  return end
+}
+
 
 function scrubAnyUrl(url: string): string {
   const parsed = URL.parse(url)
@@ -242,8 +277,8 @@ export function createRedactor(
       if (scrubValues) out = scrubValues(out)
       if (guarded) out = guarded.scrub(out)
       out = out.replace(URL_PATTERN, match => {
-        const tail = URL_TAIL.exec(match)?.[0] ?? ''
-        return scrubAnyUrl(match.slice(0, match.length - tail.length)) + tail
+        const end = urlEnd(match)
+        return scrubAnyUrl(match.slice(0, end)) + match.slice(end)
       })
       if (out.length > MAX_TEXT_LENGTH) {
         const end = isHighSurrogate(out.charCodeAt(MAX_TEXT_LENGTH - 1))
