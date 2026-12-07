@@ -49,6 +49,7 @@ export {
   SHARED_ENV_FILE,
   type MigrateResult,
 } from './migrate.ts'
+export { modsForBase, type BaseMod, type ModsForBase } from './mods-for-base.ts'
 export {
   importCurrent,
   ReferenceDataError,
