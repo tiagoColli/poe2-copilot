@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./backfill": "./src/backfill.ts",
     "./testing": "./src/test-replay.ts"
   },
   "scripts": {

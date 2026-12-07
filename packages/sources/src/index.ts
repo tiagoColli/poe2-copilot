@@ -17,7 +17,13 @@ export {
   SourceSchemaError,
   type SourceIssue,
 } from './errors.ts'
-export { fetchSource, type SourceHttp, type SourceResult } from './fetch.ts'
+export {
+  fetchRaw,
+  fetchSource,
+  type RawResponse,
+  type SourceHttp,
+  type SourceResult,
+} from './fetch.ts'
 export {
   forumPostSchema,
   gggtracker,

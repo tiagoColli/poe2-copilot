@@ -372,27 +372,7 @@ describe('sameAsLast', () => {
     'three rows tied on last_put_at: the highest id is the last, inserted at position %i',
     position =>
       withRollback(db, async tx => {
-        const tied = new Date(T0)
-        const ids = [
-          '00000000-0000-7000-8000-000000000001',
-          '00000000-0000-7000-8000-000000000002',
-        ]
-        ids.splice(position, 0, '00000000-0000-7000-8000-000000000003')
-        const rows = [A, B, C].map((bytes, index) => {
-          const hash = sha256Hex(bytes)
-          return {
-            id: ids[index] ?? '',
-            hash,
-            source: 'test-src',
-            dataset: 'files',
-            label: null,
-            size: bytes.byteLength,
-            contentType: 'application/json',
-            storedAt: tied,
-            lastPutAt: tied,
-            location: backend.location(hash),
-          }
-        })
+        const rows = tiedRows(position)
         for (const values of rows) {
           await tx.insert(rawObjects).values(values)
         }
@@ -410,6 +390,102 @@ describe('sameAsLast', () => {
       await expect(
         storeFor(tx).sameAsLast('test-src', 'files', 'ABC'),
       ).rejects.toThrow('not a SHA-256 hex hash')
+    }))
+})
+
+function tiedRows(position: number) {
+  const tied = new Date(T0)
+  const ids = [
+    '00000000-0000-7000-8000-000000000001',
+    '00000000-0000-7000-8000-000000000002',
+  ]
+  ids.splice(position, 0, '00000000-0000-7000-8000-000000000003')
+  return [A, B, C].map((bytes, index) => {
+    const hash = sha256Hex(bytes)
+    return {
+      id: ids[index] ?? '',
+      hash,
+      source: 'test-src',
+      dataset: 'files',
+      label: null,
+      size: bytes.byteLength,
+      contentType: 'application/json',
+      storedAt: tied,
+      lastPutAt: tied,
+      location: backend.location(hash),
+    }
+  })
+}
+
+describe('latest', () => {
+  const hashA = sha256Hex(A)
+  const hashB = sha256Hex(B)
+
+  test('latest is undefined when nothing was stored for the source and dataset', () =>
+    withRollback(db, async tx => {
+      expect(await storeFor(tx).latest('test-src', 'files')).toBeUndefined()
+    }))
+
+  test('latest returns the hash and stored time of the one row', () =>
+    withRollback(db, async tx => {
+      const store = storeFor(tx)
+      await store.put('test-src', 'files', null, A, JSON_TYPE)
+      expect(await store.latest('test-src', 'files')).toEqual({
+        hash: hashA,
+        storedAt: new Date(T0),
+      })
+    }))
+
+  test.each([0, 1, 2])(
+    'three rows tied on last_put_at: latest is the highest id, inserted at position %i',
+    position =>
+      withRollback(db, async tx => {
+        const rows = tiedRows(position)
+        for (const values of rows) {
+          await tx.insert(rawObjects).values(values)
+        }
+        const store = storeFor(tx)
+        const latest = await store.latest('test-src', 'files')
+        expect(latest?.hash).toBe(rows[position]?.hash)
+        expect(
+          await store.sameAsLast('test-src', 'files', latest?.hash ?? ''),
+        ).toBe(true)
+      }),
+  )
+
+  test('A then B then A: latest is A with the stored time of its first put', () =>
+    withRollback(db, async tx => {
+      const store = storeFor(tx)
+      await store.put('test-src', 'files', null, A, JSON_TYPE)
+      await store.put('test-src', 'files', null, B, JSON_TYPE)
+      await store.put('test-src', 'files', null, A, JSON_TYPE)
+      expect(await store.latest('test-src', 'files')).toEqual({
+        hash: hashA,
+        storedAt: new Date(T0),
+      })
+    }))
+
+  test('latest does not return a row of another source', () =>
+    withRollback(db, async tx => {
+      const store = storeFor(tx)
+      await store.put('test-src2', 'files', null, A, JSON_TYPE)
+      expect(await store.latest('test-src', 'files')).toBeUndefined()
+      expect((await store.latest('test-src2', 'files'))?.hash).toBe(hashA)
+    }))
+
+  test('latest matches the dataset exactly, not by prefix', () =>
+    withRollback(db, async tx => {
+      const prefixed = createRawStore({
+        db: tx,
+        backend,
+        registry: createRawRegistry([{ source: 'test-src', kind: 'items' }]),
+        clock: steppingClock(),
+      })
+      await prefixed.put('test-src', 'items:X Y', null, B, JSON_TYPE)
+      expect(await prefixed.latest('test-src', 'items:X')).toBeUndefined()
+      await prefixed.put('test-src', 'items:X', null, A, JSON_TYPE)
+      expect((await prefixed.latest('test-src', 'items:X'))?.hash).toBe(hashA)
+      expect((await prefixed.latest('test-src', 'items:X Y'))?.hash).toBe(hashB)
     }))
 })
 

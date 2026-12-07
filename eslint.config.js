@@ -60,6 +60,13 @@ const TOOL_PATHS = [
   { name: '@poe2/db/testing' },
 ].map(path => ({ ...path, message: TOOL_MESSAGE }))
 
+const BACKFILL_MESSAGE =
+  'Only the hand-run backfill script may use the backfill adapters.'
+const BACKFILL_PATH = {
+  name: '@poe2/sources/backfill',
+  message: BACKFILL_MESSAGE,
+}
+
 export default defineConfig(
   globalIgnores([
     '**/dist/',
@@ -113,7 +120,7 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
-          paths: [...NETWORK_PATHS, ...TOOL_PATHS],
+          paths: [...NETWORK_PATHS, ...TOOL_PATHS, BACKFILL_PATH],
           patterns: [
             ...NETWORK_PATTERNS,
             { group: ['pg/*'], message: TOOL_MESSAGE },
@@ -123,6 +130,26 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         { selector: 'ImportExpression', message: TOOL_MESSAGE },
+      ],
+    },
+  },
+  {
+    files: ['packages/jobs/src/**'],
+    ignores: ['**/*.test.ts', '**/test-*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [...NETWORK_PATHS, BACKFILL_PATH],
+          patterns: NETWORK_PATTERNS,
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: `ImportExpression[source.value='${BACKFILL_PATH.name}']`,
+          message: BACKFILL_MESSAGE,
+        },
       ],
     },
   },

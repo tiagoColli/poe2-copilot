@@ -8,7 +8,11 @@ import {
   type HttpResponse,
 } from '@poe2/core'
 import type { z } from 'zod'
-import type { SourceAdapter, SourceEndpoints } from './define.ts'
+import type {
+  SourceAdapter,
+  SourceEndpoint,
+  SourceEndpoints,
+} from './define.ts'
 import {
   SourceResponseError,
   SourceSchemaError,
@@ -83,16 +87,17 @@ function parseJson(body: Buffer): { ok: true; value: unknown } | { ok: false } {
   }
 }
 
-export async function fetchSource<
-  N extends string,
-  E extends SourceEndpoints,
-  K extends keyof E & string,
->(
-  http: SourceHttp<NoInfer<N>>,
-  adapter: SourceAdapter<N, E>,
-  endpoint: K,
-  params: z.input<E[K]['params']>,
-): Promise<SourceResult<z.output<E[K]['response']>>> {
+type Resolved = {
+  definition: SourceEndpoint
+  parsedParams: unknown
+  url: string
+}
+
+function resolveRequest(
+  adapter: SourceAdapter,
+  endpoint: string,
+  params: unknown,
+): Resolved {
   const endpoints: SourceEndpoints = adapter.endpoints
   const definition = Object.hasOwn(endpoints, endpoint)
     ? endpoints[endpoint]
@@ -110,6 +115,69 @@ export async function fetchSource<
   if (isForbiddenUrl(url)) {
     throw new HttpForbiddenUrlError(adapter.name, `${adapter.name} ${endpoint}`)
   }
+  return { definition, parsedParams, url }
+}
+
+export type RawResponse = {
+  statusCode: number
+  body: Buffer
+  contentType: string
+  fetchedAt: Date
+  url: string
+}
+
+function headerValue(value: string | string[] | undefined): string {
+  const first = Array.isArray(value) ? value[0] : value
+  return first === undefined || first === ''
+    ? 'application/octet-stream'
+    : first
+}
+
+/**
+ * Sends a GET of `adapter` and returns the response as it came: any status,
+ * the body bytes unparsed. The caller decides what a non-200 means.
+ */
+export async function fetchRaw<
+  N extends string,
+  E extends SourceEndpoints,
+  K extends keyof E & string,
+>(
+  http: SourceHttp<NoInfer<N>>,
+  adapter: SourceAdapter<N, E>,
+  endpoint: K,
+  params: z.input<E[K]['params']>,
+): Promise<RawResponse> {
+  const { definition, url } = resolveRequest(adapter, endpoint, params)
+  if (definition.method === 'POST') {
+    throw new Error(
+      `${adapter.name} ${endpoint}: fetchRaw only reads GET endpoints`,
+    )
+  }
+  const response = await http.getCached(adapter.name, url, { endpoint })
+  return {
+    statusCode: response.statusCode,
+    body: response.body,
+    contentType: headerValue(response.headers['content-type']),
+    fetchedAt: response.fetchedAt,
+    url: scrubUrl(url),
+  }
+}
+
+export async function fetchSource<
+  N extends string,
+  E extends SourceEndpoints,
+  K extends keyof E & string,
+>(
+  http: SourceHttp<NoInfer<N>>,
+  adapter: SourceAdapter<N, E>,
+  endpoint: K,
+  params: z.input<E[K]['params']>,
+): Promise<SourceResult<z.output<E[K]['response']>>> {
+  const { definition, parsedParams, url } = resolveRequest(
+    adapter,
+    endpoint,
+    params,
+  )
   const response: Fetched =
     definition.method === 'POST'
       ? await post(

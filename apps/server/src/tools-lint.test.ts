@@ -185,4 +185,58 @@ describe('tools lint', () => {
     },
     TIMEOUT,
   )
+
+  const JOB_FILE = 'packages/jobs/src/noop.ts'
+  const staticBackfill =
+    "import { backfillAdapters } from '@poe2/sources/backfill'\nexport const a = backfillAdapters"
+  const dynamicBackfill =
+    "export const load = () => import('@poe2/sources/backfill')"
+
+  test.each([TOOL_FILE, JOB_FILE])(
+    'a tool or a job may not import @poe2/sources/backfill: %s',
+    async file => {
+      expect(await restrictedImports(file, staticBackfill)).toBe(1)
+      expect(
+        await reported(file, dynamicBackfill, 'no-restricted-syntax'),
+      ).toBe(1)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'the server app may import @poe2/sources/backfill',
+    async () => {
+      const file = 'apps/server/src/runtime.ts'
+      expect(await restrictedImports(file, staticBackfill)).toBe(0)
+      expect(
+        await reported(file, dynamicBackfill, 'no-restricted-syntax'),
+      ).toBe(0)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a job may still load other modules with import()',
+    async () => {
+      expect(
+        await reported(JOB_FILE, dynamicImports, 'no-restricted-syntax'),
+      ).toBe(0)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'the network rule still applies to job files',
+    async () => {
+      const [result] = await eslint.lintText(
+        "import { request } from 'undici'\nimport { Pool } from 'undici/types/pool'\nimport { connect } from 'node:net'\nexport const x = [request, Pool, connect]",
+        { filePath: join(root, JOB_FILE) },
+      )
+      const rules = (result?.messages ?? []).map(message => message.ruleId)
+      expect(
+        rules.filter(rule => rule === 'no-restricted-imports'),
+      ).toHaveLength(3)
+    },
+    TIMEOUT,
+  )
 })

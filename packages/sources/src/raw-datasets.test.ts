@@ -57,6 +57,35 @@ describe('rawRegistry', () => {
     },
   )
 
+  test.each([
+    ['poe-ninja', 'leagues'],
+    ['poe-ninja', 'exchange-overview:Runes of Aldur:Currency'],
+    ['poe-ninja', 'exchange-details:Runes of Aldur:Currency:divine-orb'],
+    ['poe-ninja', 'unique-overview:Runes of Aldur:UniqueWeapons'],
+    ['poe-ninja', 'unique-history:Runes of Aldur:UniqueWeapons:753'],
+    ['poe2scout', 'leagues'],
+    ['poe2scout', 'items:Runes of Aldur'],
+    ['poe2scout', 'daily-history:Runes of Aldur:currency:291'],
+  ])('accepts the backfill pair %s/%s', (source, dataset) => {
+    expect(refusal(source, dataset)).toBeUndefined()
+  })
+
+  test.each([
+    ['poe2scout', 'History:Runes of Aldur'],
+    ['poe-ninja', 'search:x'],
+    ['poe2scout', 'exchange-details:x'],
+  ])('refuses the unregistered pair %s/%s', (source, dataset) => {
+    expect(refusal(source, dataset)).toBeInstanceOf(RawDatasetRefusedError)
+  })
+
+  test('registers the poe-ninja leagues pair once', () => {
+    expect(
+      rawRegistry.entries.filter(
+        entry => entry.source === 'poe-ninja' && entry.kind === 'leagues',
+      ),
+    ).toHaveLength(1)
+  })
+
   test('refuses a video transcript', () => {
     expect(refusal('vendor', 'transcript:yt-abc')).toBeInstanceOf(
       RawDatasetRefusedError,

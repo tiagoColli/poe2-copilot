@@ -5,6 +5,7 @@ import {
   sha256Hex,
   type BlobBackend,
   type Clock,
+  type RawLatest,
   type RawRegistry,
   type RawStore,
 } from '@poe2/core'
@@ -42,6 +43,20 @@ export type RawStoreUsage = {
   bytes: number
   alarmBytes: number
   over: boolean
+}
+
+async function lastPut(
+  db: Db,
+  source: string,
+  dataset: string,
+): Promise<RawLatest | undefined> {
+  const [last] = await db
+    .select({ hash: rawObjects.hash, storedAt: rawObjects.storedAt })
+    .from(rawObjects)
+    .where(and(eq(rawObjects.source, source), eq(rawObjects.dataset, dataset)))
+    .orderBy(desc(rawObjects.lastPutAt), desc(rawObjects.id))
+    .limit(1)
+  return last
 }
 
 export function createRawStore({
@@ -88,16 +103,11 @@ export function createRawStore({
 
     async sameAsLast(source, dataset, hash) {
       assertSha256Hex(hash)
-      const [last] = await db
-        .select({ hash: rawObjects.hash })
-        .from(rawObjects)
-        .where(
-          and(eq(rawObjects.source, source), eq(rawObjects.dataset, dataset)),
-        )
-        .orderBy(desc(rawObjects.lastPutAt), desc(rawObjects.id))
-        .limit(1)
+      const last = await lastPut(db, source, dataset)
       return last?.hash === hash
     },
+
+    latest: (source, dataset) => lastPut(db, source, dataset),
   }
 }
 

@@ -28,6 +28,7 @@ const rawStore: JobContext['rawStore'] = {
   put: noRawStore,
   get: noRawStore,
   sameAsLast: noRawStore,
+  latest: noRawStore,
 }
 
 const db = new Proxy(
