@@ -112,12 +112,13 @@ Every source names versions its own way. `parseGameVersion(label)` in
 words around it are fine, and reads each part as a number (`0.05.5` is
 `0.5.5`, `1.0` is `1.0.0`). The kind says what the label was:
 
-| Label                                             | Version                   | Kind      |
-| ------------------------------------------------- | ------------------------- | --------- |
-| `0.5.5`, `0.5.5 Patch Notes`, `1.0`               | `0.5.5`, `0.5.5`, `1.0.0` | `release` |
-| `0.5.5h Patch Notes`, `0.5.5f Restart`            | `0.5.5`                   | `letter`  |
-| `0.5.5.10`, `PoE2 version 0.5.5.10`               | `0.5.5`                   | `build`   |
-| `0.5.5 Hotfix 10`, `0.4.0 Hotfix`, `0.5.5-hotfix` | `0.5.5`, `0.4.0`, `0.5.5` | `hotfix`  |
+| Label                                             | Version                   | Kind          |
+| ------------------------------------------------- | ------------------------- | ------------- |
+| `0.5.5`, `0.5.5 Patch Notes`, `1.0`               | `0.5.5`, `0.5.5`, `1.0.0` | `release`     |
+| `0.5.5h Patch Notes`                              | `0.5.5`                   | `letter`      |
+| `0.5.5.10`, `PoE2 version 0.5.5.10`               | `0.5.5`                   | `build`       |
+| `0.5.5 Hotfix 10`, `0.4.0 Hotfix`, `0.5.5-hotfix` | `0.5.5`, `0.4.0`, `0.5.5` | `hotfix`      |
+| `0.5.3 Restart`, `0.5.4e Maintenance`             | `0.5.3`, `0.5.4`          | `maintenance` |
 
 A label with no version number, two of them, or a fourth number and a letter
 together throws `GameVersionLabelError`. `compareGameVersions(a, b)` orders

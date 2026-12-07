@@ -245,7 +245,7 @@ describe('checks before the database', () => {
     ).rejects.toThrow(ReferenceDataError)
   })
 
-  test.each(['0.5.5.10', '0.5.5 Hotfix 3'])(
+  test.each(['0.5.5.10', '0.5.5 Hotfix 3', '0.5.3 Restart'])(
     'a confirm request from %j throws before touching the database',
     async label => {
       await expect(
