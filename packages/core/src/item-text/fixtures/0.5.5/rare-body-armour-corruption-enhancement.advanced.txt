@@ -1,0 +1,35 @@
+## 0.5.0 · Kvan7/Exiled-Exchange-2#929 2026-06-09
+Item Class: Body Armours
+Rarity: Rare
+Sol Guardian
+Lizardscale Coat
+--------
+Quality: +20% (augmented)
+Evasion Rating: 2029 (augmented)
+--------
+Requires: Level 62, 98 Dex
+--------
+Sockets: S S 
+--------
+Item Level: 70
+--------
+{ Corruption Enhancement — Life }
++38(30-40) to maximum Life
+--------
+36% increased Armour, Evasion and Energy Shield (rune)
+--------
+{ Prefix Modifier "Elusory" (Tier: 4) — Evasion }
++185(177-207) to Evasion Rating
+{ Prefix Modifier "Ibex's" (Tier: 2) — Life, Evasion }
+38(33-38)% increased Evasion Rating
++36(33-41) to maximum Life
+{ Prefix Modifier "Mirage's" (Tier: 2) — Evasion }
+100(92-100)% increased Evasion Rating
+{ Suffix Modifier "of the Penguin" (Tier: 7) — Elemental, Cold, Resistance }
++12(11-15)% to Cold Resistance
+{ Suffix Modifier "of Flexure" (Tier: 2) — Evasion }
+Gain Deflection Rating equal to 22(21-23)% of Evasion Rating
+{ Suffix Modifier "of the Volcano" (Tier: 3) — Elemental, Fire, Resistance }
++31(31-35)% to Fire Resistance
+--------
+Corrupted

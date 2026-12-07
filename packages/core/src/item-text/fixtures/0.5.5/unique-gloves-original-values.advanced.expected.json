@@ -1,0 +1,310 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Gloves",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Facebreaker",
+      "baseType": {
+        "resolved": true,
+        "name": "Runemastered Stocky Mitts"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Armour: 60 (augmented)",
+          "name": "Armour",
+          "value": "60",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 60,
+              "max": 60
+            }
+          ]
+        },
+        {
+          "text": "Runic Ward: 54 (augmented)",
+          "name": "Runic Ward",
+          "value": "54",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 54,
+              "max": 54
+            }
+          ]
+        },
+        {
+          "text": "Physical Damage: 242-304 (augmented)",
+          "name": "Physical Damage",
+          "value": "242-304",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 242,
+              "max": 304
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 38,
+        "strength": 48,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 38, 48 Str"
+        ]
+      },
+      "itemLevel": 81,
+      "sockets": [
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Damage, Physical, Attack }",
+            "kind": "unique",
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Has +10(8) to +14(12) Physical damage, +4(3) to +5(4) per Boss's Face Broken",
+          "template": "Has +# to +# Physical damage, +# to +# per Boss's Face Broken",
+          "values": [
+            {
+              "value": 10,
+              "original": 8
+            },
+            {
+              "value": 14,
+              "original": 12
+            },
+            {
+              "value": 4,
+              "original": 3
+            },
+            {
+              "value": 5,
+              "original": 4
+            }
+          ],
+          "lines": [
+            {
+              "text": "Has +10(8) to +14(12) Physical damage, +4(3) to +5(4) per Boss's Face Broken",
+              "template": "Has +# to +# Physical damage, +# to +# per Boss's Face Broken",
+              "values": [
+                {
+                  "value": 10,
+                  "original": 8
+                },
+                {
+                  "value": 14,
+                  "original": 12
+                },
+                {
+                  "value": 4,
+                  "original": 3
+                },
+                {
+                  "value": 5,
+                  "original": 4
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "42(30-50)% increased Stun Buildup",
+          "template": "#% increased Stun Buildup",
+          "values": [
+            {
+              "value": 42,
+              "range": {
+                "from": 30,
+                "to": 50
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "42(30-50)% increased Stun Buildup",
+              "template": "#% increased Stun Buildup",
+              "values": [
+                {
+                  "value": 42,
+                  "range": {
+                    "from": 30,
+                    "to": 50
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Damage, Physical, Attack }",
+            "kind": "unique",
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "1% more Unarmed Damage per 5 Strength",
+          "template": "#% more Unarmed Damage per # Strength",
+          "values": [
+            {
+              "value": 1
+            },
+            {
+              "value": 5
+            }
+          ],
+          "lines": [
+            {
+              "text": "1% more Unarmed Damage per 5 Strength",
+              "template": "#% more Unarmed Damage per # Strength",
+              "values": [
+                {
+                  "value": 1
+                },
+                {
+                  "value": 5
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attack }",
+            "kind": "unique",
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "+0.3 metres to Melee Strike Range while Unarmed",
+          "template": "+# metres to Melee Strike Range while Unarmed",
+          "values": [
+            {
+              "value": 0.3
+            }
+          ],
+          "lines": [
+            {
+              "text": "+0.3 metres to Melee Strike Range while Unarmed",
+              "template": "+# metres to Melee Strike Range while Unarmed",
+              "values": [
+                {
+                  "value": 0.3
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "+1 to Armour per Strength — Unscalable Value",
+          "template": "+# to Armour per Strength",
+          "values": [
+            {
+              "value": 1
+            }
+          ],
+          "lines": [
+            {
+              "text": "+1 to Armour per Strength — Unscalable Value",
+              "template": "+# to Armour per Strength",
+              "values": [
+                {
+                  "value": 1
+                }
+              ],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "Can Attack as though using a One Handed Mace while both of your hand slots are empty\nUnarmed Attacks that would use an Equipped One Hand Mace's damage use this Item's damage — Unscalable Value",
+          "template": "Can Attack as though using a One Handed Mace while both of your hand slots are empty\nUnarmed Attacks that would use an Equipped One Hand Mace's damage use this Item's damage",
+          "values": [],
+          "lines": [
+            {
+              "text": "Can Attack as though using a One Handed Mace while both of your hand slots are empty",
+              "template": "Can Attack as though using a One Handed Mace while both of your hand slots are empty",
+              "values": []
+            },
+            {
+              "text": "Unarmed Attacks that would use an Equipped One Hand Mace's damage use this Item's damage — Unscalable Value",
+              "template": "Unarmed Attacks that would use an Equipped One Hand Mace's damage use this Item's damage",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [
+        "\"You think us savages?\" mused the Red Wolf, as",
+        "he pulled teeth from the Eternal's skull. \"I will",
+        "show your kind the way of tooth and claw.\""
+      ],
+      "unparsedLines": []
+    }
+  }
+}

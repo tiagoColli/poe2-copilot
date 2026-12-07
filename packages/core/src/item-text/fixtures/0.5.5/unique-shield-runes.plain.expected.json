@@ -1,0 +1,193 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "plain",
+      "itemClass": "Shields",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Mahuxotl's Machination",
+      "baseType": {
+        "resolved": true,
+        "name": "Omen Crest Shield"
+      },
+      "properties": [
+        {
+          "text": "Block chance: 25%",
+          "name": "Block chance",
+          "value": "25%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 25,
+              "max": 25
+            }
+          ]
+        },
+        {
+          "text": "Armour: 247 (augmented)",
+          "name": "Armour",
+          "value": "247",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 247,
+              "max": 247
+            }
+          ]
+        },
+        {
+          "text": "Energy Shield: 94 (augmented)",
+          "name": "Energy Shield",
+          "value": "94",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 94,
+              "max": 94
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 48,
+        "strength": 30,
+        "intelligence": 30,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 48, 30 Str, 30 Int"
+        ]
+      },
+      "itemLevel": 82,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [
+        "Raise Shield"
+      ],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "Hits against you have 69% reduced Critical Damage Bonus (rune)",
+          "template": "Hits against you have #% reduced Critical Damage Bonus",
+          "values": [
+            {
+              "value": 69
+            }
+          ],
+          "lines": [
+            {
+              "text": "Hits against you have 69% reduced Critical Damage Bonus (rune)",
+              "template": "Hits against you have #% reduced Critical Damage Bonus",
+              "values": [
+                {
+                  "value": 69
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "+17% to all Elemental Resistances (rune)",
+          "template": "+#% to all Elemental Resistances",
+          "values": [
+            {
+              "value": 17
+            }
+          ],
+          "lines": [
+            {
+              "text": "+17% to all Elemental Resistances (rune)",
+              "template": "+#% to all Elemental Resistances",
+              "values": [
+                {
+                  "value": 17
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "395% increased Armour and Energy Shield",
+          "template": "#% increased Armour and Energy Shield",
+          "values": [
+            {
+              "value": 395
+            }
+          ],
+          "lines": [
+            {
+              "text": "395% increased Armour and Energy Shield",
+              "template": "#% increased Armour and Energy Shield",
+              "values": [
+                {
+                  "value": 395
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "249% increased effect of Socketed Soul Cores",
+          "template": "#% increased effect of Socketed Soul Cores",
+          "values": [
+            {
+              "value": 249
+            }
+          ],
+          "lines": [
+            {
+              "text": "249% increased effect of Socketed Soul Cores",
+              "template": "#% increased effect of Socketed Soul Cores",
+              "values": [
+                {
+                  "value": 249
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "text": "Everlasting Sacrifice",
+          "template": "Everlasting Sacrifice",
+          "values": [],
+          "lines": [
+            {
+              "text": "Everlasting Sacrifice",
+              "template": "Everlasting Sacrifice",
+              "values": []
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "The Banished Architect sought to employ the darkest secrets of the Vaal."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

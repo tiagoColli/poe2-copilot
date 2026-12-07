@@ -260,31 +260,27 @@
             "tags": []
           },
           "text": "+1 to Maximum Spirit per 25(50) Maximum Life",
-          "template": "+# to Maximum Spirit per #(#) Maximum Life",
+          "template": "+# to Maximum Spirit per # Maximum Life",
           "values": [
             {
               "value": 1
             },
             {
-              "value": 25
-            },
-            {
-              "value": 50
+              "value": 25,
+              "original": 50
             }
           ],
           "lines": [
             {
               "text": "+1 to Maximum Spirit per 25(50) Maximum Life",
-              "template": "+# to Maximum Spirit per #(#) Maximum Life",
+              "template": "+# to Maximum Spirit per # Maximum Life",
               "values": [
                 {
                   "value": 1
                 },
                 {
-                  "value": 25
-                },
-                {
-                  "value": 50
+                  "value": 25,
+                  "original": 50
                 }
               ]
             }

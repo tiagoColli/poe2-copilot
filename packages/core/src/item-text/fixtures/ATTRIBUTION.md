@@ -29,6 +29,8 @@ opened, and the patch that was live on that day: `0.5.0` before 2026-09-04,
 | `currency-ducat.either` | [Sidekick-Poe/Sidekick#1187](https://github.com/Sidekick-Poe/Sidekick/issues/1187) |
 | `currency-stack.either` | [Sidekick-Poe/Sidekick#1415](https://github.com/Sidekick-Poe/Sidekick/issues/1415) |
 | `magic-tablet.advanced` | [Kvan7/Exiled-Exchange-2#1071](https://github.com/Kvan7/Exiled-Exchange-2/issues/1071) |
+| `rare-amulet-enhancement-fractured-crafted.advanced` | [Kvan7/Exiled-Exchange-2#956](https://github.com/Kvan7/Exiled-Exchange-2/issues/956) |
+| `rare-body-armour-corruption-enhancement.advanced` | [Kvan7/Exiled-Exchange-2#929](https://github.com/Kvan7/Exiled-Exchange-2/issues/929) |
 | `rare-body-armour.advanced` | [Kvan7/Exiled-Exchange-2#1053](https://github.com/Kvan7/Exiled-Exchange-2/issues/1053) |
 | `rare-boots-fractured.advanced` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#2321](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/2321) |
 | `rare-bow-unmet.advanced` | [Kvan7/Exiled-Exchange-2#1054](https://github.com/Kvan7/Exiled-Exchange-2/issues/1054) |
@@ -39,12 +41,14 @@ opened, and the patch that was live on that day: `0.5.0` before 2026-09-04,
 | `rare-tablet.advanced` | [Kvan7/Exiled-Exchange-2#1070](https://github.com/Kvan7/Exiled-Exchange-2/issues/1070) |
 | `rare-wand.advanced` | [Kvan7/Exiled-Exchange-2#1066](https://github.com/Kvan7/Exiled-Exchange-2/issues/1066) |
 | `soul-core.either` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#2531](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/2531) |
+| `unique-gloves-original-values.advanced` | [Kvan7/Exiled-Exchange-2#974](https://github.com/Kvan7/Exiled-Exchange-2/issues/974) |
 | `unique-helmet.advanced` | [Kvan7/Exiled-Exchange-2#1049](https://github.com/Kvan7/Exiled-Exchange-2/issues/1049) |
 | `unique-jewel-quality.advanced` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#2546](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/2546) |
 | `unique-jewel-veiled.advanced` | [Kvan7/Exiled-Exchange-2#1060](https://github.com/Kvan7/Exiled-Exchange-2/issues/1060) |
 | `unique-mace.plain` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#2406](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/2406) |
 | `unique-sceptre-corrupted.advanced` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#2344](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/2344) |
 | `unique-shield-corrupted.advanced` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#2117](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/2117) |
+| `unique-shield-runes.plain` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#1967](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/1967) |
 | `unique-spear.advanced` | [Kvan7/Exiled-Exchange-2#1075](https://github.com/Kvan7/Exiled-Exchange-2/issues/1075) |
 | `unique-talisman.advanced` | [PathOfBuildingCommunity/PathOfBuilding-PoE2#2112](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/issues/2112) |
 
