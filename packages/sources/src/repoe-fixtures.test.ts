@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { ZodError } from 'zod'
 import { repoeDatasets, type RepoeDataset } from './repoe.ts'
 import {
   repoeRecordEntries,
@@ -303,6 +304,29 @@ describe('RePoE fixture trims', () => {
     expect(() => trimAll(source)).toThrow(
       'repoe uniques: seed Astramentis is missing',
     )
+  })
+
+  test('a dataset that no longer matches its schema throws naming the dataset and its first 3 issues', () => {
+    const source = syntheticExport()
+    source.base_items = Object.fromEntries(
+      Object.entries(source.base_items as object).map(([id, base]) => [
+        id,
+        { ...(base as object), item_class: 7 },
+      ]),
+    )
+    let thrown: unknown
+    try {
+      trimAll(source)
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeInstanceOf(Error)
+    expect(thrown).not.toBeInstanceOf(ZodError)
+    const { message } = thrown as Error
+    expect(message).toMatch(
+      /^repoe base_items: the export no longer matches its schema \(.+\.item_class: .+; 2 more\)$/,
+    )
+    expect(message.split('.item_class:')).toHaveLength(4)
   })
 
   test('a stat_translations without the repeated pair throws', () => {

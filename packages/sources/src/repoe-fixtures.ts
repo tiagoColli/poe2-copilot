@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { formatIssuePath } from './errors.ts'
 import { recordEntry, type RecordEntry } from './fixtures.ts'
 import { repoe, repoeDatasets, type RepoeDataset } from './repoe.ts'
 
@@ -46,6 +47,26 @@ function readJson(dataset: string, body: Buffer): unknown {
   }
 }
 
+const SHOWN_ISSUES = 3
+
+function parseAs<T extends z.ZodType>(
+  dataset: string,
+  schema: T,
+  raw: unknown,
+): z.output<T> {
+  const result = schema.safeParse(raw)
+  if (result.success) return result.data
+  const { issues } = result.error
+  const shown = issues
+    .slice(0, SHOWN_ISSUES)
+    .map(issue => `${formatIssuePath(issue.path)}: ${issue.message}`)
+  const more = issues.length - shown.length
+  if (more > 0) shown.push(`${String(more)} more`)
+  throw new Error(
+    `repoe ${dataset}: the export no longer matches its schema (${shown.join('; ')})`,
+  )
+}
+
 function missing(dataset: string, seed: string): Error {
   return new Error(`repoe ${dataset}: seed ${seed} is missing`)
 }
@@ -83,7 +104,11 @@ type Trim = (raw: unknown, state: TrimState) => unknown
 
 const trims: Record<RepoeDataset, Trim> = {
   base_items(raw, state) {
-    const bases = repoe.endpoints.base_items.response.parse(raw)
+    const bases = parseAs(
+      'base_items',
+      repoe.endpoints.base_items.response,
+      raw,
+    )
     const mace = Object.keys(bases).find(
       id => bases[id]?.tags.join(',') === repoeSeeds.maceTagSet,
     )
@@ -109,7 +134,11 @@ const trims: Record<RepoeDataset, Trim> = {
   },
 
   item_classes(raw, state) {
-    const classes = repoe.endpoints.item_classes.response.parse(raw)
+    const classes = parseAs(
+      'item_classes',
+      repoe.endpoints.item_classes.response,
+      raw,
+    )
     for (const id of state.itemClassIds) {
       const itemClass = classes[id]
       if (itemClass === undefined) throw missing('item_classes', id)
@@ -119,7 +148,11 @@ const trims: Record<RepoeDataset, Trim> = {
   },
 
   mods_by_base(raw, state) {
-    const all = repoe.endpoints.mods_by_base.response.parse(raw)
+    const all = parseAs(
+      'mods_by_base',
+      repoe.endpoints.mods_by_base.response,
+      raw,
+    )
     const kept: Record<string, Json> = {}
     for (const { baseId, itemClassId, tagSet } of state.tagSets) {
       const className = state.classNames.get(itemClassId) ?? itemClassId
@@ -139,7 +172,7 @@ const trims: Record<RepoeDataset, Trim> = {
   },
 
   mods(raw, state) {
-    const mods = repoe.endpoints.mods.response.parse(raw)
+    const mods = parseAs('mods', repoe.endpoints.mods.response, raw)
     for (const modId of repoeSeeds.mods) {
       if (mods[modId] === undefined) throw missing('mods', modId)
       state.modIds.add(modId)
@@ -152,7 +185,11 @@ const trims: Record<RepoeDataset, Trim> = {
   },
 
   stat_translations(raw, state) {
-    const entries = repoe.endpoints.stat_translations.response.parse(raw)
+    const entries = parseAs(
+      'stat_translations',
+      repoe.endpoints.stat_translations.response,
+      raw,
+    )
     const repeated = entries.filter(
       entry => entry.ids.join(',') === repoeSeeds.repeatedTranslation,
     )
@@ -170,7 +207,9 @@ const trims: Record<RepoeDataset, Trim> = {
         entry.ids.some(id => state.statIds.has(id))
       )
     })
-    for (const entry of repoe.endpoints.stat_translations.response.parse(
+    for (const entry of parseAs(
+      'stat_translations',
+      repoe.endpoints.stat_translations.response,
       kept,
     )) {
       for (const variant of entry.English) {
@@ -187,7 +226,7 @@ const trims: Record<RepoeDataset, Trim> = {
   },
 
   stats_by_file(raw, state) {
-    const all = templates.parse(raw)
+    const all = parseAs('stats_by_file', templates, raw)
     const kept = Object.keys(all).filter(template =>
       (all[template]?.tokens ?? []).some(
         token => token.stat !== undefined && state.statIds.has(token.stat),
@@ -197,7 +236,7 @@ const trims: Record<RepoeDataset, Trim> = {
   },
 
   uniques(raw, state) {
-    const uniques = repoe.endpoints.uniques.response.parse(raw)
+    const uniques = parseAs('uniques', repoe.endpoints.uniques.response, raw)
     const kept: string[] = []
     for (const name of repoeSeeds.uniques) {
       const keys = Object.keys(uniques).filter(
@@ -222,7 +261,7 @@ const trims: Record<RepoeDataset, Trim> = {
   },
 
   skill_gems(raw) {
-    const all = gems.parse(raw)
+    const all = parseAs('skill_gems', gems, raw)
     const active = Object.keys(all).find(id => all[id]?.gem_type === 'active')
     const support = Object.keys(all).find(id => all[id]?.gem_type === 'support')
     if (active === undefined) throw missing('skill_gems', 'an active gem')
