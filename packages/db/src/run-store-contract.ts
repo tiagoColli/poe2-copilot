@@ -201,6 +201,47 @@ export function runStoreContract(run: RunStoreRunner): void {
       ])
     }))
 
+  test('a second close by the same attempt keeps the first outcome and writes an event', () =>
+    run(async store => {
+      const id = await store.open(opening())
+      const childId = await store.openChild(id, {
+        dataset: 'mods',
+        attempt: 1,
+        startedAt: at(10),
+      })
+      const error = { name: 'Error', message: 'boom' }
+
+      for (const runId of [childId, id]) {
+        expect(
+          await store.close(runId, closing({ status: 'failed', error })),
+        ).toBe(true)
+        expect(
+          await store.close(
+            runId,
+            closing({ finishedAt: at(2000), counts: { ...ZERO, fetched: 4 } }),
+          ),
+        ).toBe(false)
+      }
+
+      for (const runId of [childId, id]) {
+        const { run, events } = await stored(store, runId)
+        expect(run).toMatchObject({
+          status: 'failed',
+          error,
+          fetched: 0,
+          finishedAt: at(1000),
+        })
+        expect(events).toEqual([
+          expect.objectContaining({
+            runId,
+            time: at(2000),
+            level: 'warn',
+            message: 'attempt 1 closed again: succeeded',
+          }),
+        ])
+      }
+    }))
+
   test('close stores the status, counts, label, hash, error and finished_at', () =>
     run(async store => {
       const id = await store.open(opening())

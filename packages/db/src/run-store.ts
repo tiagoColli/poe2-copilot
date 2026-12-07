@@ -113,6 +113,10 @@ export function lateCloseMessage(attempt: number, status: string): string {
   return `attempt ${String(attempt)} ended after the next attempt started: ${status}`
 }
 
+export function closedAgainMessage(attempt: number, status: string): string {
+  return `attempt ${String(attempt)} closed again: ${status}`
+}
+
 export function alreadyAtMessage(runId: string, attempt: number): string {
   return `run ${runId} is already at attempt ${String(attempt)}`
 }
@@ -266,15 +270,23 @@ export function createRunStore(db: Db): RunStore {
           error: jsonOrNull(close.error),
         })
         .where(
-          and(eq(ingestRuns.id, runId), eq(ingestRuns.attempt, close.attempt)),
+          and(
+            eq(ingestRuns.id, runId),
+            eq(ingestRuns.attempt, close.attempt),
+            eq(ingestRuns.status, 'running'),
+          ),
         )
         .returning({ id: ingestRuns.id })
       if (rows.length > 0) return true
+      const current = await currentAttempt(eq(ingestRuns.id, runId))
       await event(runId, {
         time: close.finishedAt,
         level: 'warn',
         step: 'run',
-        message: lateCloseMessage(close.attempt, close.status),
+        message:
+          current?.attempt === close.attempt
+            ? closedAgainMessage(close.attempt, close.status)
+            : lateCloseMessage(close.attempt, close.status),
       })
       return false
     },

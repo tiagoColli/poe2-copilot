@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   alreadyAtMessage,
+  closedAgainMessage,
   lateCloseMessage,
   RunLogError,
   ZERO_COUNTS,
@@ -127,7 +128,7 @@ export function createMemoryRunStore(): MemoryRunStore {
 
     async close(runId, close) {
       const run = runs.get(runId)
-      if (run?.attempt === close.attempt) {
+      if (run?.attempt === close.attempt && run.status === 'running') {
         Object.assign(run, {
           status: close.status,
           finishedAt: new Date(close.finishedAt),
@@ -142,7 +143,10 @@ export function createMemoryRunStore(): MemoryRunStore {
         time: close.finishedAt,
         level: 'warn',
         step: 'run',
-        message: lateCloseMessage(close.attempt, close.status),
+        message:
+          run?.attempt === close.attempt
+            ? closedAgainMessage(close.attempt, close.status)
+            : lateCloseMessage(close.attempt, close.status),
       })
       return false
     },
