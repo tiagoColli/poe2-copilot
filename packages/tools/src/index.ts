@@ -1,3 +1,4 @@
+import { leagueState } from './league-state.ts'
 import { ping } from './ping.ts'
 import { createRegistry } from './registry.ts'
 
@@ -17,7 +18,13 @@ export {
   type Registry,
 } from './registry.ts'
 
+export {
+  leagueState,
+  leagueStateOf,
+  type LeagueStateInput,
+  type LeagueStateOutput,
+} from './league-state.ts'
 export { sourceToolError } from './source-errors.ts'
 
 // Adding a tool: one file in this folder and one entry in this list.
-export const registry = createRegistry([ping])
+export const registry = createRegistry([ping, leagueState])
