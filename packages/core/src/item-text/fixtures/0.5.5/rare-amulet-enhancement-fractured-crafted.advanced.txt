@@ -1,0 +1,32 @@
+## 0.5.0 · Kvan7/Exiled-Exchange-2#956 2026-06-14
+Item Class: Amulets
+Rarity: Rare
+Loath Locket
+Gold Amulet
+--------
+Quality (Fire Modifiers): +20% (augmented)
+--------
+Requires: Level 60
+--------
+Item Level: 81
+--------
+{ Enhancement }
+Allocates Efficient Inscriptions — Unscalable Value
+--------
+{ Implicit Modifier }
+18(12-20)% increased Rarity of Items found
+--------
+{ Prefix Modifier "Athlete's" (Tier: 1) — Life }
++140(120-149) to maximum Life
+{ Desecrated Prefix Modifier "Dauntless" (Tier: 3) — Energy Shield }
+38(33-38)% increased maximum Energy Shield
+{ Prefix Modifier "Hoarder's" (Tier: 1) }
+17(16-19)% increased Rarity of Items found
+{ Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1) }
+15(15-18)% increased Rarity of Items found
+{ Suffix Modifier "of the Sorcerer" (Tier: 1) — Caster, Gem }
++3 to Level of all Spell Skills
+{ Suffix Modifier "of the Rainbow" (Tier: 2) — Elemental, Fire, Cold, Lightning, Resistance — 20% Increased }
++16(15-16)% to all Elemental Resistances
+--------
+Fractured Item

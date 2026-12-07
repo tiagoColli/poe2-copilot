@@ -1,0 +1,151 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Jewels",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Against the Darkness",
+      "baseType": {
+        "resolved": true,
+        "name": "Time-Lost Diamond"
+      },
+      "properties": [
+        {
+          "text": "Quality (Cold Modifiers): +20% (augmented)",
+          "name": "Quality (Cold Modifiers)",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Limited to: 1",
+          "name": "Limited to",
+          "value": "1",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1,
+              "max": 1
+            }
+          ]
+        },
+        {
+          "text": "Radius: Small",
+          "name": "Radius",
+          "value": "Small",
+          "augmented": false,
+          "parts": []
+        }
+      ],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 82,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "Notable Passive Skills in Radius also grant +13(8-12) to Spirit",
+          "template": "Notable Passive Skills in Radius also grant +# to Spirit",
+          "values": [
+            {
+              "value": 13,
+              "range": {
+                "from": 8,
+                "to": 12
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Notable Passive Skills in Radius also grant +13(8-12) to Spirit",
+              "template": "Notable Passive Skills in Radius also grant +# to Spirit",
+              "values": [
+                {
+                  "value": 13,
+                  "range": {
+                    "from": 8,
+                    "to": 12
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Damage, Elemental, Cold — 20% Increased }",
+            "kind": "unique",
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Cold"
+            ],
+            "note": "20% Increased"
+          },
+          "text": "Notable Passive Skills in Radius also grant Gain 5(2-4)% of Damage as Extra Cold Damage",
+          "template": "Notable Passive Skills in Radius also grant Gain #% of Damage as Extra Cold Damage",
+          "values": [
+            {
+              "value": 5,
+              "range": {
+                "from": 2,
+                "to": 4
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Notable Passive Skills in Radius also grant Gain 5(2-4)% of Damage as Extra Cold Damage",
+              "template": "Notable Passive Skills in Radius also grant Gain #% of Damage as Extra Cold Damage",
+              "values": [
+                {
+                  "value": 5,
+                  "range": {
+                    "from": 2,
+                    "to": 4
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket."
+      ],
+      "flavourText": [
+        "After the fires, in the depths of the Winter of the World, all life in the Vastiri banded together. Whether serpent, hyena, human, or golem, hated enemies clasped hand to claw, built refuge, and fought side by side against the Abyssals. Thus, the Third Pact was born."
+      ],
+      "note": "~b/o 5 mirror",
+      "unparsedLines": []
+    }
+  }
+}

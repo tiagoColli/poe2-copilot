@@ -1,0 +1,40 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Uncut Spirit Gems",
+      "rarity": "currency",
+      "rarityText": "Currency",
+      "name": "Uncut Spirit Gem (Level 16)",
+      "baseType": {
+        "resolved": true,
+        "name": "Uncut Spirit Gem (Level 16)"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [
+        "Creates a Persistent Buff Skill Gem or Level an existing gem to Level 16",
+        "Right Click to engrave a Persistent Buff Skill Gem."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

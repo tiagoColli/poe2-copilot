@@ -1,0 +1,22 @@
+## 0.5.5 · Kvan7/Exiled-Exchange-2#1066 2026-09-25
+Item Class: Wands
+Rarity: Rare
+Honour Scratch
+Withered Wand
+--------
+Requires: Level 64
+--------
+Sockets: S 
+--------
+Item Level: 82
+--------
+Grants Skill: Level 19 Chaos Bolt
+--------
+{ Prefix Modifier "Stormbound" (Tier: 1) — Damage, Elemental, Lightning }
+Gain 30(28-30)% of Damage as Extra Lightning Damage
+{ Prefix Modifier "Clouded" (Tier: 6) — Damage, Chaos }
+50(45-54)% increased Chaos Damage
+{ Prefix Modifier "Mazarine" (Tier: 2) — Mana }
++146(125-149) to maximum Mana
+{ Suffix Modifier "of Havoc" (Tier: 2) — Chaos, Caster, Gem }
++4 to Level of all Chaos Spell Skills

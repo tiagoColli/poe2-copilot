@@ -1,0 +1,12 @@
+## ≤0.4 · EE2 9f28b7b6 2026-02-27
+Item Class: Wands
+Rarity: Rare
+Volatile Wand
+--------
+Requires: 113 Intelligence
+--------
+Item Level: 69
+--------
+Grants Skill: Level 15 Volatile Dead
+--------
+Unidentified

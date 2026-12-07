@@ -1,0 +1,286 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Rings",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Morbid Finger",
+      "baseType": {
+        "resolved": true,
+        "name": "Ruby Ring"
+      },
+      "properties": [],
+      "requirements": {
+        "level": 56,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 56"
+        ]
+      },
+      "itemLevel": 79,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier — Elemental, Fire, Resistance }",
+            "kind": "implicit",
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Resistance"
+            ]
+          },
+          "text": "+20(20-30)% to Fire Resistance",
+          "template": "+#% to Fire Resistance",
+          "values": [
+            {
+              "value": 20,
+              "range": {
+                "from": 20,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+20(20-30)% to Fire Resistance",
+              "template": "+#% to Fire Resistance",
+              "values": [
+                {
+                  "value": 20,
+                  "range": {
+                    "from": 20,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Rotund\" (Tier: 2) — Life }",
+            "kind": "prefix",
+            "name": "Rotund",
+            "tier": 2,
+            "tags": [
+              "Life"
+            ]
+          },
+          "text": "+89(85-99) to maximum Life",
+          "template": "+# to maximum Life",
+          "values": [
+            {
+              "value": 89,
+              "range": {
+                "from": 85,
+                "to": 99
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+89(85-99) to maximum Life",
+              "template": "+# to maximum Life",
+              "values": [
+                {
+                  "value": 89,
+                  "range": {
+                    "from": 85,
+                    "to": 99
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Adroit\" (Tier: 1) — Evasion }",
+            "kind": "prefix",
+            "name": "Adroit",
+            "tier": 1,
+            "tags": [
+              "Evasion"
+            ]
+          },
+          "text": "+217(203-233) to Evasion Rating",
+          "template": "+# to Evasion Rating",
+          "values": [
+            {
+              "value": 217,
+              "range": {
+                "from": 203,
+                "to": 233
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+217(203-233) to Evasion Rating",
+              "template": "+# to Evasion Rating",
+              "values": [
+                {
+                  "value": 217,
+                  "range": {
+                    "from": 203,
+                    "to": 233
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Magma\" (Tier: 2) — Elemental, Fire, Resistance }",
+            "kind": "suffix",
+            "name": "of Magma",
+            "tier": 2,
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Resistance"
+            ]
+          },
+          "text": "+37(36-40)% to Fire Resistance",
+          "template": "+#% to Fire Resistance",
+          "values": [
+            {
+              "value": 37,
+              "range": {
+                "from": 36,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+37(36-40)% to Fire Resistance",
+              "template": "+#% to Fire Resistance",
+              "values": [
+                {
+                  "value": 37,
+                  "range": {
+                    "from": 36,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Pupil\" (Tier: 8) — Attribute }",
+            "kind": "suffix",
+            "name": "of the Pupil",
+            "tier": 8,
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+6(5-8) to Intelligence",
+          "template": "+# to Intelligence",
+          "values": [
+            {
+              "value": 6,
+              "range": {
+                "from": 5,
+                "to": 8
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+6(5-8) to Intelligence",
+              "template": "+# to Intelligence",
+              "values": [
+                {
+                  "value": 6,
+                  "range": {
+                    "from": 5,
+                    "to": 8
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "crafted",
+          "type": "suffix",
+          "header": {
+            "text": "{ Crafted Suffix Modifier \"of the Thunderhead\" (Tier: 5) — Elemental, Lightning, Resistance }",
+            "kind": "suffix",
+            "sourcePrefix": "crafted",
+            "name": "of the Thunderhead",
+            "tier": 5,
+            "tags": [
+              "Elemental",
+              "Lightning",
+              "Resistance"
+            ]
+          },
+          "text": "+24(21-25)% to Lightning Resistance",
+          "template": "+#% to Lightning Resistance",
+          "values": [
+            {
+              "value": 24,
+              "range": {
+                "from": 21,
+                "to": 25
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+24(21-25)% to Lightning Resistance",
+              "template": "+#% to Lightning Resistance",
+              "values": [
+                {
+                  "value": 24,
+                  "range": {
+                    "from": 21,
+                    "to": 25
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

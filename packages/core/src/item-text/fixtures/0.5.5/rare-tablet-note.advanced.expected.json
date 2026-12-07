@@ -1,0 +1,211 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Tablet",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Cosmic Incitement",
+      "baseType": {
+        "resolved": true,
+        "name": "Overseer Tablet"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "Empowers the Map Boss of a Map\n10 uses remaining",
+          "template": "Empowers the Map Boss of a Map\n# uses remaining",
+          "values": [
+            {
+              "value": 10
+            }
+          ],
+          "lines": [
+            {
+              "text": "Empowers the Map Boss of a Map",
+              "template": "Empowers the Map Boss of a Map",
+              "values": []
+            },
+            {
+              "text": "10 uses remaining",
+              "template": "# uses remaining",
+              "values": [
+                {
+                  "value": 10
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Challenger's\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Challenger's",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Monsters have 14(10-15)% increased Effectiveness",
+          "template": "Monsters have #% increased Effectiveness",
+          "values": [
+            {
+              "value": 14,
+              "range": {
+                "from": 10,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Monsters have 14(10-15)% increased Effectiveness",
+              "template": "Monsters have #% increased Effectiveness",
+              "values": [
+                {
+                  "value": 14,
+                  "range": {
+                    "from": 10,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Bountiful\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Bountiful",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "26(25-35)% increased Gold found in Map",
+          "template": "#% increased Gold found in Map",
+          "values": [
+            {
+              "value": 26,
+              "range": {
+                "from": 25,
+                "to": 35
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "26(25-35)% increased Gold found in Map",
+              "template": "#% increased Gold found in Map",
+              "values": [
+                {
+                  "value": 26,
+                  "range": {
+                    "from": 25,
+                    "to": 35
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Compartments\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of Compartments",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Map contains an additional Strongbox — Unscalable Value",
+          "template": "Map contains an additional Strongbox",
+          "values": [],
+          "lines": [
+            {
+              "text": "Map contains an additional Strongbox — Unscalable Value",
+              "template": "Map contains an additional Strongbox",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Cartographer\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of the Cartographer",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "31(30-40)% increased Quantity of Waystones found in Map",
+          "template": "#% increased Quantity of Waystones found in Map",
+          "values": [
+            {
+              "value": 31,
+              "range": {
+                "from": 30,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "31(30-40)% increased Quantity of Waystones found in Map",
+              "template": "#% increased Quantity of Waystones found in Map",
+              "values": [
+                {
+                  "value": 31,
+                  "range": {
+                    "from": 30,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Can be used in a personal Map Device to add modifiers to a Map."
+      ],
+      "flavourText": [],
+      "note": "~b/o 14 vaal",
+      "unparsedLines": []
+    }
+  }
+}

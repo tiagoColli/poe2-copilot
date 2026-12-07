@@ -1,0 +1,80 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "plain",
+      "itemClass": "Rings",
+      "rarity": "normal",
+      "rarityText": "Normal",
+      "name": "Breach Ring",
+      "baseType": {
+        "resolved": true,
+        "name": "Breach Ring"
+      },
+      "properties": [
+        {
+          "text": "Requirements:",
+          "augmented": false,
+          "parts": []
+        },
+        {
+          "text": "Level: 40",
+          "name": "Level",
+          "value": "40",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 40,
+              "max": 40
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 80,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "text": "Maximum Quality is 50% (implicit)",
+          "template": "Maximum Quality is #%",
+          "values": [
+            {
+              "value": 50
+            }
+          ],
+          "lines": [
+            {
+              "text": "Maximum Quality is 50% (implicit)",
+              "template": "Maximum Quality is #%",
+              "values": [
+                {
+                  "value": 50
+                }
+              ],
+              "suffix": "implicit"
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

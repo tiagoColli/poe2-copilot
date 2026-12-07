@@ -1,0 +1,417 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Crossbows",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Dragon Core",
+      "baseType": {
+        "resolved": true,
+        "name": "Siege Crossbow"
+      },
+      "properties": [
+        {
+          "text": "Quality: +29% (augmented)",
+          "name": "Quality",
+          "value": "+29%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 29,
+              "max": 29
+            }
+          ]
+        },
+        {
+          "text": "Physical Damage: 414-1,043 (augmented)",
+          "name": "Physical Damage",
+          "value": "414-1,043",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 414,
+              "max": 1043
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 5.00%",
+          "name": "Critical Hit Chance",
+          "value": "5.00%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 5,
+              "max": 5
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 2.07 (augmented)",
+          "name": "Attacks per Second",
+          "value": "2.07",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 2.07,
+              "max": 2.07
+            }
+          ]
+        },
+        {
+          "text": "Reload Time: 0.60 (augmented)",
+          "name": "Reload Time",
+          "value": "0.60",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 0.6,
+              "max": 0.6
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 79,
+        "strength": 89,
+        "dexterity": 89,
+        "augmented": [],
+        "unmet": [
+          "strength"
+        ],
+        "other": [],
+        "lines": [
+          "Requires: Level 79, 89 (unmet) Str, 89 Dex"
+        ]
+      },
+      "itemLevel": 82,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": true,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "36% increased Physical Damage (rune)",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 36
+            }
+          ],
+          "lines": [
+            {
+              "text": "36% increased Physical Damage (rune)",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 36
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "Grenade Skills Fire an additional Projectile",
+          "template": "Grenade Skills Fire an additional Projectile",
+          "values": [],
+          "lines": [
+            {
+              "text": "Grenade Skills Fire an additional Projectile",
+              "template": "Grenade Skills Fire an additional Projectile",
+              "values": []
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Merciless\" (Tier: 1) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Merciless",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "173(170-179)% increased Physical Damage",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 173,
+              "range": {
+                "from": 170,
+                "to": 179
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "173(170-179)% increased Physical Damage",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 173,
+                  "range": {
+                    "from": 170,
+                    "to": 179
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Dictator's\" (Tier: 1) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Dictator's",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "78(75-79)% increased Physical Damage\n+175(175-200) to Accuracy Rating",
+          "template": "#% increased Physical Damage\n+# to Accuracy Rating",
+          "values": [
+            {
+              "value": 78,
+              "range": {
+                "from": 75,
+                "to": 79
+              }
+            },
+            {
+              "value": 175,
+              "range": {
+                "from": 175,
+                "to": 200
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "78(75-79)% increased Physical Damage",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 78,
+                  "range": {
+                    "from": 75,
+                    "to": 79
+                  }
+                }
+              ]
+            },
+            {
+              "text": "+175(175-200) to Accuracy Rating",
+              "template": "+# to Accuracy Rating",
+              "values": [
+                {
+                  "value": 175,
+                  "range": {
+                    "from": 175,
+                    "to": 200
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Flaring\" (Tier: 1) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Flaring",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Adds 54(37-55) to 94(63-94) Physical Damage (desecrated)",
+          "template": "Adds # to # Physical Damage",
+          "values": [
+            {
+              "value": 54,
+              "range": {
+                "from": 37,
+                "to": 55
+              }
+            },
+            {
+              "value": 94,
+              "range": {
+                "from": 63,
+                "to": 94
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 54(37-55) to 94(63-94) Physical Damage (desecrated)",
+              "template": "Adds # to # Physical Damage",
+              "values": [
+                {
+                  "value": 54,
+                  "range": {
+                    "from": 37,
+                    "to": 55
+                  }
+                },
+                {
+                  "value": 94,
+                  "range": {
+                    "from": 63,
+                    "to": 94
+                  }
+                }
+              ],
+              "suffix": "desecrated"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "fractured",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Infamy\" — Attack, Speed }",
+            "kind": "suffix",
+            "name": "of Infamy",
+            "tags": [
+              "Attack",
+              "Speed"
+            ]
+          },
+          "text": "25(23-25)% increased Attack Speed (fractured)",
+          "template": "#% increased Attack Speed",
+          "values": [
+            {
+              "value": 25,
+              "range": {
+                "from": 23,
+                "to": 25
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "25(23-25)% increased Attack Speed (fractured)",
+              "template": "#% increased Attack Speed",
+              "values": [
+                {
+                  "value": 25,
+                  "range": {
+                    "from": 23,
+                    "to": 25
+                  }
+                }
+              ],
+              "suffix": "fractured"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Sniper\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of the Sniper",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "+7 to Level of all Projectile Skills",
+          "template": "+# to Level of all Projectile Skills",
+          "values": [
+            {
+              "value": 7
+            }
+          ],
+          "lines": [
+            {
+              "text": "+7 to Level of all Projectile Skills",
+              "template": "+# to Level of all Projectile Skills",
+              "values": [
+                {
+                  "value": 7
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Bursting\" (Tier: 1) — Attack }",
+            "kind": "suffix",
+            "name": "of Bursting",
+            "tier": 1,
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "Loads 2 additional bolts",
+          "template": "Loads # additional bolts",
+          "values": [
+            {
+              "value": 2
+            }
+          ],
+          "lines": [
+            {
+              "text": "Loads 2 additional bolts",
+              "template": "Loads # additional bolts",
+              "values": [
+                {
+                  "value": 2
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

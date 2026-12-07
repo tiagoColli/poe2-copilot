@@ -1,0 +1,12 @@
+## ≤0.4 · EE2 bcf0e74d 2025-12-27
+Item Class: Boots
+Rarity: Rare
+Dunerunner Sandals
+--------
+Energy Shield: 58
+--------
+Requires: 78 (unmet) Intelligence
+--------
+Item Level: 68
+--------
+Unidentified

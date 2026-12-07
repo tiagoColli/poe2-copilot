@@ -1,0 +1,36 @@
+## 0.5.0 · Kvan7/Exiled-Exchange-2#974 2026-06-17
+Item Class: Gloves
+Rarity: Unique
+Facebreaker
+Runemastered Stocky Mitts
+--------
+Quality: +20% (augmented)
+Armour: 60 (augmented)
+Runic Ward: 54 (augmented)
+Physical Damage: 242-304 (augmented)
+--------
+Requires: Level 38, 48 Str
+--------
+Sockets: S 
+--------
+Item Level: 81
+--------
+{ Unique Modifier — Damage, Physical, Attack }
+Has +10(8) to +14(12) Physical damage, +4(3) to +5(4) per Boss's Face Broken
+{ Unique Modifier }
+42(30-50)% increased Stun Buildup
+{ Unique Modifier — Damage, Physical, Attack }
+1% more Unarmed Damage per 5 Strength
+{ Unique Modifier — Attack }
++0.3 metres to Melee Strike Range while Unarmed
+{ Unique Modifier }
++1 to Armour per Strength — Unscalable Value
+{ Unique Modifier }
+Can Attack as though using a One Handed Mace while both of your hand slots are empty
+Unarmed Attacks that would use an Equipped One Hand Mace's damage use this Item's damage — Unscalable Value
+--------
+"You think us savages?" mused the Red Wolf, as
+he pulled teeth from the Eternal's skull. "I will
+show your kind the way of tooth and claw."
+--------
+Corrupted

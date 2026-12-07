@@ -1,0 +1,346 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Amulets",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Loath Locket",
+      "baseType": {
+        "resolved": true,
+        "name": "Gold Amulet"
+      },
+      "properties": [
+        {
+          "text": "Quality (Fire Modifiers): +20% (augmented)",
+          "name": "Quality (Fire Modifiers)",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 60,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 60"
+        ]
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": true,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "enchant",
+          "header": {
+            "text": "{ Enhancement }",
+            "kind": "enchant",
+            "tags": []
+          },
+          "text": "Allocates Efficient Inscriptions — Unscalable Value",
+          "template": "Allocates Efficient Inscriptions",
+          "values": [],
+          "lines": [
+            {
+              "text": "Allocates Efficient Inscriptions — Unscalable Value",
+              "template": "Allocates Efficient Inscriptions",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "18(12-20)% increased Rarity of Items found",
+          "template": "#% increased Rarity of Items found",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 12,
+                "to": 20
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "18(12-20)% increased Rarity of Items found",
+              "template": "#% increased Rarity of Items found",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 12,
+                    "to": 20
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Athlete's\" (Tier: 1) — Life }",
+            "kind": "prefix",
+            "name": "Athlete's",
+            "tier": 1,
+            "tags": [
+              "Life"
+            ]
+          },
+          "text": "+140(120-149) to maximum Life",
+          "template": "+# to maximum Life",
+          "values": [
+            {
+              "value": 140,
+              "range": {
+                "from": 120,
+                "to": 149
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+140(120-149) to maximum Life",
+              "template": "+# to maximum Life",
+              "values": [
+                {
+                  "value": 140,
+                  "range": {
+                    "from": 120,
+                    "to": 149
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "prefix",
+          "header": {
+            "text": "{ Desecrated Prefix Modifier \"Dauntless\" (Tier: 3) — Energy Shield }",
+            "kind": "prefix",
+            "sourcePrefix": "desecrated",
+            "name": "Dauntless",
+            "tier": 3,
+            "tags": [
+              "Energy Shield"
+            ]
+          },
+          "text": "38(33-38)% increased maximum Energy Shield",
+          "template": "#% increased maximum Energy Shield",
+          "values": [
+            {
+              "value": 38,
+              "range": {
+                "from": 33,
+                "to": 38
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "38(33-38)% increased maximum Energy Shield",
+              "template": "#% increased maximum Energy Shield",
+              "values": [
+                {
+                  "value": 38,
+                  "range": {
+                    "from": 33,
+                    "to": 38
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Hoarder's\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Hoarder's",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "17(16-19)% increased Rarity of Items found",
+          "template": "#% increased Rarity of Items found",
+          "values": [
+            {
+              "value": 17,
+              "range": {
+                "from": 16,
+                "to": 19
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "17(16-19)% increased Rarity of Items found",
+              "template": "#% increased Rarity of Items found",
+              "values": [
+                {
+                  "value": 17,
+                  "range": {
+                    "from": 16,
+                    "to": 19
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "fractured",
+          "type": "suffix",
+          "header": {
+            "text": "{ Fractured Crafted Suffix Modifier \"of Archaeology\" (Tier: 1) }",
+            "kind": "suffix",
+            "sourcePrefix": "fractured",
+            "name": "of Archaeology",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "15(15-18)% increased Rarity of Items found",
+          "template": "#% increased Rarity of Items found",
+          "values": [
+            {
+              "value": 15,
+              "range": {
+                "from": 15,
+                "to": 18
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "15(15-18)% increased Rarity of Items found",
+              "template": "#% increased Rarity of Items found",
+              "values": [
+                {
+                  "value": 15,
+                  "range": {
+                    "from": 15,
+                    "to": 18
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Sorcerer\" (Tier: 1) — Caster, Gem }",
+            "kind": "suffix",
+            "name": "of the Sorcerer",
+            "tier": 1,
+            "tags": [
+              "Caster",
+              "Gem"
+            ]
+          },
+          "text": "+3 to Level of all Spell Skills",
+          "template": "+# to Level of all Spell Skills",
+          "values": [
+            {
+              "value": 3
+            }
+          ],
+          "lines": [
+            {
+              "text": "+3 to Level of all Spell Skills",
+              "template": "+# to Level of all Spell Skills",
+              "values": [
+                {
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Rainbow\" (Tier: 2) — Elemental, Fire, Cold, Lightning, Resistance — 20% Increased }",
+            "kind": "suffix",
+            "name": "of the Rainbow",
+            "tier": 2,
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Cold",
+              "Lightning",
+              "Resistance"
+            ],
+            "note": "20% Increased"
+          },
+          "text": "+16(15-16)% to all Elemental Resistances",
+          "template": "+#% to all Elemental Resistances",
+          "values": [
+            {
+              "value": 16,
+              "range": {
+                "from": 15,
+                "to": 16
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+16(15-16)% to all Elemental Resistances",
+              "template": "+#% to all Elemental Resistances",
+              "values": [
+                {
+                  "value": 16,
+                  "range": {
+                    "from": 15,
+                    "to": 16
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

@@ -19,6 +19,7 @@ export function isPropertyLine(text: string): boolean {
 export function isPropertySection(
   lines: readonly string[],
   firstAfterNamePlate: boolean,
+  beforeItemLevel = false,
 ): boolean {
   if (lines.length === 0) return false
   if (
@@ -26,6 +27,7 @@ export function isPropertySection(
   ) {
     return false
   }
+  if (beforeItemLevel) return true
   return firstAfterNamePlate
     ? lines.some(isPropertyLine)
     : lines.every(isPropertyLine)

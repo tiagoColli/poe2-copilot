@@ -1,0 +1,420 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Bows",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Miracle Siege",
+      "baseType": {
+        "resolved": true,
+        "name": "Obliterator Bow"
+      },
+      "properties": [
+        {
+          "text": "Quality: +25% (augmented)",
+          "name": "Quality",
+          "value": "+25%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 25,
+              "max": 25
+            }
+          ]
+        },
+        {
+          "text": "Physical Damage: 381-705 (augmented)",
+          "name": "Physical Damage",
+          "value": "381-705",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 381,
+              "max": 705
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 9.40% (augmented)",
+          "name": "Critical Hit Chance",
+          "value": "9.40%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 9.4,
+              "max": 9.4
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.15",
+          "name": "Attacks per Second",
+          "value": "1.15",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1.15,
+              "max": 1.15
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 78,
+        "dexterity": 163,
+        "augmented": [],
+        "unmet": [
+          "dexterity"
+        ],
+        "other": [],
+        "lines": [
+          "Requires: Level 78, 163 (unmet) Dex"
+        ]
+      },
+      "itemLevel": 81,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": true,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "36% increased Physical Damage (rune)",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 36
+            }
+          ],
+          "lines": [
+            {
+              "text": "36% increased Physical Damage (rune)",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 36
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "50% reduced Projectile Range",
+          "template": "#% reduced Projectile Range",
+          "values": [
+            {
+              "value": 50
+            }
+          ],
+          "lines": [
+            {
+              "text": "50% reduced Projectile Range",
+              "template": "#% reduced Projectile Range",
+              "values": [
+                {
+                  "value": 50
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "fractured",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Flaring\" (Tier: 1) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Flaring",
+            "tier": 1,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Adds 32(26-39) to 59(44-66) Physical Damage (fractured)",
+          "template": "Adds # to # Physical Damage",
+          "values": [
+            {
+              "value": 32,
+              "range": {
+                "from": 26,
+                "to": 39
+              }
+            },
+            {
+              "value": 59,
+              "range": {
+                "from": 44,
+                "to": 66
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 32(26-39) to 59(44-66) Physical Damage (fractured)",
+              "template": "Adds # to # Physical Damage",
+              "values": [
+                {
+                  "value": 32,
+                  "range": {
+                    "from": 26,
+                    "to": 39
+                  }
+                },
+                {
+                  "value": 59,
+                  "range": {
+                    "from": 44,
+                    "to": 66
+                  }
+                }
+              ],
+              "suffix": "fractured"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Bloodthirsty\" (Tier: 4) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Bloodthirsty",
+            "tier": 4,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "134(110-134)% increased Physical Damage",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 134,
+              "range": {
+                "from": 110,
+                "to": 134
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "134(110-134)% increased Physical Damage",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 134,
+                  "range": {
+                    "from": 110,
+                    "to": 134
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Champion's\" (Tier: 4) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Champion's",
+            "tier": 4,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "54(45-54)% increased Physical Damage\n+113(98-123) to Accuracy Rating",
+          "template": "#% increased Physical Damage\n+# to Accuracy Rating",
+          "values": [
+            {
+              "value": 54,
+              "range": {
+                "from": 45,
+                "to": 54
+              }
+            },
+            {
+              "value": 113,
+              "range": {
+                "from": 98,
+                "to": 123
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "54(45-54)% increased Physical Damage",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 54,
+                  "range": {
+                    "from": 45,
+                    "to": 54
+                  }
+                }
+              ]
+            },
+            {
+              "text": "+113(98-123) to Accuracy Rating",
+              "template": "+# to Accuracy Rating",
+              "values": [
+                {
+                  "value": 113,
+                  "range": {
+                    "from": 98,
+                    "to": 123
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Essence\" — Speed }",
+            "kind": "suffix",
+            "name": "of the Essence",
+            "tags": [
+              "Speed"
+            ]
+          },
+          "text": "20(20-25)% chance to gain Onslaught on Killing Hits with this Weapon",
+          "template": "#% chance to gain Onslaught on Killing Hits with this Weapon",
+          "values": [
+            {
+              "value": 20,
+              "range": {
+                "from": 20,
+                "to": 25
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "20(20-25)% chance to gain Onslaught on Killing Hits with this Weapon",
+              "template": "#% chance to gain Onslaught on Killing Hits with this Weapon",
+              "values": [
+                {
+                  "value": 20,
+                  "range": {
+                    "from": 20,
+                    "to": 25
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Essence\" — Attack }",
+            "kind": "suffix",
+            "name": "of the Essence",
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "+3 to Level of all Attack Skills",
+          "template": "+# to Level of all Attack Skills",
+          "values": [
+            {
+              "value": 3
+            }
+          ],
+          "lines": [
+            {
+              "text": "+3 to Level of all Attack Skills",
+              "template": "+# to Level of all Attack Skills",
+              "values": [
+                {
+                  "value": 3
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Ruin\" (Tier: 2) — Attack, Critical }",
+            "kind": "suffix",
+            "name": "of Ruin",
+            "tier": 2,
+            "tags": [
+              "Attack",
+              "Critical"
+            ]
+          },
+          "text": "+4.4(3.81-4.4)% to Critical Hit Chance",
+          "template": "+#% to Critical Hit Chance",
+          "values": [
+            {
+              "value": 4.4,
+              "range": {
+                "from": 3.81,
+                "to": 4.4
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+4.4(3.81-4.4)% to Critical Hit Chance",
+              "template": "+#% to Critical Hit Chance",
+              "values": [
+                {
+                  "value": 4.4,
+                  "range": {
+                    "from": 3.81,
+                    "to": 4.4
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

@@ -48,10 +48,14 @@ export function readModHeader(text: string): ModHeader | undefined {
   const inner = text.slice(OPEN.length, -CLOSE.length)
   const split = inner.indexOf(TAG_SEPARATOR)
   const left = split === -1 ? inner : inner.slice(0, split)
-  const right = split === -1 ? '' : inner.slice(split + TAG_SEPARATOR.length)
+  const [right = '', ...notes] =
+    split === -1
+      ? []
+      : inner.slice(split + TAG_SEPARATOR.length).split(TAG_SEPARATOR)
   const tags = right === '' ? [] : right.split(', ').filter(tag => tag !== '')
+  const note = notes.length === 0 ? {} : { note: notes.join(TAG_SEPARATOR) }
   if (ENCHANT_HEADER.test(left)) {
-    return { text, kind: 'enchant', tags }
+    return { text, kind: 'enchant', tags, ...note }
   }
   const match = HEADER_KIND.exec(left)
   const kind = KINDS.get(match?.[2] ?? '')
@@ -71,5 +75,6 @@ export function readModHeader(text: string): ModHeader | undefined {
     ...(rank === undefined ? {} : { rank: Number(rank) }),
     ...(level === undefined ? {} : { level: Number(level) }),
     tags,
+    ...note,
   }
 }

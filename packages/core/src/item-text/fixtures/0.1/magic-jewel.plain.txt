@@ -1,0 +1,10 @@
+## 0.1 · marconett/poe2-item-canvas-renderer items/magic_jewel.txt 3fdf14be 2025-01-18
+Item Class: Jewels
+Rarity: Magic
+Sapphire of Success
+--------
+Item Level: 80
+--------
+Recover 2% of Life on Kill
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

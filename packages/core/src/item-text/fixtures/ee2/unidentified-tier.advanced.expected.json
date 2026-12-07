@@ -1,0 +1,79 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Rings",
+      "rarity": "magic",
+      "rarityText": "Magic",
+      "name": "Sapphire Ring",
+      "baseType": {
+        "resolved": true,
+        "name": "Sapphire Ring"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 54,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": true,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false,
+        "unidentifiedTier": 4
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier — Elemental, Cold, Resistance }",
+            "kind": "implicit",
+            "tags": [
+              "Elemental",
+              "Cold",
+              "Resistance"
+            ]
+          },
+          "text": "+23(20-30)% to Cold Resistance",
+          "template": "+#% to Cold Resistance",
+          "values": [
+            {
+              "value": 23,
+              "range": {
+                "from": 20,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+23(20-30)% to Cold Resistance",
+              "template": "+#% to Cold Resistance",
+              "values": [
+                {
+                  "value": 23,
+                  "range": {
+                    "from": 20,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

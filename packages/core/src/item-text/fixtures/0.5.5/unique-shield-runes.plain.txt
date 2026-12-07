@@ -1,0 +1,26 @@
+## 0.5.0 · PathOfBuildingCommunity/PathOfBuilding-PoE2#1967 2026-05-24
+Item Class: Shields
+Rarity: Unique
+Mahuxotl's Machination
+Omen Crest Shield
+--------
+Block chance: 25%
+Armour: 247 (augmented)
+Energy Shield: 94 (augmented)
+--------
+Requires: Level 48, 30 Str, 30 Int
+--------
+Sockets: S S 
+--------
+Item Level: 82
+--------
+Hits against you have 69% reduced Critical Damage Bonus (rune)
++17% to all Elemental Resistances (rune)
+--------
+Grants Skill: Raise Shield
+--------
+395% increased Armour and Energy Shield
+249% increased effect of Socketed Soul Cores
+Everlasting Sacrifice
+--------
+The Banished Architect sought to employ the darkest secrets of the Vaal.

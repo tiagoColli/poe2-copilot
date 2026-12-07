@@ -1,0 +1,33 @@
+## 0.5.5 · Kvan7/Exiled-Exchange-2#1058 2026-09-15
+Item Class: Gloves
+Rarity: Rare
+Corruption Grasp
+Opulent Gloves
+--------
+Quality: +20% (augmented)
+Energy Shield: 118 (augmented)
+--------
+Requires: Level 70, 84 (augmented) Int
+--------
+Sockets: S S 
+--------
+Item Level: 80
+--------
+18% increased Armour, Evasion and Energy Shield (rune)
+Can roll Marksman modifiers (rune)
+--------
+{ Desecrated Prefix Modifier "Pope's" (Tier: 1) — Life, Energy Shield }
+39(39-42)% increased Energy Shield
++47(42-49) to maximum Life
+{ Desecrated Prefix Modifier "Kolr's" (Tier: 1) — Speed }
+32(31-40)% increased Projectile Speed
+{ Desecrated Prefix Modifier "Resolute" (Tier: 5) — Energy Shield }
+48(43-55)% increased Energy Shield
+{ Desecrated Suffix Modifier "of the Hunt" (Tier: 2) — Critical }
+23(22-27)% increased Critical Hit Chance
+{ Desecrated Suffix Modifier "of the Hunt" (Tier: 1) }
++2 to Level of all Projectile Skills
+{ Desecrated Suffix Modifier "of the Phantom" (Tier: 2) — Attribute }
++31(31-33) to Dexterity
+--------
+Corrupted

@@ -1,0 +1,318 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Sceptres",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Skull Song",
+      "baseType": {
+        "resolved": true,
+        "name": "Shrine Sceptre"
+      },
+      "properties": [
+        {
+          "text": "Spirit: 152 (augmented)",
+          "name": "Spirit",
+          "value": "152",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 152,
+              "max": 152
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 72,
+        "strength": 39,
+        "intelligence": 98,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 72, 39 Str, 98 Int"
+        ]
+      },
+      "itemLevel": 79,
+      "sockets": [
+        "S"
+      ],
+      "grantedSkills": [
+        "Level 17 Purity of Lightning"
+      ],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Duke's\" (Tier: 3) }",
+            "kind": "prefix",
+            "name": "Duke's",
+            "tier": 3,
+            "tags": []
+          },
+          "text": "52(51-55)% increased Spirit",
+          "template": "#% increased Spirit",
+          "values": [
+            {
+              "value": 52,
+              "range": {
+                "from": 51,
+                "to": 55
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "52(51-55)% increased Spirit",
+              "template": "#% increased Spirit",
+              "values": [
+                {
+                  "value": 52,
+                  "range": {
+                    "from": 51,
+                    "to": 55
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Arcing\" (Tier: 4) — Damage, Elemental, Lightning, Attack }",
+            "kind": "prefix",
+            "name": "Arcing",
+            "tier": 4,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Lightning",
+              "Attack"
+            ]
+          },
+          "text": "Allies in your Presence deal 2(1-2) to 34(33-40) added Attack Lightning Damage",
+          "template": "Allies in your Presence deal # to # added Attack Lightning Damage",
+          "values": [
+            {
+              "value": 2,
+              "range": {
+                "from": 1,
+                "to": 2
+              }
+            },
+            {
+              "value": 34,
+              "range": {
+                "from": 33,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Allies in your Presence deal 2(1-2) to 34(33-40) added Attack Lightning Damage",
+              "template": "Allies in your Presence deal # to # added Attack Lightning Damage",
+              "values": [
+                {
+                  "value": 2,
+                  "range": {
+                    "from": 1,
+                    "to": 2
+                  }
+                },
+                {
+                  "value": 34,
+                  "range": {
+                    "from": 33,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Opalescent\" (Tier: 5) — Mana }",
+            "kind": "prefix",
+            "name": "Opalescent",
+            "tier": 5,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "+83(80-89) to maximum Mana",
+          "template": "+# to maximum Mana",
+          "values": [
+            {
+              "value": 83,
+              "range": {
+                "from": 80,
+                "to": 89
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+83(80-89) to maximum Mana",
+              "template": "+# to maximum Mana",
+              "values": [
+                {
+                  "value": 83,
+                  "range": {
+                    "from": 80,
+                    "to": 89
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Excitement\" (Tier: 6) — Mana }",
+            "kind": "suffix",
+            "name": "of Excitement",
+            "tier": 6,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "18(10-19)% increased Mana Regeneration Rate",
+          "template": "#% increased Mana Regeneration Rate",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 10,
+                "to": 19
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "18(10-19)% increased Mana Regeneration Rate",
+              "template": "#% increased Mana Regeneration Rate",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 10,
+                    "to": 19
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Tutor\" (Tier: 5) — Life, Minion }",
+            "kind": "suffix",
+            "name": "of the Tutor",
+            "tier": 5,
+            "tags": [
+              "Life",
+              "Minion"
+            ]
+          },
+          "text": "Minions have 28(26-30)% increased maximum Life",
+          "template": "Minions have #% increased maximum Life",
+          "values": [
+            {
+              "value": 28,
+              "range": {
+                "from": 26,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Minions have 28(26-30)% increased maximum Life",
+              "template": "Minions have #% increased maximum Life",
+              "values": [
+                {
+                  "value": 28,
+                  "range": {
+                    "from": 26,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Sage\" (Tier: 3) — Attribute }",
+            "kind": "suffix",
+            "name": "of the Sage",
+            "tier": 3,
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+27(25-27) to Intelligence",
+          "template": "+# to Intelligence",
+          "values": [
+            {
+              "value": 27,
+              "range": {
+                "from": 25,
+                "to": 27
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+27(25-27) to Intelligence",
+              "template": "+# to Intelligence",
+              "values": [
+                {
+                  "value": 27,
+                  "range": {
+                    "from": 25,
+                    "to": 27
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

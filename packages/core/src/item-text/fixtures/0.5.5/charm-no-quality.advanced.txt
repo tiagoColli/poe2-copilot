@@ -1,0 +1,23 @@
+## 0.5.5 · Kvan7/Exiled-Exchange-2#1051 2026-09-10
+Item Class: Charms
+Rarity: Magic
+Raindancer's Golden Charm of the Sylvan
+--------
+Lasts 1 Second
+Consumes 80 of 80 Charges on use
+Currently has 0 Charges
+15% increased Rarity of Items found
+--------
+Requires: Level 60
+--------
+Item Level: 80
+--------
+{ Implicit Modifier }
+Used when you kill a Rare or Unique enemy — Unscalable Value
+--------
+{ Prefix Modifier "Raindancer's" (Tier: 1) — Charm, Mana }
+Recover 258(230-300) Mana when Used
+{ Suffix Modifier "of the Sylvan" (Tier: 1) }
+Gains 0.25 Charges per Second
+--------
+Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters.

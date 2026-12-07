@@ -10,6 +10,9 @@ export const HEADER_WITHOUT_LINES = 'mod header without lines'
 
 // Example: `(Bolts are reloaded automatically)`
 const REMINDER = /^\(.*\)$/
+const VEILED_NAME = 'Veiled'
+// Example: `Desecrated Prefix` under `{ Prefix Modifier "Veiled" }`
+const UNREVEALED_LINE = /^Desecrated (?:Prefix|Suffix)$/
 
 export interface ModEntry {
   readonly mod: ItemMod
@@ -60,16 +63,28 @@ function sourceOf(lines: readonly ModLine[], header?: ModHeader): ModSource {
   return header?.sourcePrefix ?? 'explicit'
 }
 
+function isUnrevealed(lines: readonly ModLine[], header?: ModHeader): boolean {
+  const [only, ...others] = lines
+  return (
+    header?.name === VEILED_NAME &&
+    only !== undefined &&
+    others.length === 0 &&
+    UNREVEALED_LINE.test(only.text)
+  )
+}
+
 function finish(target: Draft): ModEntry {
   const { header, lines } = target
+  const unrevealed = isUnrevealed(lines, header)
   const type =
     header?.kind === 'prefix' || header?.kind === 'suffix'
       ? header.kind
       : undefined
   const mod: ItemMod = {
-    source: sourceOf(lines, header),
+    source: unrevealed ? 'desecrated' : sourceOf(lines, header),
     ...(type === undefined ? {} : { type }),
     ...(header === undefined ? {} : { header }),
+    ...(unrevealed ? { unrevealed: true as const } : {}),
     text: lines.map(line => line.text).join('\n'),
     template: lines.map(line => line.template).join('\n'),
     values: lines.flatMap(line => line.values),

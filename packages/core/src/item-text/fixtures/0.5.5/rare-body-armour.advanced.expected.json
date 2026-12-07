@@ -1,0 +1,270 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Body Armours",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Tempest Shelter",
+      "baseType": {
+        "resolved": true,
+        "name": "Death Mail"
+      },
+      "properties": [
+        {
+          "text": "Armour: 647 (augmented)",
+          "name": "Armour",
+          "value": "647",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 647,
+              "max": 647
+            }
+          ]
+        },
+        {
+          "text": "Evasion Rating: 583 (augmented)",
+          "name": "Evasion Rating",
+          "value": "583",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 583,
+              "max": 583
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 75,
+        "strength": 62,
+        "dexterity": 62,
+        "augmented": [
+          "strength",
+          "dexterity"
+        ],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 75, 62 (augmented) Str, 62 (augmented) Dex"
+        ]
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Gladiator's\" (Tier: 5) — Armour, Evasion }",
+            "kind": "prefix",
+            "name": "Gladiator's",
+            "tier": 5,
+            "tags": [
+              "Armour",
+              "Evasion"
+            ]
+          },
+          "text": "66(56-67)% increased Armour and Evasion",
+          "template": "#% increased Armour and Evasion",
+          "values": [
+            {
+              "value": 66,
+              "range": {
+                "from": 56,
+                "to": 67
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "66(56-67)% increased Armour and Evasion",
+              "template": "#% increased Armour and Evasion",
+              "values": [
+                {
+                  "value": 66,
+                  "range": {
+                    "from": 56,
+                    "to": 67
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Durable\" (Tier: 5) — Armour, Evasion }",
+            "kind": "prefix",
+            "name": "Durable",
+            "tier": 5,
+            "tags": [
+              "Armour",
+              "Evasion"
+            ]
+          },
+          "text": "+77(72-85) to Armour\n+66(65-78) to Evasion Rating",
+          "template": "+# to Armour\n+# to Evasion Rating",
+          "values": [
+            {
+              "value": 77,
+              "range": {
+                "from": 72,
+                "to": 85
+              }
+            },
+            {
+              "value": 66,
+              "range": {
+                "from": 65,
+                "to": 78
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+77(72-85) to Armour",
+              "template": "+# to Armour",
+              "values": [
+                {
+                  "value": 77,
+                  "range": {
+                    "from": 72,
+                    "to": 85
+                  }
+                }
+              ]
+            },
+            {
+              "text": "+66(65-78) to Evasion Rating",
+              "template": "+# to Evasion Rating",
+              "values": [
+                {
+                  "value": 66,
+                  "range": {
+                    "from": 65,
+                    "to": 78
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Pointed\" (Tier: 4) — Damage, Physical }",
+            "kind": "prefix",
+            "name": "Pointed",
+            "tier": 4,
+            "tags": [
+              "Damage",
+              "Physical"
+            ]
+          },
+          "text": "28(24-35) to 51(36-53) Physical Thorns damage",
+          "template": "# to # Physical Thorns damage",
+          "values": [
+            {
+              "value": 28,
+              "range": {
+                "from": 24,
+                "to": 35
+              }
+            },
+            {
+              "value": 51,
+              "range": {
+                "from": 36,
+                "to": 53
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "28(24-35) to 51(36-53) Physical Thorns damage",
+              "template": "# to # Physical Thorns damage",
+              "values": [
+                {
+                  "value": 28,
+                  "range": {
+                    "from": 24,
+                    "to": 35
+                  }
+                },
+                {
+                  "value": 51,
+                  "range": {
+                    "from": 36,
+                    "to": 53
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Furring\" (Tier: 2) — Armour, Elemental }",
+            "kind": "suffix",
+            "name": "of Furring",
+            "tier": 2,
+            "tags": [
+              "Armour",
+              "Elemental"
+            ]
+          },
+          "text": "+40(38-43)% of Armour also applies to Elemental Damage",
+          "template": "+#% of Armour also applies to Elemental Damage",
+          "values": [
+            {
+              "value": 40,
+              "range": {
+                "from": 38,
+                "to": 43
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+40(38-43)% of Armour also applies to Elemental Damage",
+              "template": "+#% of Armour also applies to Elemental Damage",
+              "values": [
+                {
+                  "value": 40,
+                  "range": {
+                    "from": 38,
+                    "to": 43
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

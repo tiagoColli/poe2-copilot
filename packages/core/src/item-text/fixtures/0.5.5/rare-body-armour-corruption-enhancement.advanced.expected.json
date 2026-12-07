@@ -1,0 +1,397 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Body Armours",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Sol Guardian",
+      "baseType": {
+        "resolved": true,
+        "name": "Lizardscale Coat"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Evasion Rating: 2029 (augmented)",
+          "name": "Evasion Rating",
+          "value": "2029",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 2029,
+              "max": 2029
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 62,
+        "dexterity": 98,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 62, 98 Dex"
+        ]
+      },
+      "itemLevel": 70,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "enchant",
+          "header": {
+            "text": "{ Corruption Enhancement — Life }",
+            "kind": "enchant",
+            "tags": [
+              "Life"
+            ]
+          },
+          "text": "+38(30-40) to maximum Life",
+          "template": "+# to maximum Life",
+          "values": [
+            {
+              "value": 38,
+              "range": {
+                "from": 30,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+38(30-40) to maximum Life",
+              "template": "+# to maximum Life",
+              "values": [
+                {
+                  "value": 38,
+                  "range": {
+                    "from": 30,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "36% increased Armour, Evasion and Energy Shield (rune)",
+          "template": "#% increased Armour, Evasion and Energy Shield",
+          "values": [
+            {
+              "value": 36
+            }
+          ],
+          "lines": [
+            {
+              "text": "36% increased Armour, Evasion and Energy Shield (rune)",
+              "template": "#% increased Armour, Evasion and Energy Shield",
+              "values": [
+                {
+                  "value": 36
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Elusory\" (Tier: 4) — Evasion }",
+            "kind": "prefix",
+            "name": "Elusory",
+            "tier": 4,
+            "tags": [
+              "Evasion"
+            ]
+          },
+          "text": "+185(177-207) to Evasion Rating",
+          "template": "+# to Evasion Rating",
+          "values": [
+            {
+              "value": 185,
+              "range": {
+                "from": 177,
+                "to": 207
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+185(177-207) to Evasion Rating",
+              "template": "+# to Evasion Rating",
+              "values": [
+                {
+                  "value": 185,
+                  "range": {
+                    "from": 177,
+                    "to": 207
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Ibex's\" (Tier: 2) — Life, Evasion }",
+            "kind": "prefix",
+            "name": "Ibex's",
+            "tier": 2,
+            "tags": [
+              "Life",
+              "Evasion"
+            ]
+          },
+          "text": "38(33-38)% increased Evasion Rating\n+36(33-41) to maximum Life",
+          "template": "#% increased Evasion Rating\n+# to maximum Life",
+          "values": [
+            {
+              "value": 38,
+              "range": {
+                "from": 33,
+                "to": 38
+              }
+            },
+            {
+              "value": 36,
+              "range": {
+                "from": 33,
+                "to": 41
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "38(33-38)% increased Evasion Rating",
+              "template": "#% increased Evasion Rating",
+              "values": [
+                {
+                  "value": 38,
+                  "range": {
+                    "from": 33,
+                    "to": 38
+                  }
+                }
+              ]
+            },
+            {
+              "text": "+36(33-41) to maximum Life",
+              "template": "+# to maximum Life",
+              "values": [
+                {
+                  "value": 36,
+                  "range": {
+                    "from": 33,
+                    "to": 41
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Mirage's\" (Tier: 2) — Evasion }",
+            "kind": "prefix",
+            "name": "Mirage's",
+            "tier": 2,
+            "tags": [
+              "Evasion"
+            ]
+          },
+          "text": "100(92-100)% increased Evasion Rating",
+          "template": "#% increased Evasion Rating",
+          "values": [
+            {
+              "value": 100,
+              "range": {
+                "from": 92,
+                "to": 100
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "100(92-100)% increased Evasion Rating",
+              "template": "#% increased Evasion Rating",
+              "values": [
+                {
+                  "value": 100,
+                  "range": {
+                    "from": 92,
+                    "to": 100
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Penguin\" (Tier: 7) — Elemental, Cold, Resistance }",
+            "kind": "suffix",
+            "name": "of the Penguin",
+            "tier": 7,
+            "tags": [
+              "Elemental",
+              "Cold",
+              "Resistance"
+            ]
+          },
+          "text": "+12(11-15)% to Cold Resistance",
+          "template": "+#% to Cold Resistance",
+          "values": [
+            {
+              "value": 12,
+              "range": {
+                "from": 11,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+12(11-15)% to Cold Resistance",
+              "template": "+#% to Cold Resistance",
+              "values": [
+                {
+                  "value": 12,
+                  "range": {
+                    "from": 11,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Flexure\" (Tier: 2) — Evasion }",
+            "kind": "suffix",
+            "name": "of Flexure",
+            "tier": 2,
+            "tags": [
+              "Evasion"
+            ]
+          },
+          "text": "Gain Deflection Rating equal to 22(21-23)% of Evasion Rating",
+          "template": "Gain Deflection Rating equal to #% of Evasion Rating",
+          "values": [
+            {
+              "value": 22,
+              "range": {
+                "from": 21,
+                "to": 23
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gain Deflection Rating equal to 22(21-23)% of Evasion Rating",
+              "template": "Gain Deflection Rating equal to #% of Evasion Rating",
+              "values": [
+                {
+                  "value": 22,
+                  "range": {
+                    "from": 21,
+                    "to": 23
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }",
+            "kind": "suffix",
+            "name": "of the Volcano",
+            "tier": 3,
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Resistance"
+            ]
+          },
+          "text": "+31(31-35)% to Fire Resistance",
+          "template": "+#% to Fire Resistance",
+          "values": [
+            {
+              "value": 31,
+              "range": {
+                "from": 31,
+                "to": 35
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+31(31-35)% to Fire Resistance",
+              "template": "+#% to Fire Resistance",
+              "values": [
+                {
+                  "value": 31,
+                  "range": {
+                    "from": 31,
+                    "to": 35
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

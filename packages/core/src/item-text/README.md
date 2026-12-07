@@ -115,11 +115,16 @@ The same line copied with Ctrl+C:
 - `text` is the line as copied. `template` drops the source suffix and a trailing ` — Unscalable Value` (which sets `unscalable: true` on the line), and puts `#` for each number, keeping its sign and `%`.
 - A value is signed as written, and a range is kept as written, even when reversed (`14(15-10)%` → `{ from: 15, to: 10 }`). A value without a range has none. A number in parentheses with no dash (`10(8)`, seen when corruption or the Verisium Anvil changed a fixed value) is that value's `original`, not a second value; the template still has one `#`.
 - A line wholly in parentheses is reminder text of the mod before it.
+- An unrevealed mod (`{ Prefix Modifier "Veiled" }` over the line `Desecrated Prefix`, or the same with `Suffix`) has `source: 'desecrated'` and `unrevealed: true`. Its `text` is the line as copied; it has no values.
+- A header can end in a second dash part (`{ Unique Modifier — Damage, Elemental, Cold — 20% Increased }`, seen on a jewel with catalyst quality). That part is `header.note`, not a tag.
 
 ## Limits
 
 - **Plain text has one mod per line.** Text alone cannot tell where a stat spans two lines; matching lines to stats is a later step that has the stat data.
-- **Plain-text flavour.** In plain text an identified unique's flavour is its last section left over. A one-line flavour that ends in `.` lands in `description`, because usage text looks the same.
+- **Plain-text flavour.** In plain text an identified unique's flavour is its last section left over, when at least two sections without a source suffix are left (the mods and the flavour). A flavour whose every line ends in `.` lands in `description`, because usage text looks the same; the mods are kept either way.
+- **Properties are placed by position.** A section before the first `Requires:` or `Item Level:` section, with no mod header and no source suffix, is properties, whatever its lines look like (a charm's `Lasts 1 Second`). So are the lines that follow `Stack Size:` in its section (`Limited to: 1`).
+- **The 0.1 requirements block is not read.** Until 0.5 the client wrote requirements as a `Requirements:` line followed by `Level: 65` and `Int: 157`. Those lines land in `properties` and `requirements` stays empty; only the `Requires: Level 65, 157 Int` line is read.
+- **A currency item's sections are all `description`**, its flavour included, except a section where every line is `Name: value`, which is properties (a soul core's `Body Armours: 40% increased …`).
 - **Advanced text says what it cannot read.** A header-less line that is not a rune or enchant line, outside any header's group, goes to `unparsedLines`, and so does a header with no lines under it. In plain text such a line is a mod, because there is no way to tell.
 
 ## Purity

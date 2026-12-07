@@ -1,0 +1,226 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Foci",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "The Eternal Spark",
+      "baseType": {
+        "resolved": true,
+        "name": "Crystal Focus"
+      },
+      "properties": [
+        {
+          "text": "Energy Shield: 44 (augmented)",
+          "name": "Energy Shield",
+          "value": "44",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 44,
+              "max": 44
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 26,
+        "intelligence": 43,
+        "augmented": [
+          "intelligence"
+        ],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 26, 43 (augmented) Int"
+        ]
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Defences }",
+            "kind": "unique",
+            "tags": [
+              "Defences"
+            ]
+          },
+          "text": "56(50-70)% increased Energy Shield",
+          "template": "#% increased Energy Shield",
+          "values": [
+            {
+              "value": 56,
+              "range": {
+                "from": 50,
+                "to": 70
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "56(50-70)% increased Energy Shield",
+              "template": "#% increased Energy Shield",
+              "values": [
+                {
+                  "value": 56,
+                  "range": {
+                    "from": 50,
+                    "to": 70
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Mana }",
+            "kind": "unique",
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "40% increased Mana Regeneration Rate while stationary",
+          "template": "#% increased Mana Regeneration Rate while stationary",
+          "values": [
+            {
+              "value": 40
+            }
+          ],
+          "lines": [
+            {
+              "text": "40% increased Mana Regeneration Rate while stationary",
+              "template": "#% increased Mana Regeneration Rate while stationary",
+              "values": [
+                {
+                  "value": 40
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Elemental, Lightning, Resistance }",
+            "kind": "unique",
+            "tags": [
+              "Elemental",
+              "Lightning",
+              "Resistance"
+            ]
+          },
+          "text": "+26(20-30)% to Lightning Resistance",
+          "template": "+#% to Lightning Resistance",
+          "values": [
+            {
+              "value": 26,
+              "range": {
+                "from": 20,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+26(20-30)% to Lightning Resistance",
+              "template": "+#% to Lightning Resistance",
+              "values": [
+                {
+                  "value": 26,
+                  "range": {
+                    "from": 20,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Elemental, Lightning, Resistance }",
+            "kind": "unique",
+            "tags": [
+              "Elemental",
+              "Lightning",
+              "Resistance"
+            ]
+          },
+          "text": "+5% to Maximum Lightning Resistance",
+          "template": "+#% to Maximum Lightning Resistance",
+          "values": [
+            {
+              "value": 5
+            }
+          ],
+          "lines": [
+            {
+              "text": "+5% to Maximum Lightning Resistance",
+              "template": "+#% to Maximum Lightning Resistance",
+              "values": [
+                {
+                  "value": 5
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Mana }",
+            "kind": "unique",
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "40% increased Mana Regeneration Rate",
+          "template": "#% increased Mana Regeneration Rate",
+          "values": [
+            {
+              "value": 40
+            }
+          ],
+          "lines": [
+            {
+              "text": "40% increased Mana Regeneration Rate",
+              "template": "#% increased Mana Regeneration Rate",
+              "values": [
+                {
+                  "value": 40
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [
+        "A flash of blue, a stormcloud's kiss,",
+        "her motionless dance the pulse of bliss"
+      ],
+      "unparsedLines": []
+    }
+  }
+}

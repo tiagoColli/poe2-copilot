@@ -3,3 +3,4 @@ packages/db/migrations
 packages/sources/fixtures
 packages/db/src/fixtures
 packages/jobs/src/patch-notes/fixtures
+packages/core/src/item-text/fixtures

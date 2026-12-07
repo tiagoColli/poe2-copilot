@@ -1,0 +1,88 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Augment",
+      "rarity": "currency",
+      "rarityText": "Currency",
+      "name": "Atmohua's Soul Core of Retreat",
+      "baseType": {
+        "resolved": true,
+        "name": "Atmohua's Soul Core of Retreat"
+      },
+      "properties": [
+        {
+          "text": "Soul Core",
+          "augmented": false,
+          "parts": []
+        },
+        {
+          "text": "Limited to: 1",
+          "name": "Limited to",
+          "value": "1",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1,
+              "max": 1
+            }
+          ]
+        },
+        {
+          "text": "Body Armours: 40% increased Energy Shield from Equipped Focus",
+          "name": "Body Armours",
+          "value": "40% increased Energy Shield from Equipped Focus",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 40,
+              "max": 40
+            }
+          ]
+        },
+        {
+          "text": "Foci: 30% increased Energy Shield from Equipped Body Armour",
+          "name": "Foci",
+          "value": "30% increased Energy Shield from Equipped Body Armour",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 30,
+              "max": 30
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 50,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 50"
+        ]
+      },
+      "stack": {
+        "size": 1,
+        "max": 10
+      },
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [
+        "Place into an empty Augment Socket in a Body Armour or a Focus to apply its effect to that item. Once socketed it cannot be retrieved but can be replaced by other Augment items."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

@@ -1,0 +1,273 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Talismans",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Amor Mandragora",
+      "baseType": {
+        "resolved": true,
+        "name": "Changeling Talisman"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Physical Damage: 32-50 (augmented)",
+          "name": "Physical Damage",
+          "value": "32-50",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 32,
+              "max": 50
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 8.00%",
+          "name": "Critical Hit Chance",
+          "value": "8.00%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 8,
+              "max": 8
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.25",
+          "name": "Attacks per Second",
+          "value": "1.25",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1.25,
+              "max": 1.25
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 80,
+      "sockets": [
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Damage, Physical, Attack }",
+            "kind": "unique",
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Adds 18(16-20) to 27(23-27) Physical Damage",
+          "template": "Adds # to # Physical Damage",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 16,
+                "to": 20
+              }
+            },
+            {
+              "value": 27,
+              "range": {
+                "from": 23,
+                "to": 27
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 18(16-20) to 27(23-27) Physical Damage",
+              "template": "Adds # to # Physical Damage",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 16,
+                    "to": 20
+                  }
+                },
+                {
+                  "value": 27,
+                  "range": {
+                    "from": 23,
+                    "to": 27
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attribute }",
+            "kind": "unique",
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+15(8-15) to Intelligence",
+          "template": "+# to Intelligence",
+          "values": [
+            {
+              "value": 15,
+              "range": {
+                "from": 8,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+15(8-15) to Intelligence",
+              "template": "+# to Intelligence",
+              "values": [
+                {
+                  "value": 15,
+                  "range": {
+                    "from": 8,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "15(10-15)% increased Skill Effect Duration",
+          "template": "#% increased Skill Effect Duration",
+          "values": [
+            {
+              "value": 15,
+              "range": {
+                "from": 10,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "15(10-15)% increased Skill Effect Duration",
+              "template": "#% increased Skill Effect Duration",
+              "values": [
+                {
+                  "value": 15,
+                  "range": {
+                    "from": 10,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "Enemies in your Presence are Hindered — Unscalable Value",
+          "template": "Enemies in your Presence are Hindered",
+          "values": [],
+          "lines": [
+            {
+              "text": "Enemies in your Presence are Hindered — Unscalable Value",
+              "template": "Enemies in your Presence are Hindered",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "Gain 1 Druidic Prowess for every 20 total Rage spent",
+          "template": "Gain # Druidic Prowess for every # total Rage spent",
+          "values": [
+            {
+              "value": 1
+            },
+            {
+              "value": 20
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gain 1 Druidic Prowess for every 20 total Rage spent",
+              "template": "Gain # Druidic Prowess for every # total Rage spent",
+              "values": [
+                {
+                  "value": 1
+                },
+                {
+                  "value": 20
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [
+        "A sensitive few among the first settlers of Ezomyr",
+        "followed the wisps by canoe. On a misty forested",
+        "island, Cirel of Tarth stood waiting to greet them."
+      ],
+      "unparsedLines": []
+    }
+  }
+}

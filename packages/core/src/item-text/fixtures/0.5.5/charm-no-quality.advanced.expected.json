@@ -1,0 +1,180 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Charms",
+      "rarity": "magic",
+      "rarityText": "Magic",
+      "name": "Raindancer's Golden Charm of the Sylvan",
+      "baseType": {
+        "resolved": true,
+        "name": "Golden Charm"
+      },
+      "properties": [
+        {
+          "text": "Lasts 1 Second",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1,
+              "max": 1
+            }
+          ]
+        },
+        {
+          "text": "Consumes 80 of 80 Charges on use",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 80,
+              "max": 80
+            },
+            {
+              "min": 80,
+              "max": 80
+            }
+          ]
+        },
+        {
+          "text": "Currently has 0 Charges",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 0,
+              "max": 0
+            }
+          ]
+        },
+        {
+          "text": "15% increased Rarity of Items found",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 15,
+              "max": 15
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 60,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 60"
+        ]
+      },
+      "itemLevel": 80,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "Used when you kill a Rare or Unique enemy — Unscalable Value",
+          "template": "Used when you kill a Rare or Unique enemy",
+          "values": [],
+          "lines": [
+            {
+              "text": "Used when you kill a Rare or Unique enemy — Unscalable Value",
+              "template": "Used when you kill a Rare or Unique enemy",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Raindancer's\" (Tier: 1) — Charm, Mana }",
+            "kind": "prefix",
+            "name": "Raindancer's",
+            "tier": 1,
+            "tags": [
+              "Charm",
+              "Mana"
+            ]
+          },
+          "text": "Recover 258(230-300) Mana when Used",
+          "template": "Recover # Mana when Used",
+          "values": [
+            {
+              "value": 258,
+              "range": {
+                "from": 230,
+                "to": 300
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Recover 258(230-300) Mana when Used",
+              "template": "Recover # Mana when Used",
+              "values": [
+                {
+                  "value": 258,
+                  "range": {
+                    "from": 230,
+                    "to": 300
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Sylvan\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of the Sylvan",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Gains 0.25 Charges per Second",
+          "template": "Gains # Charges per Second",
+          "values": [
+            {
+              "value": 0.25
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gains 0.25 Charges per Second",
+              "template": "Gains # Charges per Second",
+              "values": [
+                {
+                  "value": 0.25
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

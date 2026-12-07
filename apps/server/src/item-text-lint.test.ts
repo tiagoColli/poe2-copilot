@@ -9,6 +9,7 @@ const eslint = new ESLint({ cwd: root })
 
 const PARSER_FILE = 'packages/core/src/item-text/parse.ts'
 const PARSER_TEST_FILE = 'packages/core/src/item-text/index.test.ts'
+const PARSER_TEST_HELPER = 'packages/core/src/item-text/test-fixtures.ts'
 const NETWORK_FILE = 'packages/core/src/config.ts'
 const TIMEOUT = 60_000
 
@@ -81,7 +82,12 @@ const forbiddenCalls = [
 
 describe('item text purity lint', () => {
   test('the probed files exist', () => {
-    for (const file of [PARSER_FILE, PARSER_TEST_FILE, NETWORK_FILE]) {
+    for (const file of [
+      PARSER_FILE,
+      PARSER_TEST_FILE,
+      PARSER_TEST_HELPER,
+      NETWORK_FILE,
+    ]) {
       expect(existsSync(join(root, file)), file).toBe(true)
     }
   })
@@ -116,15 +122,11 @@ describe('item text purity lint', () => {
     TIMEOUT,
   )
 
-  test(
-    'a test file of the parser may read files',
-    async () => {
+  test.each([PARSER_TEST_FILE, PARSER_TEST_HELPER])(
+    'a test file of the parser may read files: %s',
+    async file => {
       expect(
-        await reported(
-          PARSER_TEST_FILE,
-          forbiddenImports[0][1],
-          'no-restricted-imports',
-        ),
+        await reported(file, forbiddenImports[0][1], 'no-restricted-imports'),
       ).toBe(0)
     },
     TIMEOUT,

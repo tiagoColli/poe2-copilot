@@ -1,0 +1,369 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Gloves",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Corruption Grasp",
+      "baseType": {
+        "resolved": true,
+        "name": "Opulent Gloves"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Energy Shield: 118 (augmented)",
+          "name": "Energy Shield",
+          "value": "118",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 118,
+              "max": 118
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 70,
+        "intelligence": 84,
+        "augmented": [
+          "intelligence"
+        ],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 70, 84 (augmented) Int"
+        ]
+      },
+      "itemLevel": 80,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "18% increased Armour, Evasion and Energy Shield (rune)",
+          "template": "#% increased Armour, Evasion and Energy Shield",
+          "values": [
+            {
+              "value": 18
+            }
+          ],
+          "lines": [
+            {
+              "text": "18% increased Armour, Evasion and Energy Shield (rune)",
+              "template": "#% increased Armour, Evasion and Energy Shield",
+              "values": [
+                {
+                  "value": 18
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "Can roll Marksman modifiers (rune)",
+          "template": "Can roll Marksman modifiers",
+          "values": [],
+          "lines": [
+            {
+              "text": "Can roll Marksman modifiers (rune)",
+              "template": "Can roll Marksman modifiers",
+              "values": [],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "prefix",
+          "header": {
+            "text": "{ Desecrated Prefix Modifier \"Pope's\" (Tier: 1) — Life, Energy Shield }",
+            "kind": "prefix",
+            "sourcePrefix": "desecrated",
+            "name": "Pope's",
+            "tier": 1,
+            "tags": [
+              "Life",
+              "Energy Shield"
+            ]
+          },
+          "text": "39(39-42)% increased Energy Shield\n+47(42-49) to maximum Life",
+          "template": "#% increased Energy Shield\n+# to maximum Life",
+          "values": [
+            {
+              "value": 39,
+              "range": {
+                "from": 39,
+                "to": 42
+              }
+            },
+            {
+              "value": 47,
+              "range": {
+                "from": 42,
+                "to": 49
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "39(39-42)% increased Energy Shield",
+              "template": "#% increased Energy Shield",
+              "values": [
+                {
+                  "value": 39,
+                  "range": {
+                    "from": 39,
+                    "to": 42
+                  }
+                }
+              ]
+            },
+            {
+              "text": "+47(42-49) to maximum Life",
+              "template": "+# to maximum Life",
+              "values": [
+                {
+                  "value": 47,
+                  "range": {
+                    "from": 42,
+                    "to": 49
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "prefix",
+          "header": {
+            "text": "{ Desecrated Prefix Modifier \"Kolr's\" (Tier: 1) — Speed }",
+            "kind": "prefix",
+            "sourcePrefix": "desecrated",
+            "name": "Kolr's",
+            "tier": 1,
+            "tags": [
+              "Speed"
+            ]
+          },
+          "text": "32(31-40)% increased Projectile Speed",
+          "template": "#% increased Projectile Speed",
+          "values": [
+            {
+              "value": 32,
+              "range": {
+                "from": 31,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "32(31-40)% increased Projectile Speed",
+              "template": "#% increased Projectile Speed",
+              "values": [
+                {
+                  "value": 32,
+                  "range": {
+                    "from": 31,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "prefix",
+          "header": {
+            "text": "{ Desecrated Prefix Modifier \"Resolute\" (Tier: 5) — Energy Shield }",
+            "kind": "prefix",
+            "sourcePrefix": "desecrated",
+            "name": "Resolute",
+            "tier": 5,
+            "tags": [
+              "Energy Shield"
+            ]
+          },
+          "text": "48(43-55)% increased Energy Shield",
+          "template": "#% increased Energy Shield",
+          "values": [
+            {
+              "value": 48,
+              "range": {
+                "from": 43,
+                "to": 55
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "48(43-55)% increased Energy Shield",
+              "template": "#% increased Energy Shield",
+              "values": [
+                {
+                  "value": 48,
+                  "range": {
+                    "from": 43,
+                    "to": 55
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "suffix",
+          "header": {
+            "text": "{ Desecrated Suffix Modifier \"of the Hunt\" (Tier: 2) — Critical }",
+            "kind": "suffix",
+            "sourcePrefix": "desecrated",
+            "name": "of the Hunt",
+            "tier": 2,
+            "tags": [
+              "Critical"
+            ]
+          },
+          "text": "23(22-27)% increased Critical Hit Chance",
+          "template": "#% increased Critical Hit Chance",
+          "values": [
+            {
+              "value": 23,
+              "range": {
+                "from": 22,
+                "to": 27
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "23(22-27)% increased Critical Hit Chance",
+              "template": "#% increased Critical Hit Chance",
+              "values": [
+                {
+                  "value": 23,
+                  "range": {
+                    "from": 22,
+                    "to": 27
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "suffix",
+          "header": {
+            "text": "{ Desecrated Suffix Modifier \"of the Hunt\" (Tier: 1) }",
+            "kind": "suffix",
+            "sourcePrefix": "desecrated",
+            "name": "of the Hunt",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "+2 to Level of all Projectile Skills",
+          "template": "+# to Level of all Projectile Skills",
+          "values": [
+            {
+              "value": 2
+            }
+          ],
+          "lines": [
+            {
+              "text": "+2 to Level of all Projectile Skills",
+              "template": "+# to Level of all Projectile Skills",
+              "values": [
+                {
+                  "value": 2
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "suffix",
+          "header": {
+            "text": "{ Desecrated Suffix Modifier \"of the Phantom\" (Tier: 2) — Attribute }",
+            "kind": "suffix",
+            "sourcePrefix": "desecrated",
+            "name": "of the Phantom",
+            "tier": 2,
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+31(31-33) to Dexterity",
+          "template": "+# to Dexterity",
+          "values": [
+            {
+              "value": 31,
+              "range": {
+                "from": 31,
+                "to": 33
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+31(31-33) to Dexterity",
+              "template": "+# to Dexterity",
+              "values": [
+                {
+                  "value": 31,
+                  "range": {
+                    "from": 31,
+                    "to": 33
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

@@ -197,6 +197,64 @@ Augments a Rare item with a new random modifier
 Right click this item then left click a Rare item to apply it. Rare items can have up to six random modifiers.
 `
 
+const CHARM = `Item Class: Charms
+Rarity: Magic
+Raindancer's Golden Charm of the Sylvan
+--------
+Lasts 1 Second
+Consumes 80 of 80 Charges on use
+Currently has 0 Charges
+15% increased Rarity of Items found
+--------
+Requires: Level 60
+--------
+Item Level: 80
+--------
+{ Implicit Modifier }
+Used when you kill a Rare or Unique enemy — Unscalable Value
+--------
+{ Prefix Modifier "Raindancer's" (Tier: 1) — Charm, Mana }
+Recover 258(230-300) Mana when Used
+{ Suffix Modifier "of the Sylvan" (Tier: 1) }
+Gains 0.25 Charges per Second
+--------
+Used automatically when condition is met. Can only hold charges while in belt. Refill at Wells or by killing monsters.
+`
+
+const SOUL_CORE = `Item Class: Augment
+Rarity: Currency
+Atmohua's Soul Core of Retreat
+--------
+Stack Size: 1/10
+Soul Core
+Limited to: 1
+--------
+Requires: Level 50
+--------
+Place into an empty Augment Socket in a Body Armour or a Focus to apply its effect to that item.
+`
+
+const PLAIN_UNIQUE_WITH_RUNES = `Item Class: Two Hand Maces
+Rarity: Unique
+Twisted Empyrean
+Runemastered Aberrant Sledge
+--------
+Physical Damage: 471-983 (augmented)
+--------
+Requires: Level 78, 163 Str
+--------
+Item Level: 84
+--------
+60% increased Physical Damage (rune)
+--------
+100% increased Physical Damage
+Adds 158 to 395 Cold Damage
+--------
+Infinite mutations over endless eons borne upon it in a singular moment.
+--------
+Corrupted
+`
+
 // Example: `Adds 5(1-5) to` → `Adds 5 to`
 const RANGE = /\((-?[\d.,]+)-(-?[\d.,]+)\)/g
 
@@ -716,6 +774,55 @@ Allocates Efficient Inscriptions — Unscalable Value
       'fractured',
     ])
     expect(item.mods[2]?.type).toBe('suffix')
+  })
+
+  test('P18: a charm without quality has its first section as properties', () => {
+    const item = parsed(CHARM)
+    expect(item.properties.map(property => property.text)).toEqual([
+      'Lasts 1 Second',
+      'Consumes 80 of 80 Charges on use',
+      'Currently has 0 Charges',
+      '15% increased Rarity of Items found',
+    ])
+    expect(item.mods.map(mod => mod.source)).toEqual([
+      'implicit',
+      'explicit',
+      'explicit',
+    ])
+    expect(item.baseType).toEqual({ resolved: true, name: 'Golden Charm' })
+    expect(item.unparsedLines).toEqual([])
+  })
+
+  test('P19: the lines after Stack Size in its section are properties', () => {
+    const item = parsed(SOUL_CORE)
+    expect(item.stack).toEqual({ size: 1, max: 10 })
+    expect(item.properties.slice(0, 2)).toEqual([
+      { text: 'Soul Core', augmented: false, parts: [] },
+      {
+        text: 'Limited to: 1',
+        name: 'Limited to',
+        value: '1',
+        augmented: false,
+        parts: [{ min: 1, max: 1 }],
+      },
+    ])
+    expect(item.requirements.level).toBe(50)
+    expect(item.unparsedLines).toEqual([])
+  })
+
+  test('P20: a plain unique with rune lines and a one-line flavour ending in a full stop keeps every mod', () => {
+    const item = parsed(PLAIN_UNIQUE_WITH_RUNES)
+    expect(item.format).toBe('plain')
+    expect(item.mods.map(mod => [mod.source, mod.text])).toEqual([
+      ['rune', '60% increased Physical Damage (rune)'],
+      ['explicit', '100% increased Physical Damage'],
+      ['explicit', 'Adds 158 to 395 Cold Damage'],
+    ])
+    expect(item.flavourText).toEqual([])
+    expect(item.description).toEqual([
+      'Infinite mutations over endless eons borne upon it in a singular moment.',
+    ])
+    expect(item.flags.corrupted).toBe(true)
   })
 
   test('a plain unique keeps its last section as flavour', () => {

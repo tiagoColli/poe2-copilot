@@ -1,0 +1,83 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Shields",
+      "rarity": "normal",
+      "rarityText": "Normal",
+      "name": "Polished Targe",
+      "baseType": {
+        "resolved": true,
+        "name": "Polished Targe"
+      },
+      "properties": [
+        {
+          "text": "Block chance: 25%",
+          "name": "Block chance",
+          "value": "25%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 25,
+              "max": 25
+            }
+          ]
+        },
+        {
+          "text": "Armour: 71",
+          "name": "Armour",
+          "value": "71",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 71,
+              "max": 71
+            }
+          ]
+        },
+        {
+          "text": "Evasion Rating: 64",
+          "name": "Evasion Rating",
+          "value": "64",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 64,
+              "max": 64
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 54,
+        "strength": 42,
+        "dexterity": 42,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 54, 42 Str, 42 Dex"
+        ]
+      },
+      "itemLevel": 54,
+      "grantedSkills": [
+        "Raise Shield"
+      ],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [],
+      "flavourText": [],
+      "note": "~b/o 1 aug",
+      "unparsedLines": []
+    }
+  }
+}

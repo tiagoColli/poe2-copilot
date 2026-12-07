@@ -1,0 +1,49 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Stackable Currency",
+      "rarity": "currency",
+      "rarityText": "Currency",
+      "name": "Swift Alloy",
+      "baseType": {
+        "resolved": true,
+        "name": "Swift Alloy"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "stack": {
+        "size": 6,
+        "max": 10
+      },
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [
+        "Removes a random modifier and augments a Rare item with a new guaranteed modifier",
+        "Gloves: (9-12)% increased Cast Speed",
+        "Ring: (7-9)% increased Attack Speed",
+        "Belt: Flasks gain (0.75-1) charges per Second",
+        "Shield or Focus: (30-49)% increased Totem Placement speed",
+        "Right click this item then left click a Rare item to apply it.",
+        "Shift click to unstack."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

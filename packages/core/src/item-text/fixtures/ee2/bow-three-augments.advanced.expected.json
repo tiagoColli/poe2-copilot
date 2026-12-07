@@ -1,0 +1,456 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Bows",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Oblivion Branch",
+      "baseType": {
+        "resolved": true,
+        "name": "Obliterator Bow"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Physical Damage: 288-534 (augmented)",
+          "name": "Physical Damage",
+          "value": "288-534",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 288,
+              "max": 534
+            }
+          ]
+        },
+        {
+          "text": "Fire Damage: 47-92 (fire)",
+          "name": "Fire Damage",
+          "value": "47-92 (fire)",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 47,
+              "max": 92,
+              "tag": "fire"
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 8.45% (augmented)",
+          "name": "Critical Hit Chance",
+          "value": "8.45%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 8.45,
+              "max": 8.45
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.27 (augmented)",
+          "name": "Attacks per Second",
+          "value": "1.27",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 1.27,
+              "max": 1.27
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 78,
+        "dexterity": 163,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 78, 163 Dex"
+        ]
+      },
+      "itemLevel": 80,
+      "sockets": [
+        "S",
+        "S",
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "rune",
+          "text": "38% increased Physical Damage (rune)",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 38
+            }
+          ],
+          "lines": [
+            {
+              "text": "38% increased Physical Damage (rune)",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 38
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "Bow Attacks fire an additional Arrow (rune)",
+          "template": "Bow Attacks fire an additional Arrow",
+          "values": [],
+          "lines": [
+            {
+              "text": "Bow Attacks fire an additional Arrow (rune)",
+              "template": "Bow Attacks fire an additional Arrow",
+              "values": [],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "50% reduced Projectile Range",
+          "template": "#% reduced Projectile Range",
+          "values": [
+            {
+              "value": 50
+            }
+          ],
+          "lines": [
+            {
+              "text": "50% reduced Projectile Range",
+              "template": "#% reduced Projectile Range",
+              "values": [
+                {
+                  "value": 50
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Cruel\" (Tier: 3) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Cruel",
+            "tier": 3,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "151(135-154)% increased Physical Damage",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 151,
+              "range": {
+                "from": 135,
+                "to": 154
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "151(135-154)% increased Physical Damage",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 151,
+                  "range": {
+                    "from": 135,
+                    "to": 154
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "prefix",
+          "header": {
+            "text": "{ Desecrated Prefix Modifier \"Razor-sharp\" (Tier: 3) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "sourcePrefix": "desecrated",
+            "name": "Razor-sharp",
+            "tier": 3,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Adds 21(16-24) to 39(28-42) Physical Damage",
+          "template": "Adds # to # Physical Damage",
+          "values": [
+            {
+              "value": 21,
+              "range": {
+                "from": 16,
+                "to": 24
+              }
+            },
+            {
+              "value": 39,
+              "range": {
+                "from": 28,
+                "to": 42
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 21(16-24) to 39(28-42) Physical Damage",
+              "template": "Adds # to # Physical Damage",
+              "values": [
+                {
+                  "value": 21,
+                  "range": {
+                    "from": 16,
+                    "to": 24
+                  }
+                },
+                {
+                  "value": 39,
+                  "range": {
+                    "from": 28,
+                    "to": 42
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Blasting\" (Tier: 3) — Damage, Elemental, Fire, Attack }",
+            "kind": "prefix",
+            "name": "Blasting",
+            "tier": 3,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Fire",
+              "Attack"
+            ]
+          },
+          "text": "Adds 47(47-59) to 92(74-97) Fire Damage",
+          "template": "Adds # to # Fire Damage",
+          "values": [
+            {
+              "value": 47,
+              "range": {
+                "from": 47,
+                "to": 59
+              }
+            },
+            {
+              "value": 92,
+              "range": {
+                "from": 74,
+                "to": 97
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 47(47-59) to 92(74-97) Fire Damage",
+              "template": "Adds # to # Fire Damage",
+              "values": [
+                {
+                  "value": 47,
+                  "range": {
+                    "from": 47,
+                    "to": 59
+                  }
+                },
+                {
+                  "value": 92,
+                  "range": {
+                    "from": 74,
+                    "to": 97
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Renown\" (Tier: 2) — Attack, Speed }",
+            "kind": "suffix",
+            "name": "of Renown",
+            "tier": 2,
+            "tags": [
+              "Attack",
+              "Speed"
+            ]
+          },
+          "text": "15(14-16)% increased Attack Speed",
+          "template": "#% increased Attack Speed",
+          "values": [
+            {
+              "value": 15,
+              "range": {
+                "from": 14,
+                "to": 16
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "15(14-16)% increased Attack Speed",
+              "template": "#% increased Attack Speed",
+              "values": [
+                {
+                  "value": 15,
+                  "range": {
+                    "from": 14,
+                    "to": 16
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Vampire\" (Tier: 1) — Life, Physical, Attack }",
+            "kind": "suffix",
+            "name": "of the Vampire",
+            "tier": 1,
+            "tags": [
+              "Life",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Leeches 9.6(9-9.9)% of Physical Damage as Life",
+          "template": "Leeches #% of Physical Damage as Life",
+          "values": [
+            {
+              "value": 9.6,
+              "range": {
+                "from": 9,
+                "to": 9.9
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Leeches 9.6(9-9.9)% of Physical Damage as Life",
+              "template": "Leeches #% of Physical Damage as Life",
+              "values": [
+                {
+                  "value": 9.6,
+                  "range": {
+                    "from": 9,
+                    "to": 9.9
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "crafted",
+          "type": "suffix",
+          "header": {
+            "text": "{ Crafted Suffix Modifier \"of Calamity\" (Tier: 3) — Attack, Critical }",
+            "kind": "suffix",
+            "sourcePrefix": "crafted",
+            "name": "of Calamity",
+            "tier": 3,
+            "tags": [
+              "Attack",
+              "Critical"
+            ]
+          },
+          "text": "+3.45(3.11-3.8)% to Critical Hit Chance",
+          "template": "+#% to Critical Hit Chance",
+          "values": [
+            {
+              "value": 3.45,
+              "range": {
+                "from": 3.11,
+                "to": 3.8
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+3.45(3.11-3.8)% to Critical Hit Chance",
+              "template": "+#% to Critical Hit Chance",
+              "values": [
+                {
+                  "value": 3.45,
+                  "range": {
+                    "from": 3.11,
+                    "to": 3.8
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

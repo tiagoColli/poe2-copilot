@@ -1,0 +1,46 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Stackable Currency",
+      "rarity": "currency",
+      "rarityText": "Currency",
+      "name": "The Changeling's Ducat",
+      "baseType": {
+        "resolved": true,
+        "name": "The Changeling's Ducat"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "stack": {
+        "size": 1,
+        "max": 10
+      },
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [
+        "Transforms into a random Ducat",
+        "To appease Tsoatha, they tossed it to sea, but the storm grew ever madder.",
+        "None returned to shore. Yet the vessel sails on, and its captain is merry.",
+        "Can be used as part of Allflame Crafting aboard The Sovereign."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

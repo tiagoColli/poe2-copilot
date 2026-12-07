@@ -1,0 +1,264 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Spears",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Tyranny's Grip",
+      "baseType": {
+        "resolved": true,
+        "name": "Ironhead Spear"
+      },
+      "properties": [
+        {
+          "text": "Physical Damage: 26-34 (augmented)",
+          "name": "Physical Damage",
+          "value": "26-34",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 26,
+              "max": 34
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 5.00%",
+          "name": "Critical Hit Chance",
+          "value": "5.00%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 5,
+              "max": 5
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.39 (augmented)",
+          "name": "Attacks per Second",
+          "value": "1.39",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 1.39,
+              "max": 1.39
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 5,
+        "dexterity": 10,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 5, 10 Dex"
+        ]
+      },
+      "itemLevel": 81,
+      "sockets": [
+        "S"
+      ],
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attack, Speed }",
+            "kind": "unique",
+            "tags": [
+              "Attack",
+              "Speed"
+            ]
+          },
+          "text": "13(15-10)% reduced Attack Speed",
+          "template": "#% reduced Attack Speed",
+          "values": [
+            {
+              "value": 13,
+              "range": {
+                "from": 15,
+                "to": 10
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "13(15-10)% reduced Attack Speed",
+              "template": "#% reduced Attack Speed",
+              "values": [
+                {
+                  "value": 13,
+                  "range": {
+                    "from": 15,
+                    "to": 10
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attribute }",
+            "kind": "unique",
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+18(15-30) to Strength",
+          "template": "+# to Strength",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 15,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+18(15-30) to Strength",
+              "template": "+# to Strength",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 15,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attack }",
+            "kind": "unique",
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "Strikes deal Splash Damage — Unscalable Value",
+          "template": "Strikes deal Splash Damage",
+          "values": [],
+          "lines": [
+            {
+              "text": "Strikes deal Splash Damage — Unscalable Value",
+              "template": "Strikes deal Splash Damage",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attack }",
+            "kind": "unique",
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "Knocks Back Enemies on Hit — Unscalable Value",
+          "template": "Knocks Back Enemies on Hit",
+          "values": [],
+          "lines": [
+            {
+              "text": "Knocks Back Enemies on Hit — Unscalable Value",
+              "template": "Knocks Back Enemies on Hit",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier }",
+            "kind": "unique",
+            "tags": []
+          },
+          "text": "Cannot use Projectile Attacks — Unscalable Value",
+          "template": "Cannot use Projectile Attacks",
+          "values": [],
+          "lines": [
+            {
+              "text": "Cannot use Projectile Attacks — Unscalable Value",
+              "template": "Cannot use Projectile Attacks",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Damage, Physical, Attack }",
+            "kind": "unique",
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "187(150-200)% increased Physical Damage",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 187,
+              "range": {
+                "from": 150,
+                "to": 200
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "187(150-200)% increased Physical Damage",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 187,
+                  "range": {
+                    "from": 150,
+                    "to": 200
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [
+        "The might of the Eternal Empire was formidable,",
+        "but rebels of every culture stood together as one."
+      ],
+      "unparsedLines": []
+    }
+  }
+}

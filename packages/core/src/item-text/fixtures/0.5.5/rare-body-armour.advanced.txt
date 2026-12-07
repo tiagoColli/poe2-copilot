@@ -1,0 +1,22 @@
+## 0.5.5 · Kvan7/Exiled-Exchange-2#1053 2026-09-11
+Item Class: Body Armours
+Rarity: Rare
+Tempest Shelter
+Death Mail
+--------
+Armour: 647 (augmented)
+Evasion Rating: 583 (augmented)
+--------
+Requires: Level 75, 62 (augmented) Str, 62 (augmented) Dex
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Gladiator's" (Tier: 5) — Armour, Evasion }
+66(56-67)% increased Armour and Evasion
+{ Prefix Modifier "Durable" (Tier: 5) — Armour, Evasion }
++77(72-85) to Armour
++66(65-78) to Evasion Rating
+{ Prefix Modifier "Pointed" (Tier: 4) — Damage, Physical }
+28(24-35) to 51(36-53) Physical Thorns damage
+{ Suffix Modifier "of Furring" (Tier: 2) — Armour, Elemental }
++40(38-43)% of Armour also applies to Elemental Damage

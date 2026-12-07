@@ -1,0 +1,149 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Tablet",
+      "rarity": "magic",
+      "rarityText": "Magic",
+      "name": "Elevated Expedition Tablet of Treasure",
+      "baseType": {
+        "resolved": true,
+        "name": "Expedition Tablet"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "itemLevel": 81,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier }",
+            "kind": "implicit",
+            "tags": []
+          },
+          "text": "Adds a Kalguuran Expedition to a Map\n10 uses remaining",
+          "template": "Adds a Kalguuran Expedition to a Map\n# uses remaining",
+          "values": [
+            {
+              "value": 10
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds a Kalguuran Expedition to a Map",
+              "template": "Adds a Kalguuran Expedition to a Map",
+              "values": []
+            },
+            {
+              "text": "10 uses remaining",
+              "template": "# uses remaining",
+              "values": [
+                {
+                  "value": 10
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Elevated\" (Tier: 1) }",
+            "kind": "prefix",
+            "name": "Elevated",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "17(12-18)% increased Experience gain in Map",
+          "template": "#% increased Experience gain in Map",
+          "values": [
+            {
+              "value": 17,
+              "range": {
+                "from": 12,
+                "to": 18
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "17(12-18)% increased Experience gain in Map",
+              "template": "#% increased Experience gain in Map",
+              "values": [
+                {
+                  "value": 17,
+                  "range": {
+                    "from": 12,
+                    "to": 18
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Treasure\" (Tier: 1) }",
+            "kind": "suffix",
+            "name": "of Treasure",
+            "tier": 1,
+            "tags": []
+          },
+          "text": "Expeditions contain 2(1-2) buried Strongboxes in Map",
+          "template": "Expeditions contain # buried Strongboxes in Map",
+          "values": [
+            {
+              "value": 2,
+              "range": {
+                "from": 1,
+                "to": 2
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Expeditions contain 2(1-2) buried Strongboxes in Map",
+              "template": "Expeditions contain # buried Strongboxes in Map",
+              "values": [
+                {
+                  "value": 2,
+                  "range": {
+                    "from": 1,
+                    "to": 2
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [
+        "Can be used in a personal Map Device to add modifiers to a Map."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

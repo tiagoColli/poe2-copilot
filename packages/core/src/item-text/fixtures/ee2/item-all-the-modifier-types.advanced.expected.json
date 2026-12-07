@@ -1,0 +1,494 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Crossbows",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Storm Core",
+      "baseType": {
+        "resolved": true,
+        "name": "Gemini Crossbow"
+      },
+      "properties": [
+        {
+          "text": "Quality: +20% (augmented)",
+          "name": "Quality",
+          "value": "+20%",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 20,
+              "max": 20
+            }
+          ]
+        },
+        {
+          "text": "Physical Damage: 74-231 (augmented)",
+          "name": "Physical Damage",
+          "value": "74-231",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 74,
+              "max": 231
+            }
+          ]
+        },
+        {
+          "text": "Lightning Damage: 10-273 (lightning)",
+          "name": "Lightning Damage",
+          "value": "10-273 (lightning)",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 10,
+              "max": 273,
+              "tag": "lightning"
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 5.00%",
+          "name": "Critical Hit Chance",
+          "value": "5.00%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 5,
+              "max": 5
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.89 (augmented)",
+          "name": "Attacks per Second",
+          "value": "1.89",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 1.89,
+              "max": 1.89
+            }
+          ]
+        },
+        {
+          "text": "Reload Time: 0.93 (augmented)",
+          "name": "Reload Time",
+          "value": "0.93",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 0.93,
+              "max": 0.93
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 78,
+        "strength": 89,
+        "dexterity": 89,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 78, 89 Str, 89 Dex"
+        ]
+      },
+      "itemLevel": 80,
+      "sockets": [
+        "S",
+        "S"
+      ],
+      "grantedSkills": [
+        "Level 18 Cackling Companions"
+      ],
+      "flags": {
+        "corrupted": true,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": true,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "enchant",
+          "text": "45% increased Elemental Damage with Attacks (enchant)",
+          "template": "#% increased Elemental Damage with Attacks",
+          "values": [
+            {
+              "value": 45
+            }
+          ],
+          "lines": [
+            {
+              "text": "45% increased Elemental Damage with Attacks (enchant)",
+              "template": "#% increased Elemental Damage with Attacks",
+              "values": [
+                {
+                  "value": 45
+                }
+              ],
+              "suffix": "enchant"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "18% increased Physical Damage (rune)",
+          "template": "#% increased Physical Damage",
+          "values": [
+            {
+              "value": 18
+            }
+          ],
+          "lines": [
+            {
+              "text": "18% increased Physical Damage (rune)",
+              "template": "#% increased Physical Damage",
+              "values": [
+                {
+                  "value": 18
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "rune",
+          "text": "Gain 30 Mana per enemy killed (rune)",
+          "template": "Gain # Mana per enemy killed",
+          "values": [
+            {
+              "value": 30
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gain 30 Mana per enemy killed (rune)",
+              "template": "Gain # Mana per enemy killed",
+              "values": [
+                {
+                  "value": 30
+                }
+              ],
+              "suffix": "rune"
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier — Attack }",
+            "kind": "implicit",
+            "tags": [
+              "Attack"
+            ]
+          },
+          "text": "Loads an additional bolt",
+          "template": "Loads an additional bolt",
+          "values": [],
+          "lines": [
+            {
+              "text": "Loads an additional bolt",
+              "template": "Loads an additional bolt",
+              "values": []
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "fractured",
+          "type": "prefix",
+          "header": {
+            "text": "{ Fractured Prefix Modifier \"Electrocuting\" (Tier: 2) — Damage, Elemental, Lightning, Attack }",
+            "kind": "prefix",
+            "sourcePrefix": "fractured",
+            "name": "Electrocuting",
+            "tier": 2,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Lightning",
+              "Attack"
+            ]
+          },
+          "text": "Adds 10(1-16) to 273(239-300) Lightning Damage",
+          "template": "Adds # to # Lightning Damage",
+          "values": [
+            {
+              "value": 10,
+              "range": {
+                "from": 1,
+                "to": 16
+              }
+            },
+            {
+              "value": 273,
+              "range": {
+                "from": 239,
+                "to": 300
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 10(1-16) to 273(239-300) Lightning Damage",
+              "template": "Adds # to # Lightning Damage",
+              "values": [
+                {
+                  "value": 10,
+                  "range": {
+                    "from": 1,
+                    "to": 16
+                  }
+                },
+                {
+                  "value": 273,
+                  "range": {
+                    "from": 239,
+                    "to": 300
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Razor-sharp\" (Tier: 3) — Damage, Physical, Attack }",
+            "kind": "prefix",
+            "name": "Razor-sharp",
+            "tier": 3,
+            "tags": [
+              "Damage",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Adds 24(23-35) to 51(39-59) Physical Damage",
+          "template": "Adds # to # Physical Damage",
+          "values": [
+            {
+              "value": 24,
+              "range": {
+                "from": 23,
+                "to": 35
+              }
+            },
+            {
+              "value": 51,
+              "range": {
+                "from": 39,
+                "to": 59
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 24(23-35) to 51(39-59) Physical Damage",
+              "template": "Adds # to # Physical Damage",
+              "values": [
+                {
+                  "value": 24,
+                  "range": {
+                    "from": 23,
+                    "to": 35
+                  }
+                },
+                {
+                  "value": 51,
+                  "range": {
+                    "from": 39,
+                    "to": 59
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Overpowering\" (Tier: 2) — Damage, Elemental, Attack }",
+            "kind": "prefix",
+            "name": "Overpowering",
+            "tier": 2,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Attack"
+            ]
+          },
+          "text": "109(100-119)% increased Elemental Damage with Attacks",
+          "template": "#% increased Elemental Damage with Attacks",
+          "values": [
+            {
+              "value": 109,
+              "range": {
+                "from": 100,
+                "to": 119
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "109(100-119)% increased Elemental Damage with Attacks",
+              "template": "#% increased Elemental Damage with Attacks",
+              "values": [
+                {
+                  "value": 109,
+                  "range": {
+                    "from": 100,
+                    "to": 119
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Drought\" (Tier: 1) — Mana, Physical, Attack }",
+            "kind": "suffix",
+            "name": "of the Drought",
+            "tier": 1,
+            "tags": [
+              "Mana",
+              "Physical",
+              "Attack"
+            ]
+          },
+          "text": "Leeches 7.59(7-7.9)% of Physical Damage as Mana",
+          "template": "Leeches #% of Physical Damage as Mana",
+          "values": [
+            {
+              "value": 7.59,
+              "range": {
+                "from": 7,
+                "to": 7.9
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Leeches 7.59(7-7.9)% of Physical Damage as Mana",
+              "template": "Leeches #% of Physical Damage as Mana",
+              "values": [
+                {
+                  "value": 7.59,
+                  "range": {
+                    "from": 7,
+                    "to": 7.9
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "desecrated",
+          "type": "suffix",
+          "header": {
+            "text": "{ Desecrated Suffix Modifier \"of Siphoning\" (Tier: 3) — Mana }",
+            "kind": "suffix",
+            "sourcePrefix": "desecrated",
+            "name": "of Siphoning",
+            "tier": 3,
+            "tags": [
+              "Mana"
+            ]
+          },
+          "text": "Gain 21(21-27) Mana per enemy killed",
+          "template": "Gain # Mana per enemy killed",
+          "values": [
+            {
+              "value": 21,
+              "range": {
+                "from": 21,
+                "to": 27
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Gain 21(21-27) Mana per enemy killed",
+              "template": "Gain # Mana per enemy killed",
+              "values": [
+                {
+                  "value": 21,
+                  "range": {
+                    "from": 21,
+                    "to": 27
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Acclaim\" (Tier: 1) — Attack, Speed }",
+            "kind": "suffix",
+            "name": "of Acclaim",
+            "tier": 1,
+            "tags": [
+              "Attack",
+              "Speed"
+            ]
+          },
+          "text": "18(17-19)% increased Attack Speed",
+          "template": "#% increased Attack Speed",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 17,
+                "to": 19
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "18(17-19)% increased Attack Speed",
+              "template": "#% increased Attack Speed",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 17,
+                    "to": 19
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

@@ -2,6 +2,9 @@
   "name": "@poe2/core",
   "private": true,
   "type": "module",
+  "scripts": {
+    "item-fixtures:bless": "node src/item-text/test-bless-cli.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/test-capture.ts",

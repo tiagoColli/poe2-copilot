@@ -1,0 +1,35 @@
+## 0.5.0 · PathOfBuildingCommunity/PathOfBuilding-PoE2#2344 2026-07-02
+Item Class: Sceptres
+Rarity: Unique
+Sylvan's Effigy
+Stoic Sceptre
+--------
+Quality: +20% (augmented)
+Spirit: 172 (augmented)
+--------
+Requires: Level 62, 12 Int
+--------
+Sockets: S S 
+--------
+Item Level: 84
+--------
+Allies in your Presence deal 80% increased Damage (rune)
+--------
+Grants Skill: Level 19 Discipline
+Grants Skill: Level 19 Azmerian Wolf
+--------
+{ Unique Modifier }
+72(50-75)% increased Spirit
+{ Unique Modifier — Life }
+Allies in your Presence Regenerate 95.7(50-100) Life per second
+{ Unique Modifier — Attribute }
++9(6-12) to all Attributes
+{ Unique Modifier }
+Companions deal 83(50-100)% increased damage to your Marked targets
+{ Unique Modifier }
+You can have any number of Companions of different types — Unscalable Value
+--------
+Darkness howls through ancient bones, a wistful cry
+on hollow winds. The moon listens. The pack gathers.
+--------
+Corrupted

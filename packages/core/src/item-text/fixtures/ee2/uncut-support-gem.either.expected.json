@@ -1,0 +1,40 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "either",
+      "itemClass": "Uncut Support Gems",
+      "rarity": "currency",
+      "rarityText": "Currency",
+      "name": "Uncut Support Gem (Level 5)",
+      "baseType": {
+        "resolved": true,
+        "name": "Uncut Support Gem (Level 5)"
+      },
+      "properties": [],
+      "requirements": {
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": []
+      },
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [],
+      "description": [
+        "Creates a Support Gem",
+        "Right Click to engrave a Support Gem."
+      ],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

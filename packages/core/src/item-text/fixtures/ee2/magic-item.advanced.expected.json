@@ -1,0 +1,192 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Two Hand Maces",
+      "rarity": "magic",
+      "rarityText": "Magic",
+      "name": "Crackling Temple Maul of the Brute",
+      "baseType": {
+        "resolved": true,
+        "name": "Temple Maul"
+      },
+      "properties": [
+        {
+          "text": "Physical Damage: 35-72",
+          "name": "Physical Damage",
+          "value": "35-72",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 35,
+              "max": 72
+            }
+          ]
+        },
+        {
+          "text": "Lightning Damage: 1-50 (lightning)",
+          "name": "Lightning Damage",
+          "value": "1-50 (lightning)",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1,
+              "max": 50,
+              "tag": "lightning"
+            }
+          ]
+        },
+        {
+          "text": "Critical Hit Chance: 5.00%",
+          "name": "Critical Hit Chance",
+          "value": "5.00%",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 5,
+              "max": 5
+            }
+          ]
+        },
+        {
+          "text": "Attacks per Second: 1.20",
+          "name": "Attacks per Second",
+          "value": "1.20",
+          "augmented": false,
+          "parts": [
+            {
+              "min": 1.2,
+              "max": 1.2
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 28,
+        "strength": 57,
+        "augmented": [
+          "strength"
+        ],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 28, 57 (augmented) Str"
+        ]
+      },
+      "itemLevel": 32,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Crackling\" (Tier: 7) — Damage, Elemental, Lightning, Attack }",
+            "kind": "prefix",
+            "name": "Crackling",
+            "tier": 7,
+            "tags": [
+              "Damage",
+              "Elemental",
+              "Lightning",
+              "Attack"
+            ]
+          },
+          "text": "Adds 1(1-4) to 50(46-66) Lightning Damage",
+          "template": "Adds # to # Lightning Damage",
+          "values": [
+            {
+              "value": 1,
+              "range": {
+                "from": 1,
+                "to": 4
+              }
+            },
+            {
+              "value": 50,
+              "range": {
+                "from": 46,
+                "to": 66
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "Adds 1(1-4) to 50(46-66) Lightning Damage",
+              "template": "Adds # to # Lightning Damage",
+              "values": [
+                {
+                  "value": 1,
+                  "range": {
+                    "from": 1,
+                    "to": 4
+                  }
+                },
+                {
+                  "value": 50,
+                  "range": {
+                    "from": 46,
+                    "to": 66
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Brute\" (Tier: 8) — Attribute }",
+            "kind": "suffix",
+            "name": "of the Brute",
+            "tier": 8,
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+8(5-8) to Strength",
+          "template": "+# to Strength",
+          "values": [
+            {
+              "value": 8,
+              "range": {
+                "from": 5,
+                "to": 8
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+8(5-8) to Strength",
+              "template": "+# to Strength",
+              "values": [
+                {
+                  "value": 8,
+                  "range": {
+                    "from": 5,
+                    "to": 8
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

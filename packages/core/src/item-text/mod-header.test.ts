@@ -100,7 +100,7 @@ describe('readModHeader', () => {
     })
   })
 
-  test('H11: Enhancement and Corruption Enhancement are enchant headers', () => {
+  test('H16: Enhancement and Corruption Enhancement are enchant headers', () => {
     expect(readModHeader('{ Enhancement }')).toEqual({
       text: '{ Enhancement }',
       kind: 'enchant',
@@ -112,7 +112,7 @@ describe('readModHeader', () => {
     })
   })
 
-  test('H12: stacked source words give one source, Fractured before Desecrated before Crafted', () => {
+  test('H17: stacked source words give one source, Fractured before Desecrated before Crafted', () => {
     expect(
       readModHeader(
         '{ Fractured Crafted Suffix Modifier "of Archaeology" (Tier: 1) }',
@@ -134,14 +134,14 @@ describe('readModHeader', () => {
     ).toMatchObject({ kind: 'prefix', sourcePrefix: 'fractured' })
   })
 
-  test('H13: Vaal Unique Modifier is a unique header', () => {
+  test('H18: Vaal Unique Modifier is a unique header', () => {
     expect(readModHeader('{ Vaal Unique Modifier — Life }')).toMatchObject({
       kind: 'unique',
       tags: ['Life'],
     })
   })
 
-  test('H14: a header can carry a level, alone or with its tier or rank', () => {
+  test('H19: a header can carry a level, alone or with its tier or rank', () => {
     expect(
       readModHeader('{ Prefix Modifier "Hale" (Tier: 2, Lvl: 45) — Life }'),
     ).toMatchObject({ kind: 'prefix', tier: 2, level: 45, tags: ['Life'] })
@@ -163,9 +163,19 @@ describe('readModHeader', () => {
     })
   })
 
-  test('H15: a word that only starts like an enchant header is not one', () => {
+  test('H20: a word that only starts like an enchant header is not one', () => {
     expect(readModHeader('{ Enhancement Pack }')).toBeUndefined()
     expect(readModHeader('{ Corruption }')).toBeUndefined()
     expect(readModHeader('{ Fake Enhancement }')).toBeUndefined()
+  })
+
+  test('H11: text after a second dash is a note, not a tag', () => {
+    const text = '{ Unique Modifier — Damage, Elemental, Cold — 20% Increased }'
+    expect(readModHeader(text)).toEqual({
+      text,
+      kind: 'unique',
+      tags: ['Damage', 'Elemental', 'Cold'],
+      note: '20% Increased',
+    })
   })
 })

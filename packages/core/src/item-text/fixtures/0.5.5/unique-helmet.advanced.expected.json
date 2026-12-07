@@ -1,0 +1,265 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Helmets",
+      "rarity": "unique",
+      "rarityText": "Unique",
+      "name": "Mask of the Sanguimancer",
+      "baseType": {
+        "resolved": true,
+        "name": "Face Mask"
+      },
+      "properties": [
+        {
+          "text": "Evasion Rating: 52 (augmented)",
+          "name": "Evasion Rating",
+          "value": "52",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 52,
+              "max": 52
+            }
+          ]
+        },
+        {
+          "text": "Energy Shield: 26 (augmented)",
+          "name": "Energy Shield",
+          "value": "26",
+          "augmented": true,
+          "parts": [
+            {
+              "min": 26,
+              "max": 26
+            }
+          ]
+        }
+      ],
+      "requirements": {
+        "level": 10,
+        "dexterity": 10,
+        "intelligence": 10,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 10, 10 Dex, 10 Int"
+        ]
+      },
+      "itemLevel": 79,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attribute }",
+            "kind": "unique",
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+14(10-20) to Strength",
+          "template": "+# to Strength",
+          "values": [
+            {
+              "value": 14,
+              "range": {
+                "from": 10,
+                "to": 20
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+14(10-20) to Strength",
+              "template": "+# to Strength",
+              "values": [
+                {
+                  "value": 14,
+                  "range": {
+                    "from": 10,
+                    "to": 20
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Attribute }",
+            "kind": "unique",
+            "tags": [
+              "Attribute"
+            ]
+          },
+          "text": "+18(10-20) to Intelligence",
+          "template": "+# to Intelligence",
+          "values": [
+            {
+              "value": 18,
+              "range": {
+                "from": 10,
+                "to": 20
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+18(10-20) to Intelligence",
+              "template": "+# to Intelligence",
+              "values": [
+                {
+                  "value": 18,
+                  "range": {
+                    "from": 10,
+                    "to": 20
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Caster, Critical }",
+            "kind": "unique",
+            "tags": [
+              "Caster",
+              "Critical"
+            ]
+          },
+          "text": "29(20-40)% increased Critical Hit Chance for Spells",
+          "template": "#% increased Critical Hit Chance for Spells",
+          "values": [
+            {
+              "value": 29,
+              "range": {
+                "from": 20,
+                "to": 40
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "29(20-40)% increased Critical Hit Chance for Spells",
+              "template": "#% increased Critical Hit Chance for Spells",
+              "values": [
+                {
+                  "value": 29,
+                  "range": {
+                    "from": 20,
+                    "to": 40
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Life, Mana }",
+            "kind": "unique",
+            "tags": [
+              "Life",
+              "Mana"
+            ]
+          },
+          "text": "Blood Magic — Unscalable Value",
+          "template": "Blood Magic",
+          "values": [],
+          "lines": [
+            {
+              "text": "Blood Magic — Unscalable Value",
+              "template": "Blood Magic",
+              "values": [],
+              "unscalable": true
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "header": {
+            "text": "{ Unique Modifier — Evasion, Energy Shield }",
+            "kind": "unique",
+            "tags": [
+              "Evasion",
+              "Energy Shield"
+            ]
+          },
+          "text": "+20(20-25) to Evasion Rating\n+10(10-15) to maximum Energy Shield",
+          "template": "+# to Evasion Rating\n+# to maximum Energy Shield",
+          "values": [
+            {
+              "value": 20,
+              "range": {
+                "from": 20,
+                "to": 25
+              }
+            },
+            {
+              "value": 10,
+              "range": {
+                "from": 10,
+                "to": 15
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+20(20-25) to Evasion Rating",
+              "template": "+# to Evasion Rating",
+              "values": [
+                {
+                  "value": 20,
+                  "range": {
+                    "from": 20,
+                    "to": 25
+                  }
+                }
+              ]
+            },
+            {
+              "text": "+10(10-15) to maximum Energy Shield",
+              "template": "+# to maximum Energy Shield",
+              "values": [
+                {
+                  "value": 10,
+                  "range": {
+                    "from": 10,
+                    "to": 15
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [
+        "A terror of ancient times, his identity",
+        "remains lost... but his power does not."
+      ],
+      "unparsedLines": []
+    }
+  }
+}
