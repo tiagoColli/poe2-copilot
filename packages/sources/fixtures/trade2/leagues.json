@@ -1,0 +1,28 @@
+[
+  {
+    "hash": "EohBAP2hGuLKvdMPy-2HDJ832uxD9c505E9XP1eXSSo",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://www.pathofexile.com/api/trade2/data/leagues",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json",
+            "age": "1144",
+            "last-modified": "Mon, 07 Dec 2026 14:52:34 GMT",
+            "cache-control": "public, max-age=14400"
+          },
+          "body": "eyJyZXN1bHQiOlt7ImlkIjoiRm9yYmlkZGVuIFJpdGVzIiwicmVhbG0iOiJwb2UyIiwidGV4dCI6IkZvcmJpZGRlbiBSaXRlcyJ9LHsiaWQiOiJIQyBGb3JiaWRkZW4gUml0ZXMiLCJyZWFsbSI6InBvZTIiLCJ0ZXh0IjoiSEMgRm9yYmlkZGVuIFJpdGVzIn0seyJpZCI6IlJ1bmVzIG9mIEFsZHVyIiwicmVhbG0iOiJwb2UyIiwidGV4dCI6IlJ1bmVzIG9mIEFsZHVyIn0seyJpZCI6IkhDIFJ1bmVzIG9mIEFsZHVyIiwicmVhbG0iOiJwb2UyIiwidGV4dCI6IkhDIFJ1bmVzIG9mIEFsZHVyIn0seyJpZCI6IlN0YW5kYXJkIiwicmVhbG0iOiJwb2UyIiwidGV4dCI6IlN0YW5kYXJkIn0seyJpZCI6IkhhcmRjb3JlIiwicmVhbG0iOiJwb2UyIiwidGV4dCI6IkhhcmRjb3JlIn1dfQ==",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T15:11:38.767Z"
+    }
+  }
+]

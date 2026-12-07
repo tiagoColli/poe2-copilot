@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { SourceAdapter, SourceEndpoints } from './define.ts'
 import { gggtracker } from './gggtracker.ts'
 import { poeNinja } from './poe-ninja.ts'
+import { trade2 } from './trade2.ts'
 
 export type RecordAfter = {
   endpoint: string
@@ -214,4 +215,5 @@ export const recordList: readonly RecordEntry[] = [
   recordEntry(gggtracker, 'activity', {}, 'gggtracker/activity.json', {
     scrub: scrubActivityBodies,
   }),
+  recordEntry(trade2, 'leagues', {}, 'trade2/leagues.json'),
 ]
