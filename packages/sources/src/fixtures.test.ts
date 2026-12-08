@@ -7,6 +7,7 @@ import { SnapshotAgent } from 'undici'
 import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { adapters } from './adapters.ts'
 import { defineSource } from './define.ts'
+import { SourceResponseError } from './errors.ts'
 import { fetchSource } from './fetch.ts'
 import type { SourceAdapter } from './define.ts'
 import {
@@ -15,6 +16,7 @@ import {
   fixturePath,
   fixturesDir,
   recordList,
+  trimExchangeHour,
   trimOverview,
   trimScoutCategories,
   trimScoutCategoryPage,
@@ -22,7 +24,9 @@ import {
   trimScoutLeagues,
   type RecordEntry,
 } from './fixtures.ts'
+import { exchangeHourResponse } from './ggg.ts'
 import { repoeRecordEntries } from './repoe-fixtures.ts'
+import { rawMarket } from './test-ggg-hour.ts'
 import { trade2DataRecordEntries } from './trade2-data-fixtures.ts'
 
 const everyEntry = [
@@ -40,6 +44,30 @@ type Replayed = {
   replay?: { cache: string; data: unknown; body: Buffer } | { error: unknown }
 }
 
+type StoredFile = {
+  snapshot?: { timestamp?: unknown; responses?: { statusCode?: unknown }[] }
+}[]
+
+function storedFile(file: string): StoredFile {
+  return JSON.parse(readFileSync(fixturePath(file), 'utf8')) as StoredFile
+}
+
+/** When the file's one entry was recorded: the `now` a clock-built entry was requested with. */
+function recordedAt(file: string): Date {
+  const timestamp = storedFile(file)[0]?.snapshot?.timestamp
+  const at = typeof timestamp === 'string' ? new Date(timestamp) : undefined
+  if (at === undefined || Number.isNaN(at.getTime())) {
+    throw new Error(`${file} has no recorded timestamp`)
+  }
+  return at
+}
+
+function storedStatuses(file: string): unknown[] {
+  return storedFile(file).flatMap(({ snapshot }) =>
+    (snapshot?.responses ?? []).map(response => response.statusCode),
+  )
+}
+
 /**
  * Replays the record list in order, resolving each entry's params as the
  * record script does: from the data earlier entries of the same adapter
@@ -54,7 +82,8 @@ async function replayRecordList(): Promise<Map<RecordEntry, Replayed>> {
     data.set(adapter, earlier)
     let params: Replayed['params']
     try {
-      params = entryParams(entry, earlier)
+      const now = entry.paramsAt === undefined ? new Date() : recordedAt(file)
+      params = entryParams(entry, earlier, now)
     } catch (error) {
       params = { ok: false, reason: String(error) }
     }
@@ -66,7 +95,7 @@ async function replayRecordList(): Promise<Map<RecordEntry, Replayed>> {
       const { http, close } = await replayClient(file, { adapters: [adapter] })
       try {
         const result = await fetchSource(http, adapter, endpoint, params.params)
-        earlier.set(endpoint, result.data)
+        if (entry.status === undefined) earlier.set(endpoint, result.data)
         replayed.set(entry, { params, replay: result })
       } finally {
         await close()
@@ -111,10 +140,24 @@ describe('committed fixtures', () => {
   })
 
   test.each(recordList)(
+    'each committed file holds the status its record entry declares ($file)',
+    entry => {
+      expect(storedStatuses(entry.file)).toEqual([entry.status ?? 200])
+    },
+  )
+
+  test.each(recordList)(
     'every record-list entry replays and matches its schema ($file)',
     entry => {
       const { adapter, endpoint } = entry
       const { replay } = replayOf(entry)
+      if (entry.status !== undefined) {
+        const error =
+          replay !== undefined && 'error' in replay ? replay.error : undefined
+        expect(error).toBeInstanceOf(SourceResponseError)
+        expect(error).toMatchObject({ status: entry.status })
+        return
+      }
       if (replay === undefined || 'error' in replay) throw replay?.error
       const ttl = adapter.endpoints[endpoint]?.cacheTtlMs ?? adapter.cacheTtlMs
       expect(replay.cache).toBe(ttl === 0 ? 'bypass' : 'miss')
@@ -381,4 +424,99 @@ describe('poe2scout trims', () => {
       )
     },
   )
+})
+
+describe('trimExchangeHour', () => {
+  const market = (league: string, n: number) =>
+    rawMarket(league, [
+      `Metadata/Items/A${String(n)}`,
+      `Metadata/Items/B${String(n)}`,
+    ])
+  const hour = (...markets: unknown[]) => ({
+    next_change_id: 1796403600,
+    markets,
+  })
+  const trimmed = (body: unknown) =>
+    JSON.parse(
+      trimExchangeHour(Buffer.from(JSON.stringify(body))).toString('utf8'),
+    ) as {
+      next_change_id: number
+      markets: { league: string; market_id: string }[]
+    }
+  const kept = (body: unknown) =>
+    trimmed(body).markets.map(
+      each =>
+        `${each.league}:${each.market_id.split('|')[0]?.replace('Metadata/Items/A', '') ?? ''}`,
+    )
+
+  test('the ggg hour record entry is trimmed with trimExchangeHour', () => {
+    const entry = recordList.find(
+      each => each.file === 'ggg/currency-exchange-hour.json',
+    )
+    expect(entry?.trim).toBe(trimExchangeHour)
+  })
+
+  test('trimExchangeHour keeps 3 markets of each of the first 2 public leagues', () => {
+    const body = hour(
+      ...[1, 2, 3, 4, 5].map(n => market('A', n)),
+      ...[6, 7, 8, 9].map(n => market('B', n)),
+      ...[10, 11].map(n => market('C', n)),
+    )
+    expect(kept(body)).toEqual(['A:1', 'A:2', 'A:3', 'B:6', 'B:7', 'B:8'])
+    expect(trimmed(body).next_change_id).toBe(1796403600)
+  })
+
+  test('leagues count by first appearance and markets keep their source order', () => {
+    const body = hour(
+      market('A', 1),
+      market('B', 2),
+      market('A', 3),
+      market('C', 4),
+      market('B', 5),
+    )
+    expect(kept(body)).toEqual(['A:1', 'B:2', 'A:3', 'B:5'])
+  })
+
+  test('a private (PL…) league is never kept', () => {
+    const body = hour(
+      market('Full Release Stallathon (PL88398)', 1),
+      market('A', 2),
+      market('B', 3),
+    )
+    expect(kept(body)).toEqual(['A:2', 'B:3'])
+  })
+
+  test('an hour of private leagues only keeps no market', () => {
+    expect(kept(hour(market('X (PL1)', 1), market('Y (PL12345)', 2)))).toEqual(
+      [],
+    )
+  })
+
+  test.each(['Somewhere (PLAN)', '(PL88398) Somewhere'])(
+    'a league named %s is public: only a trailing (PL<digits>) is private',
+    league => {
+      expect(kept(hour(market(league, 1)))).toEqual([`${league}:1`])
+    },
+  )
+
+  test('one public league with 2 markets keeps both', () => {
+    expect(kept(hour(market('A', 1), market('A', 2)))).toEqual(['A:1', 'A:2'])
+  })
+
+  test.each([
+    ['an empty object', '{}'],
+    ['an array', '[]'],
+    ['not JSON', 'nope'],
+    ['markets that are not an array', '{"markets":{}}'],
+  ])('%s is not a currency exchange hour', (_name, text) => {
+    expect(() => trimExchangeHour(Buffer.from(text))).toThrow(
+      'not a currency exchange hour',
+    )
+  })
+
+  test('the trimmed hour still matches the endpoint schema', () => {
+    const body = hour(...[1, 2, 3, 4].map(n => market('A', n)), market('B', 5))
+    const parsed = exchangeHourResponse.parse(trimmed(body))
+    expect(parsed.markets).toHaveLength(4)
+  })
 })

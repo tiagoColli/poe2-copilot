@@ -274,7 +274,7 @@ describe('sourceSettings', () => {
   test('a client built from defaultSources plus sourceSettings accepts both names', async () => {
     const agent = new MockAgent()
     agent.disableNetConnect()
-    for (const path of ['/demo', '/ggg']) {
+    for (const path of ['/demo', '/poe2db']) {
       agent.get(ORIGIN).intercept({ path, method: 'GET' }).reply(200, path)
     }
     const http = createHttpClient({
@@ -287,9 +287,9 @@ describe('sourceSettings', () => {
       dispatcher: agent,
     })
     const demo = await http.getCached('demo', `${ORIGIN}/demo`)
-    const ggg = await http.getCached('ggg', `${ORIGIN}/ggg`)
+    const poe2db = await http.getCached('poe2db', `${ORIGIN}/poe2db`)
     expect(demo.body.toString()).toBe('/demo')
-    expect(ggg.body.toString()).toBe('/ggg')
+    expect(poe2db.body.toString()).toBe('/poe2db')
     await agent.close()
   })
 })

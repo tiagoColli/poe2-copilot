@@ -473,6 +473,9 @@ beforeEach(async () => {
     } else if (url === '/missing') {
       res.statusCode = 404
       res.end('[]')
+    } else if (url === '/missing-after-503') {
+      res.statusCode = hit === 1 ? 503 : 404
+      res.end(hit === 1 ? 'down' : '[]')
     } else if (url === '/echo') {
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ agent: req.headers['user-agent'] }))
@@ -1021,6 +1024,77 @@ describe('saving with transformBody', () => {
   })
 })
 
+describe('a declared 404', () => {
+  async function fetchMissing(dispatcher: Dispatcher, path = '/missing') {
+    await client(dispatcher, { cached: false }).getCached(
+      'local',
+      `${base}${path}`,
+    )
+  }
+
+  test('a 404 saved with status 404 is stored as one 404 response', async () => {
+    const target = join(dir, 'missing.json')
+    await fetchMissing(recorder.dispatcher)
+    expect(await recorder.save(target, { status: 404 })).toEqual({
+      saved: true,
+    })
+    const [saved] = await stored(target)
+    expect(saved?.snapshot.responses.map(each => each.statusCode)).toEqual([
+      404,
+    ])
+  })
+
+  test('a 404 saved without a status is refused as before', async () => {
+    await fetchMissing(recorder.dispatcher)
+    expect(await recorder.save(join(dir, 'missing.json'))).toEqual({
+      saved: false,
+      reason: 'status 404',
+    })
+  })
+
+  test('a 200 saved with status 404 is refused', async () => {
+    await fetchMissing(recorder.dispatcher, '/leagues')
+    expect(
+      await recorder.save(join(dir, 'leagues.json'), { status: 404 }),
+    ).toEqual({ saved: false, reason: 'status 200' })
+  })
+
+  test('a 503 retried into a 404 is refused, naming both responses', async () => {
+    const http = client(recorder.dispatcher, { cached: false })
+    await http.getCached('local', `${base}/missing-after-503`)
+    expect(
+      await recorder.save(join(dir, 'missing.json'), { status: 404 }),
+    ).toEqual({ saved: false, reason: 'recorded 2 responses (503, 404)' })
+  })
+
+  test('a file with one 404 response breaks no fixture rule', () => {
+    expect(snapshotFileProblems(file(entry(statuses(404))))).toEqual([])
+  })
+
+  test.each([500, 304, 301])(
+    'a file with one %i response still breaks the status rule',
+    status => {
+      expect(snapshotFileProblems(file(entry(statuses(status))))).toEqual([
+        `status ${String(status)}`,
+      ])
+    },
+  )
+
+  test('a recorded 404 replays with its status and body', async () => {
+    const target = join(dir, 'missing.json')
+    await fetchMissing(recorder.dispatcher)
+    expect(await recorder.save(target, { status: 404 })).toEqual({
+      saved: true,
+    })
+    const replayed = await client(await playback(target), {
+      cached: false,
+    }).getCached('local', `${base}/missing`)
+    expect(replayed.statusCode).toBe(404)
+    expect(replayed.body.toString()).toBe('[]')
+    expect(seen.map(each => each.url)).toEqual(['/missing'])
+  })
+})
+
 describe('playback of several files', () => {
   test('entries read from two files replay both requests', async () => {
     const first = await record('/leagues', 'first.json')
@@ -1051,9 +1125,9 @@ describe('playback of several files', () => {
   test('a file that breaks the fixture rules is refused, naming it', async () => {
     const good = await record('/leagues', 'good.json')
     const bad = join(dir, 'bad.json')
-    await writeFile(bad, JSON.stringify(file(entry(statuses(404)))))
+    await writeFile(bad, JSON.stringify(file(entry(statuses(500)))))
     await expect(readSnapshotEntries([good, bad])).rejects.toThrow(
-      `snapshot file ${bad} breaks the fixture rules: status 404`,
+      `snapshot file ${bad} breaks the fixture rules: status 500`,
     )
   })
 

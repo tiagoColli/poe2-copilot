@@ -54,13 +54,19 @@ export class SourceResponseError extends SourceError {
   override name = 'SourceResponseError'
   readonly code = 'POE2_SOURCE_RESPONSE'
   readonly status: number
+  /** The first 1,024 bytes of the response body. Not enumerable, so it stays out of logs and JSON. */
+  declare readonly body: string | undefined
 
-  constructor(fields: SourceErrorFields & { status: number }) {
+  constructor(fields: SourceErrorFields & { status: number; body?: string }) {
     super(
       fields,
       `${fields.source} ${fields.endpoint}: HTTP ${String(fields.status)} for ${fields.url}`,
     )
     this.status = fields.status
+    Object.defineProperty(this, 'body', {
+      value: fields.body,
+      enumerable: false,
+    })
   }
 }
 

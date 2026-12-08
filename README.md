@@ -297,7 +297,7 @@ and `get` never use the cache.
 
 ```ts
 const http = createHttpClient({ config, logger, cache: { store } })
-const { body, fetchedAt } = await http.getCached('ggg', url)
+const { body, fetchedAt } = await http.getCached('poe2db', url)
 ```
 
 - The store is any `HttpCacheStore`. `@poe2/db` has the Postgres one,
