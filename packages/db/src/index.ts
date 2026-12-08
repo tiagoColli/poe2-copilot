@@ -13,6 +13,14 @@ export {
   type UpsertDocResult,
 } from './docs.ts'
 export {
+  GUIDE_LINK_SOURCE,
+  GuideLinkImportError,
+  importGuideLinks,
+  type GuideLinkImportOptions,
+  type GuideLinkImportResult,
+  type GuideLinkOutcome,
+} from './guide-links.ts'
+export {
   ensureGameVersion,
   findGameVersion,
   newestGameVersion,

@@ -36,6 +36,13 @@ export function splitQuestion(query: string): QueryTerm[] {
 /** A tsvector holds at most 1 MB; one oversized `meta` must not fail every search. */
 export const MAX_META_CHARS = 10_000
 
+/** Guide-link `meta` keys left out of the searched text: our assessment. */
+export const UNSEARCHED_META_KEYS = ['relevance', 'risk', 'rank'] as const
+
+const unsearchedKeys = sql.raw(
+  `array[${UNSEARCHED_META_KEYS.map(key => `'${key}'`).join(', ')}]`,
+)
+
 export const RANKING = { versionBoost: 0.1, trusted: 1.1, stale: 0.8 }
 
 export class UnknownGameVersionError extends Error {
@@ -160,7 +167,8 @@ export function chunkHits(q: Queries, filters: SQL): SQL {
 function docHits(q: Queries, filters: SQL): SQL {
   const language = sql`d.language`
   const metaText = sql`(select left(string_agg(v #>> '{}', ' '), ${MAX_META_CHARS})
-    from jsonb_path_query(d.meta, 'strict $.**') v where jsonb_typeof(v) = 'string')`
+    from jsonb_path_query(d.meta - ${unsearchedKeys}, 'strict $.**') v
+    where jsonb_typeof(v) = 'string')`
   const meta = sql`to_tsvector(${textSearchConfig(language)}, coalesce(${metaText}, ''))`
   const hits = (vector: SQL, kindTest: SQL) =>
     sql`select d.id as doc_id, ts_rank(${vector}, ${queryOf(language, q)}, 1) as score
