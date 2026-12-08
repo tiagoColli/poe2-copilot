@@ -10,11 +10,12 @@ import {
   type LogLevel,
 } from './context.ts'
 import { cachedGet } from './cache.ts'
-import { isForbiddenUrl } from './forbidden-url.ts'
+import { deniedHostOf, isForbiddenUrl } from './forbidden-url.ts'
 import { fetchedAtFrom } from './cache-policy.ts'
 import type { HttpCacheStore } from './cache-store.ts'
 import {
   HttpAuthError,
+  HttpDeniedHostError,
   HttpForbiddenUrlError,
   HttpOriginError,
   HttpRequestError,
@@ -128,6 +129,10 @@ function resolveTarget(
   }
   if (isForbiddenUrl(target)) {
     throw new HttpForbiddenUrlError(source)
+  }
+  const denied = deniedHostOf(target)
+  if (denied !== undefined) {
+    throw new HttpDeniedHostError(source, denied)
   }
   const origin = sources[source]?.origin
   if (

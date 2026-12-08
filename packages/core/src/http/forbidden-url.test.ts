@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest'
-import { isForbiddenUrl } from './forbidden-url.ts'
+import {
+  DENIED_HOSTS,
+  deniedHostOf,
+  isDeniedHost,
+  isForbiddenUrl,
+} from './forbidden-url.ts'
 
 describe('isForbiddenUrl', () => {
   test.each([
@@ -37,5 +42,53 @@ describe('isForbiddenUrl', () => {
 
   test('takes a URL object', () => {
     expect(isForbiddenUrl(new URL('https://pathofexile.com/forum'))).toBe(true)
+  })
+})
+
+describe('isDeniedHost', () => {
+  test.each([
+    ['D1', 'https://maxroll.gg/poe2/api/pob', true],
+    ['D2', 'https://MAXROLL.GG./poe2/api/pob', true],
+    ['D3', 'https://www.maxroll.gg/poe2/x', true],
+    ['D4', 'https://poe2.mobalytics.gg/x', true],
+    ['D5', 'https://mobalytics.gg/poe-2/builds/x', true],
+    ['D6', 'https://maxroll.gg:8443/x', true],
+    ['D7', 'https://u:p@maxroll.gg/x', true],
+    ['D8', 'http://maxroll.gg/x', true],
+    ['D9', 'https://maxroll.gg.evil.example/', false],
+    ['D10', 'https://notmaxroll.gg/', false],
+    ['D11', 'https://evil.example/maxroll.gg', false],
+    ['D12', 'https://maxroll.gg@evil.example/x', false],
+    ['D13', 'https://evil.example/?u=https://maxroll.gg/', false],
+    ['D14', 'not a url', false],
+    ['D15', 'https://maxroll.gg../x', true],
+    ['D17', 'https://maxroll%2Egg/x', true],
+    ['D18', 'https://MOBALYTICS.GG/', true],
+    ['D19', 'https://127.0.0.1/', false],
+    ['D20', 'https://gg/', false],
+    ['D21', 'https://maxroll\uFF0Egg/x', true],
+  ])('%s %s → %s', (_id, url, expected) => {
+    expect(isDeniedHost(url)).toBe(expected)
+  })
+
+  test('D16 takes a URL object', () => {
+    expect(isDeniedHost(new URL('https://maxroll.gg/'))).toBe(true)
+  })
+
+  test.each(DENIED_HOSTS)(
+    'each denied host is refused with its subdomains: %s',
+    host => {
+      expect(isDeniedHost(`https://${host}/x`)).toBe(true)
+      expect(isDeniedHost(`https://www.${host}/x`)).toBe(true)
+      expect(isDeniedHost(`https://a.b.${host}/x`)).toBe(true)
+      expect(isDeniedHost(`https://not${host}/x`)).toBe(false)
+      expect(isDeniedHost(`https://${host}.evil.example/x`)).toBe(false)
+    },
+  )
+
+  test('deniedHostOf returns the normalised host', () => {
+    expect(deniedHostOf('https://WWW.Maxroll.GG./x')).toBe('www.maxroll.gg')
+    expect(deniedHostOf('https://evil.example/')).toBeUndefined()
+    expect(deniedHostOf('not a url')).toBeUndefined()
   })
 })

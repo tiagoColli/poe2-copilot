@@ -2,6 +2,7 @@ import {
   createHttpClient,
   createLogger,
   HttpAuthError,
+  HttpDeniedHostError,
   HttpForbiddenUrlError,
   HttpNetworkError,
   HttpOriginError,
@@ -773,6 +774,72 @@ describe('fetchSource: the forum guard', () => {
     const result = await fetchSource(recordingHttp(calls), adapter, 'page', {})
     expect(result.data).toEqual([])
     expect(calls).toEqual([`GET ${GGG}/api/trade2/data/stats`])
+  })
+})
+
+describe('fetchSource: the deny list', () => {
+  const ONE = 'https://one.test'
+  const POB = 'https://maxroll.gg/poe2/api/pob'
+
+  function oneAdapter(url: string) {
+    return defineSource({
+      name: 'onesite',
+      origin: ONE,
+      rateLimit: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
+      cacheTtlMs: 0,
+      endpoints: {
+        page: defineEndpoint({
+          params: z.object({}),
+          url: () => url,
+          response: z.array(z.unknown()),
+        }),
+        post: defineEndpoint({
+          method: 'POST',
+          params: z.object({}),
+          url: () => url,
+          body: () => ({}),
+          response: z.array(z.unknown()),
+        }),
+      },
+    })
+  }
+
+  function recordingHttp(calls: string[]): SourceHttp<'onesite'> {
+    return {
+      getCached: (_source, url) => {
+        calls.push(`GET ${url}`)
+        return Promise.reject(new Error('no GET expected'))
+      },
+      request: (_source, url) => {
+        calls.push(`POST ${url}`)
+        return Promise.reject(new Error('no POST expected'))
+      },
+    }
+  }
+
+  test('A3 an adapter endpoint on maxroll.gg fails before a request', async () => {
+    const calls: string[] = []
+    const error = await failure(
+      fetchSource(recordingHttp(calls), oneAdapter(POB), 'page', {}),
+    )
+    expect(error).toBeInstanceOf(HttpDeniedHostError)
+    expect(error).toMatchObject({
+      code: 'POE2_HTTP_DENIED_HOST',
+      source: 'onesite',
+      host: 'maxroll.gg',
+    })
+    expect((error as Error).message).toContain('onesite page')
+    expect(calls).toEqual([])
+  })
+
+  test('A4 a POST endpoint on maxroll.gg fails before a request', async () => {
+    const calls: string[] = []
+    const error = await failure(
+      fetchSource(recordingHttp(calls), oneAdapter(POB), 'post', {}),
+    )
+    expect(error).toBeInstanceOf(HttpDeniedHostError)
+    expect((error as Error).message).toContain('onesite post')
+    expect(calls).toEqual([])
   })
 })
 

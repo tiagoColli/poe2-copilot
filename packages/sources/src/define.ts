@@ -1,4 +1,9 @@
-import { isSecureUrl, type RuleTuple, type SourceSettings } from '@poe2/core'
+import {
+  isDeniedHost,
+  isSecureUrl,
+  type RuleTuple,
+  type SourceSettings,
+} from '@poe2/core'
 import type { z } from 'zod'
 
 type EndpointBase<P extends z.ZodType, R extends z.ZodType> = {
@@ -112,6 +117,9 @@ function checkOrigin({ name, origin }: SourceAdapter): string {
     throw new Error(
       `${name}: origin must be an origin such as https://example.com`,
     )
+  }
+  if (isDeniedHost(parsed)) {
+    throw new Error(`${name}: origin ${origin} is a links-only site`)
   }
   return origin
 }

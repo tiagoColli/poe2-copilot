@@ -2,6 +2,7 @@ import * as core from '@poe2/core'
 import {
   HttpAuthError,
   HttpClientError,
+  HttpDeniedHostError,
   HttpForbiddenUrlError,
   HttpNetworkError,
   HttpOriginError,
@@ -86,6 +87,7 @@ const notMapped: Record<string, Error> = {
   HttpRequestError: new HttpRequestError('nope', 'nope: unknown HTTP source'),
   HttpOriginError: new HttpOriginError('poe-ninja', 'https://poe.ninja'),
   HttpForbiddenUrlError: new HttpForbiddenUrlError('poe-ninja'),
+  HttpDeniedHostError: new HttpDeniedHostError('poe-ninja', 'maxroll.gg'),
 }
 
 function exportedSubclasses(

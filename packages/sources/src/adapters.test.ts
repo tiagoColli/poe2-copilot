@@ -27,6 +27,28 @@ describe('the adapter list', () => {
     expect(settings[name]?.origin).toBe(adapter.origin)
   })
 
+  function deniedAdapter(origin: string) {
+    return defineSource({ ...adapters[0], name: 'guides', origin })
+  }
+
+  test('A1 sourceSettings refuses an adapter whose origin is a denied host', () => {
+    expect(() => sourceSettings([deniedAdapter('https://maxroll.gg')])).toThrow(
+      'guides: origin https://maxroll.gg is a links-only site',
+    )
+  })
+
+  test('A2 a denied origin with a subdomain is refused', () => {
+    expect(() =>
+      sourceSettings([deniedAdapter('https://www.mobalytics.gg')]),
+    ).toThrow('guides: origin https://www.mobalytics.gg is a links-only site')
+  })
+
+  test('A5 the adapter list check fails when a denied adapter is added', () => {
+    expect(() =>
+      sourceSettings([...adapters, deniedAdapter('https://maxroll.gg')]),
+    ).toThrow('links-only site')
+  })
+
   test('the record list has entries to check', () => {
     expect(recordList.length).toBeGreaterThan(0)
   })

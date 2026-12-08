@@ -1,8 +1,18 @@
 const GGG_HOSTS = ['pathofexile.com', 'pathofexile2.com']
 
+/** Sites we link to but never fetch: their terms or robots.txt forbid it. */
+export const DENIED_HOSTS = ['maxroll.gg', 'mobalytics.gg'] as const
+
+function normalHost(hostname: string): string {
+  return hostname.toLowerCase().replace(/\.+$/, '')
+}
+
+function onHost(host: string, bases: readonly string[]): boolean {
+  return bases.some(base => host === base || host.endsWith(`.${base}`))
+}
+
 function isGggHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.+$/, '')
-  return GGG_HOSTS.some(base => host === base || host.endsWith(`.${base}`))
+  return onHost(normalHost(hostname), GGG_HOSTS)
 }
 
 const ASCII_ESCAPE = /%([0-7][0-9a-f])/gi
@@ -43,4 +53,21 @@ export function isForbiddenUrl(url: URL | string): boolean {
   const parsed = URL.parse(url)
   if (parsed === null || !isGggHost(parsed.hostname)) return false
   return pathSegments(parsed.pathname)[0] === 'forum'
+}
+
+/**
+ * The normalised host when the URL is on a links-only site
+ * (`DENIED_HOSTS`, any subdomain), else `undefined`. Scheme, port, userinfo,
+ * path and query are ignored.
+ */
+export function deniedHostOf(url: URL | string): string | undefined {
+  const parsed = URL.parse(url)
+  if (parsed === null) return undefined
+  const host = normalHost(parsed.hostname)
+  return onHost(host, DENIED_HOSTS) ? host : undefined
+}
+
+/** True for a URL on a links-only site: we link to it, never fetch it. */
+export function isDeniedHost(url: URL | string): boolean {
+  return deniedHostOf(url) !== undefined
 }

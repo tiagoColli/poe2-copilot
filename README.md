@@ -287,7 +287,13 @@ const response = await http.get('trade2', url, { endpoint: 'search' })
   pinned origin, never the refused URL), `HttpForbiddenUrlError` (the URL
   is on the Path of Exile forum, `pathofexile.com/forum` or
   `pathofexile2.com/forum` on any subdomain, which no source may fetch;
-  nothing was sent) and
+  nothing was sent), `HttpDeniedHostError` (`POE2_HTTP_DENIED_HOST`: the
+  URL is on a links-only site, `maxroll.gg` or `mobalytics.gg` on any
+  subdomain, which we link to but never fetch; refused for every source,
+  with or without an origin, before any rate-limit wait or request; the
+  error names the source and the host, never the path or query; the list is
+  `DENIED_HOSTS` in `packages/core/src/http/forbidden-url.ts`; a redirect to
+  such a host is not followed, the client never follows redirects) and
   `HttpRequestError` (invalid URL or unknown source). Other statuses come
   back as a response. `readBody(response, { source, url })` reads a
   `request` body with the same `HttpNetworkError`.

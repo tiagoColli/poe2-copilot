@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isForbiddenUrl } from '@poe2/core'
+import { isDeniedHost, isForbiddenUrl } from '@poe2/core'
 import { snapshotFileProblems } from '@poe2/core/http-snapshots'
 import { replayClient } from '@poe2/sources/testing'
 import { SnapshotAgent } from 'undici'
@@ -183,7 +183,20 @@ describe('committed fixtures', () => {
     expect(isForbiddenUrl(url)).toBe(false)
   })
 
-  test('every adapter endpoint has a record entry, so the forum check covers it', () => {
+  test.each(everyEntry)(
+    'A6 no recorded URL is on a denied host ($file)',
+    entry => {
+      const definition = entry.adapter.endpoints[entry.endpoint]
+      if (definition === undefined) {
+        throw new Error(`no endpoint ${entry.endpoint}`)
+      }
+      const params = replayed.has(entry) ? replayOf(entry).params : entry.params
+      const url = definition.url(definition.params.parse(params))
+      expect(isDeniedHost(url)).toBe(false)
+    },
+  )
+
+  test('every adapter endpoint has a record entry, so the forum and deny-list checks cover it', () => {
     const declared = adapters.flatMap(adapter =>
       Object.keys(adapter.endpoints).map(
         endpoint => `${adapter.name}/${endpoint}`,
