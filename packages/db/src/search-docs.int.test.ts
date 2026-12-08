@@ -329,6 +329,76 @@ describe('searchDocs document level', () => {
     })
   })
 
+  describe('guide-link assessment', () => {
+    function guideLink(title: string, meta: Record<string, unknown>) {
+      return doc(title, {
+        kind: 'guide_link',
+        source: 'guide-links',
+        body: null,
+        meta: { site: 'guides.example.com', guideType: 'build', ...meta },
+      })
+    }
+
+    test('S1 a word only in risk or relevance does not match a guide link', async () => {
+      await withRollback(db, async tx => {
+        await store(tx, guideLink('Route one', { risk: 'high' }))
+        expect(await titles(tx, 'high')).toEqual([])
+      })
+    })
+
+    test('S2 a word only in relevance does not match', async () => {
+      await withRollback(db, async tx => {
+        await store(tx, guideLink('Route two', { relevance: 'medium' }))
+        expect(await titles(tx, 'medium')).toEqual([])
+      })
+    })
+
+    test('S3 a word only in rank does not match', async () => {
+      await withRollback(db, async tx => {
+        await store(tx, guideLink('Route three', { rank: 'Tier S' }))
+        expect(await titles(tx, 'tier')).toEqual([])
+      })
+    })
+
+    test('S4 a word only in note finds the link', async () => {
+      await withRollback(db, async tx => {
+        await store(
+          tx,
+          guideLink('Route four', {
+            note: 'strong zorbax clear speed',
+            risk: 'low',
+          }),
+        )
+        expect(await titles(tx, 'zorbax')).toEqual(['Route four'])
+      })
+    })
+
+    test('S5 the skill finds the link', async () => {
+      await withRollback(db, async tx => {
+        await store(tx, guideLink('Route five', { skill: 'Spark' }))
+        expect(await titles(tx, 'spark')).toEqual(['Route five'])
+      })
+    })
+
+    test('S6 the ascendancy finds the link', async () => {
+      await withRollback(db, async tx => {
+        await store(
+          tx,
+          guideLink('Route six', { ascendancy: 'Gemling Legionnaire' }),
+        )
+        expect(await titles(tx, 'gemling')).toEqual(['Route six'])
+      })
+    })
+
+    test('S7 the site is one word: the full host finds the link, its first part does not', async () => {
+      await withRollback(db, async tx => {
+        await store(tx, guideLink('Route seven', { site: 'maxroll.gg' }))
+        expect(await titles(tx, 'maxroll')).toEqual([])
+        expect(await titles(tx, 'maxroll.gg')).toEqual(['Route seven'])
+      })
+    })
+  })
+
   test('a guide link whose meta would overflow a tsvector does not break the search', async () => {
     const distinctWordsOverOneMegabyte = 150_000
     const notes = Array.from(

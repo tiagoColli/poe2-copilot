@@ -418,6 +418,47 @@ The database refuses a `guide_link` with a body or a summary
 (`docs_guide_link_no_text`) and a `video` with a body (`docs_video_no_body`):
 a video is stored with its summary only.
 
+### Guide links
+
+A guide link is a link to a guide we may read but never store: its URL and
+what a person typed about it, never its text. Lists are parsed by
+`parseGuideLinkList` (`@poe2/core`) and stored by
+**`importGuideLinks(db, list, { status, now?, keepReviewed? })`**, which returns
+`{ inserted, updated, unchanged, promoted, skipped, links }` (`links` holds each URL
+with its outcome).
+
+- Source `guide-links` (`GUIDE_LINK_SOURCE`), kind `guide_link`, key
+  `guideLinkKey(url)`: `https://`, the host in lower case without trailing
+  dots or a leading `www.`, the port when not the default, the path without a
+  trailing `/` (the root stays `/`) and the query; no fragment. So
+  `https://www.example.com/a/` and `https://example.com/a` are one link, and
+  a list that holds both is refused.
+- Columns: `title`, `url` (parsed: host lowercased and in punycode, spaces percent-encoded, no fragment), `author`,
+  `language` `en`, the game version (canonical, `1.0` is `1.0.0`; an unknown
+  version refuses the whole list with `GuideLinkImportError` naming the link),
+  `published_at` null, no body, no summary.
+- `meta`: `site` (the host without `www.`) and each optional field that was
+  given (`class`, `ascendancy`, `skill`, `guideType`, `rank`, `relevance`,
+  `risk`, `note`); an absent field is left out, never `null`. Every string is
+  one line, trimmed and capped (`GUIDE_LINK_CAPS`: note 280, title 200, URL
+  2,048 once percent-encoded, with a host of at most 253). One line means no
+  control, format or invisible character: line and paragraph separators,
+  bidi overrides, zero-width characters (the joiner too, so emoji sequences
+  built with it are refused), byte order marks, soft hyphens and lone
+  surrogates are refused, so a link's `meta` stays under 2,000
+  characters. `guideType` is one of `GUIDE_TYPES`; `relevance` and `risk` are
+  `high`, `medium` or `low`.
+- `fetched_at` is the date the link was first added: a later import keeps it.
+- One transaction: every link is written or none is. Nothing is deleted; a
+  link left out of a later list stays.
+- Status: a new or changed link gets the status passed (`unreviewed` from
+  chat, `reviewed` from a reviewed list file). With `reviewed`, an unchanged
+  link still `unreviewed` is promoted to `reviewed`; a `stale` one stays
+  stale. With `unreviewed`, an unchanged reviewed link stays reviewed.
+- `keepReviewed` (the `import_guide_links` tool): a link already marked
+  `reviewed` is left as it is and counted `skipped` (its version is still checked), so a chat cannot
+  overwrite reviewed metadata; only a reviewed list file replaces it.
+
 ### Searching documents
 
 **`searchDocs(db, { query, kind?, gameVersion?, limit })`** returns
@@ -435,7 +476,10 @@ nothing matches.
 - **Score.** `ts_rank(search, query, 1)` on the best chunk and on the document
   (`docs.search`; a `guide_link` also counts every string value of `meta`, at
   any depth, no numbers and no key names, the first `MAX_META_CHARS` (10,000)
-  characters of them joined). A document's score is the greater of
+  characters of them joined; the top-level keys in `UNSEARCHED_META_KEYS`,
+  `relevance`, `risk` and `rank`, are left out, so a question holding `high`
+  or `tier` does not match every assessed link). `site` is searched as one
+  word: `maxroll.gg` finds a link, `maxroll` alone does not. A document's score is the greater of
   the two. A result carries its best chunk (`headingPath`, `snippet`); a
   document that matched only by title, summary or `meta` has `headingPath: null`.
 - **Boosts**, multiplied into the score and never a filter, in `RANKING`
