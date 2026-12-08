@@ -3,6 +3,8 @@ import {
   alreadyAtMessage,
   closedAgainMessage,
   lateCloseMessage,
+  queuedRunExpiry,
+  queuedTwiceMessage,
   RunLogError,
   ZERO_COUNTS,
   type RunEventInput,
@@ -29,6 +31,8 @@ function settle<T>(fn: () => T): Promise<T> {
 function copy<T>(value: T): T {
   return structuredClone(value)
 }
+
+type ResumeAt = { attempt: number; expiresAt: Date; startedAt: Date }
 
 export type MemoryRunStore = RunStore & {
   /** Every run, oldest first. */
@@ -59,20 +63,54 @@ export function createMemoryRunStore(): MemoryRunStore {
     return Promise.resolve()
   }
 
-  function resume(run: RunRecord, attempt: number, expiresAt: Date): string {
+  function resume(
+    run: RunRecord,
+    { attempt, expiresAt, startedAt }: ResumeAt,
+  ): string {
     if (run.attempt >= attempt) {
       throw new RunLogError(alreadyAtMessage(run.id, run.attempt))
     }
-    Object.assign(run, RESET, { attempt, expiresAt: new Date(expiresAt) })
+    Object.assign(run, RESET, {
+      attempt,
+      expiresAt: new Date(expiresAt),
+      startedAt: new Date(run.attempt === 0 ? startedAt : run.startedAt),
+    })
     return run.id
   }
 
   return {
+    queue: input =>
+      settle(() => {
+        if (find(run => run.jobId === input.jobId)) {
+          throw new RunLogError(queuedTwiceMessage(input.jobId))
+        }
+        const id = randomUUID()
+        runs.set(id, {
+          id,
+          parentRunId: null,
+          jobId: input.jobId,
+          job: input.job,
+          source: input.source,
+          dataset: input.dataset,
+          trigger: input.trigger,
+          startedBy: input.startedBy,
+          params: copy(input.params) ?? {},
+          ...RESET,
+          status: 'queued',
+          attempt: 0,
+          startedAt: new Date(input.startedAt),
+          expiresAt: queuedRunExpiry(input.startedAt),
+          cost: {},
+          runKey: input.runKey,
+        })
+        return id
+      }),
+
     open: input =>
       settle(() => {
         const existing = find(run => run.jobId === input.jobId)
         if (existing) {
-          return resume(existing, input.attempt, input.expiresAt)
+          return resume(existing, input)
         }
         const id = randomUUID()
         runs.set(id, {
@@ -90,6 +128,7 @@ export function createMemoryRunStore(): MemoryRunStore {
           startedAt: new Date(input.startedAt),
           expiresAt: new Date(input.expiresAt),
           cost: {},
+          runKey: null,
         })
         return id
       }),
@@ -104,7 +143,11 @@ export function createMemoryRunStore(): MemoryRunStore {
           run => run.parentRunId === parentId && run.dataset === child.dataset,
         )
         if (existing) {
-          return resume(existing, child.attempt, parent.expiresAt)
+          return resume(existing, {
+            attempt: child.attempt,
+            expiresAt: parent.expiresAt,
+            startedAt: child.startedAt,
+          })
         }
         const id = randomUUID()
         runs.set(id, {
@@ -122,6 +165,7 @@ export function createMemoryRunStore(): MemoryRunStore {
           startedAt: new Date(child.startedAt),
           expiresAt: new Date(parent.expiresAt),
           cost: {},
+          runKey: null,
         })
         return id
       }),

@@ -32,6 +32,10 @@ export type RunOpen = {
   expiresAt: Date
 }
 
+export type RunQueue = Omit<RunOpen, 'attempt' | 'expiresAt'> & {
+  runKey: string | null
+}
+
 export type ChildOpen = {
   dataset: string
   attempt: number
@@ -40,7 +44,7 @@ export type ChildOpen = {
 
 export type RunClose = {
   attempt: number
-  status: Exclude<RunStatus, 'running'>
+  status: Exclude<RunStatus, 'running' | 'queued'>
   finishedAt: Date
   counts: RunCounts
   sourceVersion: string | null
@@ -75,6 +79,7 @@ export type RunRecord = RunCounts & {
   rawHash: string | null
   cost: Record<string, number>
   error: unknown
+  runKey: string | null
 }
 
 export type RunEventRecord = {
@@ -90,7 +95,9 @@ export type RunEventRecord = {
 export type StoredRun = { run: RunRecord; events: RunEventRecord[] }
 
 export type RunStore = {
-  /** Opens the run of a pg-boss job, or resumes it for a later attempt; returns its id. */
+  /** Writes the run of a pg-boss job no worker has taken yet; returns its id. */
+  queue(run: RunQueue): Promise<string>
+  /** Opens the run of a pg-boss job, takes over its queued run, or resumes it for a later attempt; returns its id. */
   open(run: RunOpen): Promise<string>
   /** Opens the dataset child of a run, or resumes it for a later attempt; returns its id. */
   openChild(parentId: string, child: ChildOpen): Promise<string>
@@ -100,6 +107,16 @@ export type RunStore = {
   /** Adds to the run and, for a child, to its parent. */
   addCost(runId: string, cost: Readonly<Record<string, number>>): Promise<void>
   get(runId: string): Promise<StoredRun | undefined>
+}
+
+export const QUEUED_RUN_TTL_SECONDS = 1_209_600
+
+export function queuedRunExpiry(startedAt: Date): Date {
+  return new Date(startedAt.getTime() + QUEUED_RUN_TTL_SECONDS * 1000)
+}
+
+export function queuedTwiceMessage(jobId: string): string {
+  return `run for job ${jobId} already exists`
 }
 
 export const ZERO_COUNTS: Readonly<RunCounts> = {
@@ -157,6 +174,7 @@ export const runColumns = {
   rawHash: ingestRuns.rawHash,
   cost: ingestRuns.cost,
   error: ingestRuns.error,
+  runKey: ingestRuns.runKey,
 }
 
 export const eventColumns = {
@@ -199,6 +217,24 @@ export function createRunStore(db: Db): RunStore {
   }
 
   return {
+    async queue(run) {
+      const [row] = await db
+        .insert(ingestRuns)
+        .values({
+          ...run,
+          params: run.params ?? {},
+          status: 'queued',
+          attempt: 0,
+          expiresAt: queuedRunExpiry(run.startedAt),
+        })
+        .onConflictDoNothing({ target: ingestRuns.jobId })
+        .returning({ id: ingestRuns.id })
+      if (row === undefined) {
+        throw new RunLogError(queuedTwiceMessage(run.jobId))
+      }
+      return row.id
+    },
+
     async open(run) {
       const [row] = await db
         .insert(ingestRuns)
@@ -208,6 +244,7 @@ export function createRunStore(db: Db): RunStore {
           set: {
             attempt: sql`excluded.attempt`,
             status: 'running',
+            startedAt: sql`case when ${ingestRuns.attempt} = 0 then excluded.started_at else ${ingestRuns.startedAt} end`,
             expiresAt: sql`excluded.expires_at`,
             finishedAt: null,
             error: sql`null`,

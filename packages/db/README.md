@@ -425,14 +425,21 @@ The run log is two tables:
   `cli`, `tool`), who started it, the params, the status, the attempt, when it
   started, finished and expires, the counts (`fetched`, `upserted`, `deleted`,
   `skipped`), the source version label, the raw hash, the cost and the error.
-  A retry of the same job resumes its row. `source` and `dataset` are null or
-  non-empty.
+  A retry of the same job resumes its row. `source`, `dataset` and `run_key`
+  are null or non-empty. `run_key` is the sha256 of what a parameterized
+  job works on (a video id, a URL), so two starts of it on different inputs are
+  two runs, and the key itself is never stored.
 - `ingest_events`: the steps of a run, by time.
 
-Stored statuses are `running`, `succeeded`, `failed` and `expired`.
-`abandoned` is never stored: a `running` run whose `expires_at` has passed is
-shown as `abandoned` (its process died). The queries compute it from the `now`
-you pass:
+Stored statuses are `queued`, `running`, `succeeded`, `failed` and `expired`.
+A job started on demand gets a `queued` row (attempt 0) before any worker
+takes it; the worker's first attempt takes that row over and sets its
+`started_at`. A queued row expires with pg-boss's retention
+(`QUEUED_RUN_TTL_SECONDS`, 14 days).
+`abandoned` is never stored: a `running` or `queued` run whose `expires_at`
+has passed is shown as `abandoned` (its process died, or no worker ever took
+it) and counts as a failure in `runHealth`. The queries compute it from the
+`now` you pass:
 
 ```ts
 import { getRun, runHealth, runsBetween } from '@poe2/db'
@@ -441,13 +448,31 @@ const now = new Date()
 await runHealth(db, { now, job: 'noop' }) // last run, last success, failures in a row
 await runsBetween(db, { from, to, now, status: 'failed' }) // newest first
 await getRun(db, id, now) // the run, its events and its child runs
+await getRun(db, id, now, { eventLimit: 50 }) // only the newest 50 events; eventCount has them all
 ```
 
 `createRunStore(db)` writes the rows. It stores what it is given and redacts
 nothing: pass params, event data, messages and errors through a `Redactor`
 from `@poe2/core` first. Unit tests use the memory store from
 `@poe2/db/run-store-testing`; both pass the suite in
-`@poe2/db/run-store-contract`.
+`@poe2/db/run-store-contract`. `store.queue(run)` writes a `queued` row and
+refuses a pg-boss job id that already has one.
+
+`findActiveRun(db, { key, now, bossSchema })` answers "is this job already
+queued or running?". It looks at top-level runs with the same source,
+dataset and `run_key` (the job name when the job has neither source nor
+dataset) that are not `succeeded`, and keeps one that pg-boss still holds
+(`created`, `retry` or `active`) or that is `running` and not past
+`expires_at`; the newest wins. It joins `<bossSchema>.job`, so pg-boss stays
+pinned to a version whose job table has that shape (a test fails when its
+`job_state` values change). `isJobLive(db, { name, jobId, bossSchema })` asks
+the same of one pg-boss job.
+
+`withClientTransaction(pool, ({ db, executor }) => …)` runs one transaction on
+one pooled client, with a Drizzle `db` and a pg-boss `executor` over the same
+connection, so a row and a pg-boss job commit or roll back together. A
+connection error while the client is held drops the client instead of
+crashing the process.
 
 `EVENT_RETENTION_DAYS` (30) is how long events are meant to be kept;
 `purgeRunEvents(db, before)` deletes the events older than `before`. Runs are

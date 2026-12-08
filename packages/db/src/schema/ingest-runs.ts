@@ -15,6 +15,7 @@ import { id, timestamps } from '../columns.ts'
 
 export const RUN_TRIGGERS = ['cron', 'admin', 'cli', 'tool'] as const
 export const RUN_STATUSES = [
+  'queued',
   'running',
   'succeeded',
   'failed',
@@ -55,6 +56,7 @@ export const ingestRuns = pgTable(
     rawHash: text(),
     cost: jsonb().$type<Record<string, number>>().notNull().default({}),
     error: jsonb().$type<unknown>(),
+    runKey: text(),
     ...timestamps,
   },
   t => [
@@ -67,10 +69,19 @@ export const ingestRuns = pgTable(
       t.id.desc(),
     ),
     index().on(t.startedAt),
+    index('ingest_runs_open_index')
+      .on(
+        sql`coalesce(${t.source}, '')`,
+        sql`coalesce(${t.dataset}, '')`,
+        t.job,
+        sql`coalesce(${t.runKey}, '')`,
+      )
+      .where(sql`${t.parentRunId} is null and ${t.status} <> 'succeeded'`),
     check('ingest_runs_trigger_check', oneOf(t.trigger, RUN_TRIGGERS)),
     check('ingest_runs_status_check', oneOf(t.status, RUN_STATUSES)),
     check('ingest_runs_source_check', sql`${t.source} <> ''`),
     check('ingest_runs_dataset_check', sql`${t.dataset} <> ''`),
+    check('ingest_runs_run_key_check', sql`${t.runKey} <> ''`),
     check(
       'ingest_runs_child_dataset_check',
       sql`${t.parentRunId} is null or ${t.dataset} is not null`,
