@@ -1,0 +1,191 @@
+import { describe, expect, test } from 'vitest'
+import type { ItemProperty, ParsedItem } from '../item-text/types.ts'
+import { itemPropertyValues, pairProperties } from './properties.ts'
+import { fixtureItem } from './test-items.ts'
+
+const rows = (name: string) => itemPropertyValues(fixtureItem(name))
+const row = (name: string, key: string) =>
+  rows(name).find(candidate => candidate.key === key)
+const pair = (first: string, second: string) =>
+  pairProperties(rows(first), rows(second))
+
+function withProperties(properties: readonly ItemProperty[]): ParsedItem {
+  return { ...fixtureItem('0.5.5/rare-ring-crafted.advanced'), properties }
+}
+
+describe('itemPropertyValues', () => {
+  test('a single-element damage line is one row keyed by its tag', () => {
+    expect(row('ee2/bow-three-augments.advanced', 'fire')?.value).toEqual({
+      min: 47,
+      max: 92,
+      average: 69.5,
+    })
+  })
+
+  test('an elemental damage line gives one row per tag, in order', () => {
+    const found = rows('ee2/rare-item.advanced')
+    expect(found.map(candidate => candidate.key)).toEqual([
+      'Physical Damage',
+      'fire',
+      'cold',
+      'lightning',
+      'Critical Hit Chance',
+      'Attacks per Second',
+    ])
+    expect(found[1]?.value).toEqual({ min: 27, max: 36, average: 31.5 })
+  })
+
+  test('physical damage is a range and attacks per second a number', () => {
+    expect(
+      row('0.5.5/unique-spear.advanced', 'Physical Damage')?.value,
+    ).toEqual({
+      min: 26,
+      max: 34,
+      average: 30,
+    })
+    expect(
+      row('0.5.5/unique-spear.advanced', 'Attacks per Second')?.value,
+    ).toBe(1.39)
+  })
+
+  test('damage without attacks per second is still a range row', () => {
+    expect(
+      row('0.5.5/unique-gloves-original-values.advanced', 'Physical Damage')
+        ?.value,
+    ).toEqual({ min: 242, max: 304, average: 273 })
+  })
+
+  test('a property with no parts and no name is keyed by its text with a null value', () => {
+    const found = itemPropertyValues(
+      withProperties([{ text: 'Odd line', augmented: false, parts: [] }]),
+    )
+    expect(found).toEqual([
+      { key: 'Odd line', name: null, texts: ['Odd line'], value: null },
+    ])
+  })
+
+  test('an elemental damage line with an untagged part is one null row', () => {
+    const found = itemPropertyValues(
+      withProperties([
+        {
+          text: 'Elemental Damage: 1-2 (fire), 3-4',
+          name: 'Elemental Damage',
+          augmented: false,
+          parts: [
+            { min: 1, max: 2, tag: 'fire' },
+            { min: 3, max: 4 },
+          ],
+        },
+      ]),
+    )
+    expect(found.map(candidate => [candidate.key, candidate.value])).toEqual([
+      ['Elemental Damage', null],
+    ])
+  })
+
+  test('two rows with one key on one item are summed and list both texts', () => {
+    const found = itemPropertyValues(
+      withProperties([
+        {
+          text: 'Fire Damage: 10-20 (fire)',
+          name: 'Fire Damage',
+          augmented: false,
+          parts: [{ min: 10, max: 20, tag: 'fire' }],
+        },
+        {
+          text: 'Elemental Damage: 5-6 (fire)',
+          name: 'Elemental Damage',
+          augmented: false,
+          parts: [{ min: 5, max: 6, tag: 'fire' }],
+        },
+      ]),
+    )
+    expect(found).toEqual([
+      {
+        key: 'fire',
+        name: 'Fire Damage',
+        texts: ['Fire Damage: 10-20 (fire)', 'Elemental Damage: 5-6 (fire)'],
+        value: { min: 15, max: 26, average: 20.5 },
+      },
+    ])
+  })
+
+  test('the input is not mutated', () => {
+    const item = fixtureItem('ee2/rare-item.advanced')
+    const copy = structuredClone(item)
+    itemPropertyValues(item)
+    expect(item).toEqual(copy)
+  })
+})
+
+describe('pairProperties', () => {
+  test('fire damage in one element pairs with the same tag of several', () => {
+    const pairs = pair(
+      'ee2/bow-three-augments.advanced',
+      'ee2/rare-item.advanced',
+    )
+    const fire = pairs.both.find(candidate => candidate.key === 'fire')
+    expect(fire?.difference).toEqual({ min: -20, max: -56, average: -38 })
+    expect(pairs.onlySecond.map(candidate => candidate.key)).toEqual([
+      'cold',
+      'lightning',
+    ])
+  })
+
+  test('physical damage ranges are paired with a range difference', () => {
+    const pairs = pair(
+      'ee2/bow-three-augments.advanced',
+      'ee2/rare-item.advanced',
+    )
+    const physical = pairs.both.find(
+      candidate => candidate.key === 'Physical Damage',
+    )
+    expect(physical?.difference).toEqual({
+      min: -252,
+      max: -473,
+      average: -362.5,
+    })
+  })
+
+  test('attacks per second differ by exactly -0.07', () => {
+    const pairs = pair(
+      'ee2/bow-three-augments.advanced',
+      'ee2/rare-item.advanced',
+    )
+    expect(
+      pairs.both.find(candidate => candidate.key === 'Attacks per Second')
+        ?.difference,
+    ).toBe(-0.07)
+  })
+
+  test('armour on one item is only-first, evasion rating is paired', () => {
+    const pairs = pair(
+      '0.5.5/rare-body-armour.advanced',
+      '0.5.5/rare-body-armour-corruption-enhancement.advanced',
+    )
+    expect(pairs.onlyFirst.map(candidate => candidate.key)).toContain('Armour')
+    expect(
+      pairs.both.find(candidate => candidate.key === 'Evasion Rating')
+        ?.difference,
+    ).toBe(1446)
+  })
+
+  test('energy shield differs by 204', () => {
+    const pairs = pair(
+      '0.5.5/rare-gloves-desecrated-corrupted.advanced',
+      '0.5.5/rare-boots-fractured.advanced',
+    )
+    expect(
+      pairs.both.find(candidate => candidate.key === 'Energy Shield')
+        ?.difference,
+    ).toBe(204)
+  })
+
+  test('two null rows with one text pair with a null difference', () => {
+    const odd = itemPropertyValues(
+      withProperties([{ text: 'Odd line', augmented: false, parts: [] }]),
+    )
+    const pairs = pairProperties(odd, odd)
+    expect(pairs.both.map(candidate => candidate.difference)).toEqual([null])
+  })
+})

@@ -79,6 +79,9 @@ const BACKFILL_PATTERN = {
 const ITEM_TEXT_MESSAGE =
   'The item text parser is pure: import only from its own folder, no I/O, clock or randomness.'
 
+const ITEM_COMPARE_MESSAGE =
+  'The item comparison is pure: import only from its own folder and the item-text types, no I/O, clock or randomness.'
+
 const PRICE_ESTIMATE_MESSAGE =
   'The price estimator is pure: import only from its own folder and the trade types, no I/O, clock or randomness.'
 
@@ -253,6 +256,14 @@ export default defineConfig(
     files: ['packages/core/src/item-text/**'],
     ignores: ['**/*.test.ts', '**/test-*.ts'],
     rules: pureRules('^(?!\\./)', ITEM_TEXT_MESSAGE),
+  },
+  {
+    files: ['packages/core/src/item-compare/**'],
+    ignores: ['**/*.test.ts', '**/test-*.ts'],
+    rules: pureRules(
+      '^(?!(?:\\./[\\w-]+\\.ts|\\.\\./item-text/types\\.ts)$)',
+      ITEM_COMPARE_MESSAGE,
+    ),
   },
   {
     files: ['packages/core/src/price-estimate/**'],
