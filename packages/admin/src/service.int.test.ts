@@ -65,8 +65,16 @@ const fixture = defineJob({
   dataset: 'fixture',
   handler: () => null,
 })
+const noRunLog = defineJob({
+  name: `svc-no-run-log-${suffix}`,
+  description: 'a job that cannot be started on demand',
+  data: z.object({}),
+  runLog: false,
+  handler: () => null,
+})
 const jobs = createJobList([
   fixture,
+  noRunLog,
   patchNotesPaste,
   setGameVersionJob,
   setLeagueStartJob,
@@ -464,6 +472,7 @@ describe('admin service', () => {
         [fixture.name, null],
       ]),
     )
+    expect(listed.map(job => job.name)).not.toContain(noRunLog.name)
     expect(
       listed.every(job => job.onDemand && 'properties' in job.params),
     ).toBe(true)

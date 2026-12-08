@@ -118,6 +118,7 @@ export function createAdminService({
     jobs: () =>
       control
         .list()
+        .filter(job => job.onDemand)
         .map(job => ({ ...job, form: forms.byJob(job.name)?.id ?? null })),
 
     forms: () => forms.list(),
