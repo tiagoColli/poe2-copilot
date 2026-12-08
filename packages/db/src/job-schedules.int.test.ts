@@ -21,9 +21,6 @@ const url = testDatabaseUrl()
 const handle = createTestDb(testConfig())
 const { db } = handle
 const bossSchema = randomName('pgboss_sched')
-const T = new Date('2026-12-07T12:00:00.000Z')
-const ago = (ms: number) => new Date(T.getTime() - ms)
-
 beforeAll(async () => {
   await installJobSchema(url, bossSchema)
 })
@@ -40,90 +37,83 @@ beforeEach(async () => {
 type InstanceRow = {
   schedule: boolean
   seconds: number
-  heartbeat: Date
-  stopped: Date | null
+  heartbeatAgoMs: number
+  stoppedAgoMs: number | null
 }
 
-async function addInstance(row: InstanceRow): Promise<void> {
-  await db.execute(sql`
+async function addInstance(row: InstanceRow): Promise<Date> {
+  const clock = sql`${sql.identifier(bossSchema)}.job_now()`
+  const stopped =
+    row.stoppedAgoMs === null
+      ? sql`null`
+      : sql`${clock} - make_interval(secs => ${row.stoppedAgoMs / 1000})`
+  const result = await db.execute<{ heartbeat_on: Date | string }>(sql`
     insert into ${sql.identifier(bossSchema)}.instance
       (id, host, pid, version, node_version, heartbeat_seconds, supervise,
        schedule, migrate, persist_queue_stats, persist_warnings,
        heartbeat_on, stopped_on)
     values (${randomUUID()}::uuid, 'h', 1, 'v', 'n', ${row.seconds}, false,
        ${row.schedule}, false, false, false,
-       ${row.heartbeat}::timestamptz, ${row.stopped}::timestamptz)`)
+       ${clock} - make_interval(secs => ${row.heartbeatAgoMs / 1000}), ${stopped})
+    returning heartbeat_on`)
+  return new Date(result.rows[0]?.heartbeat_on ?? Number.NaN)
 }
 
 const live = (
-  heartbeat: Date,
-  stopped: Date | null = null,
+  heartbeatAgoMs: number,
+  stoppedAgoMs: number | null = null,
   overrides: Partial<InstanceRow> = {},
 ): InstanceRow => ({
   schedule: true,
   seconds: 30,
-  heartbeat,
-  stopped,
+  heartbeatAgoMs,
+  stoppedAgoMs,
   ...overrides,
 })
 
+const state = () => schedulerState(db, { bossSchema })
+
 describe('schedulerState', () => {
   test('S1: no instance is not alive and has no heartbeat', async () => {
-    expect(await schedulerState(db, { bossSchema, now: T })).toEqual({
-      alive: false,
-      lastHeartbeat: null,
-    })
+    expect(await state()).toEqual({ alive: false, lastHeartbeat: null })
   })
 
-  test('S2: a scheduling instance with a heartbeat within twice its interval is alive', async () => {
-    await addInstance(live(ago(10_000)))
-    expect(await schedulerState(db, { bossSchema, now: T })).toEqual({
-      alive: true,
-      lastHeartbeat: ago(10_000),
-    })
+  test('S2: a scheduling instance with a heartbeat within its interval is alive', async () => {
+    const heartbeat = await addInstance(live(10_000))
+    expect(await state()).toEqual({ alive: true, lastHeartbeat: heartbeat })
   })
 
-  test('S3: the boundary at twice the interval is inclusive', async () => {
-    await addInstance(live(ago(60_000)))
-    expect((await schedulerState(db, { bossSchema, now: T })).alive).toBe(true)
+  test('S3: alive up to three intervals by the database clock, as pg-boss counts it', async () => {
+    await addInstance(live(75_000))
+    expect((await state()).alive).toBe(true)
     await db.execute(sql`delete from ${sql.identifier(bossSchema)}.instance`)
-    await addInstance(live(ago(60_001)))
-    expect((await schedulerState(db, { bossSchema, now: T })).alive).toBe(false)
+    await addInstance(live(89_000))
+    expect((await state()).alive).toBe(true)
+    await db.execute(sql`delete from ${sql.identifier(bossSchema)}.instance`)
+    await addInstance(live(91_000))
+    expect((await state()).alive).toBe(false)
   })
 
   test('S4: an instance that does not schedule is ignored', async () => {
-    await addInstance(live(ago(1_000), null, { schedule: false }))
-    expect(await schedulerState(db, { bossSchema, now: T })).toEqual({
-      alive: false,
-      lastHeartbeat: null,
-    })
+    await addInstance(live(1_000, null, { schedule: false }))
+    expect(await state()).toEqual({ alive: false, lastHeartbeat: null })
   })
 
   test('S5: a crashed instance (stopped_on null, old heartbeat) is not alive', async () => {
-    const day = 24 * 60 * 60 * 1000
-    await addInstance(live(ago(day)))
-    expect(await schedulerState(db, { bossSchema, now: T })).toEqual({
-      alive: false,
-      lastHeartbeat: ago(day),
-    })
+    const heartbeat = await addInstance(live(24 * 60 * 60 * 1000))
+    expect(await state()).toEqual({ alive: false, lastHeartbeat: heartbeat })
   })
 
   test('S6: a stopped instance with a fresh heartbeat is not alive', async () => {
-    await addInstance(live(ago(5_000), ago(1_000)))
-    expect(await schedulerState(db, { bossSchema, now: T })).toEqual({
-      alive: false,
-      lastHeartbeat: ago(5_000),
-    })
+    const heartbeat = await addInstance(live(5_000, 1_000))
+    expect(await state()).toEqual({ alive: false, lastHeartbeat: heartbeat })
   })
 
   test('S7: one live instance among stale ones is alive, with the newest heartbeat', async () => {
-    await addInstance(live(ago(3_600_000)))
-    await addInstance(live(ago(5_000)))
-    await addInstance(live(ago(24 * 3_600_000)))
-    expect(await schedulerState(db, { bossSchema, now: T })).toEqual({
-      alive: true,
-      lastHeartbeat: ago(5_000),
-    })
+    await addInstance(live(3_600_000))
+    const newest = await addInstance(live(5_000))
+    await addInstance(live(24 * 3_600_000))
+    expect(await state()).toEqual({ alive: true, lastHeartbeat: newest })
   })
 
   test('S8: a real PgBoss started with schedule: true is alive, and stopped is not', async () => {
@@ -137,13 +127,13 @@ describe('schedulerState', () => {
     boss.on('error', () => undefined)
     await boss.start()
     try {
-      const running = await schedulerState(db, { bossSchema, now: new Date() })
+      const running = await state()
       expect(running.alive).toBe(true)
       expect(running.lastHeartbeat).toBeInstanceOf(Date)
     } finally {
       await boss.stop({ graceful: false })
     }
-    const stopped = await schedulerState(db, { bossSchema, now: new Date() })
+    const stopped = await state()
     expect(stopped.alive).toBe(false)
     expect(stopped.lastHeartbeat).toBeInstanceOf(Date)
   })

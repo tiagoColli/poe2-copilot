@@ -69,7 +69,8 @@ describe('parseRunsQuery', () => {
     },
   )
 
-  test('R7: limit=500 is accepted', () => {
+  test('R7: limit=1 and limit=500 are accepted', () => {
+    expect(parse('limit=1')).toMatchObject({ limit: 1 })
     expect(parse('limit=500')).toMatchObject({ limit: 500 })
   })
 
@@ -96,9 +97,30 @@ describe('parseRunsQuery', () => {
     expect(parse('includeChildren=true')).toMatchObject({
       includeChildren: true,
     })
+    expect(parse('includeChildren=false')).toMatchObject({
+      includeChildren: false,
+    })
     expect(issues('includeChildren=yes')[0]).toMatchObject({
       field: 'includeChildren',
     })
+  })
+
+  test('an empty job is an issue, not every job', () => {
+    expect(issues('job=')).toEqual([
+      { field: 'job', message: 'job must not be empty' },
+    ])
+  })
+
+  test('a to that is not a date is an issue naming to', () => {
+    expect(issues('to=yesterday')).toEqual([
+      expect.objectContaining({ field: 'to' }),
+    ])
+  })
+
+  test('a from in the future with no to is after now and refused', () => {
+    expect(issues('from=2026-12-08')).toEqual([
+      { field: 'from', message: 'from must be before to' },
+    ])
   })
 
   test('R12: only to gives the week before it', () => {

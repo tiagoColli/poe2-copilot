@@ -1,5 +1,5 @@
 import type { RunHealth, RunView } from '@poe2/db'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { buildHealth, type HealthInput } from './health.ts'
 
 const NOW = new Date('2026-12-07T12:00:00Z')
@@ -90,14 +90,24 @@ describe('buildHealth', () => {
   })
 
   test('G2: a registered schedule gives the next run from the preview', () => {
-    const [row] = build({
-      jobs: [job('noop', '0 * * * *')],
-      schedules: [
-        { name: 'noop', key: '', cron: '0 * * * *', timezone: 'UTC' },
-      ],
-    })
-    expect(row).toMatchObject({
+    const nextRun = vi.fn(() => ({ nextRun: NEXT, scheduleError: null }))
+    const registered = {
+      name: 'noop',
+      key: '',
       cron: '0 * * * *',
+      timezone: 'Europe/Paris',
+    }
+    const [row] = build({
+      jobs: [job('noop', '5 * * * *')],
+      schedules: [
+        { ...registered, key: 'other', cron: '9 * * * *' },
+        registered,
+      ],
+      nextRun,
+    })
+    expect(nextRun).toHaveBeenCalledExactlyOnceWith(registered, NOW)
+    expect(row).toMatchObject({
+      cron: '5 * * * *',
       scheduled: true,
       nextRun: NEXT,
     })
@@ -132,7 +142,9 @@ describe('buildHealth', () => {
   })
 
   test('G5: each run-log key of a job is its own row, with the job’s next run', () => {
+    const nextRun = vi.fn(() => ({ nextRun: NEXT, scheduleError: null }))
     const rows = build({
+      nextRun,
       jobs: [job('patch-notes', '17 * * * *')],
       runs: [
         health({
@@ -149,6 +161,10 @@ describe('buildHealth', () => {
     })
     expect(rows).toHaveLength(3)
     expect(rows.every(row => row.nextRun === NEXT && row.scheduled)).toBe(true)
+    expect(nextRun).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'patch-notes', cron: '17 * * * *' }),
+      NOW,
+    )
   })
 
   test('G6: a run-log key of a job no longer listed is not known and has no description', () => {

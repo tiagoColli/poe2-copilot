@@ -9,6 +9,8 @@ export type RegisteredSchedule = {
   timezone: string | null
 }
 
+const INSTANCE_QUIET_BEATS = 3
+
 export type SchedulerState = {
   alive: boolean
   lastHeartbeat: Date | null
@@ -27,14 +29,16 @@ export async function registeredSchedules(
 }
 
 /**
- * Whether an instance that schedules is running: a row with `schedule = true`,
- * not stopped, whose heartbeat is at most twice its interval old. A crashed
- * instance keeps `stopped_on` null, so the heartbeat decides.
+ * Whether an instance that schedules is running, by pg-boss's own rule: a row
+ * with `schedule = true`, not stopped, whose heartbeat is at most three
+ * intervals old on the database clock. A crashed instance keeps `stopped_on`
+ * null, so the heartbeat decides.
  */
 export async function schedulerState(
   db: Db,
-  { bossSchema, now }: { bossSchema: string; now: Date },
+  { bossSchema }: { bossSchema: string },
 ): Promise<SchedulerState> {
+  const schema = sql.identifier(bossSchema)
   const result = await db.execute<{
     alive: boolean | null
     last_heartbeat: Date | string | null
@@ -42,10 +46,11 @@ export async function schedulerState(
     select
       coalesce(bool_or(
         stopped_on is null
-        and heartbeat_on >= ${now}::timestamptz - make_interval(secs => 2 * heartbeat_seconds)
+        and heartbeat_on >= ${schema}.job_now()
+          - make_interval(secs => ${INSTANCE_QUIET_BEATS} * heartbeat_seconds)
       ), false) as alive,
       max(heartbeat_on) as last_heartbeat
-    from ${sql.identifier(bossSchema)}.instance
+    from ${schema}.instance
     where schedule`)
   const [row] = result.rows
   return {
