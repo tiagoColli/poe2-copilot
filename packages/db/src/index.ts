@@ -114,6 +114,17 @@ export {
   type StoredRun,
 } from './run-store.ts'
 export {
+  bridgedMods,
+  rebuildStatBridge,
+  statBridgeReport,
+  type BridgedMod,
+  type BridgedMods,
+  type BridgedModsQuery,
+  type BridgedStat,
+  type RebuildStatBridgeResult,
+  type StoredBridgeReport,
+} from './stat-bridge.ts'
+export {
   searchDocs,
   SearchFailedError,
   UnknownGameVersionError,
@@ -152,6 +163,7 @@ export {
   refTradeStats,
   refUniques,
   RUN_STATUSES,
+  statBridge,
   RUN_TRIGGERS,
   type EventLevel,
   type RunStatus,
