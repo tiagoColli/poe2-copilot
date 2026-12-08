@@ -7,6 +7,9 @@ import {
 } from '@poe2/core'
 import { createMemoryHttpCacheStore } from '@poe2/core/http-cache-testing'
 import { capture, type Capture } from '@poe2/core/testing'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { MockAgent } from 'undici'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
@@ -14,6 +17,7 @@ import { adapters, type SourceName } from './adapters.ts'
 import { sourceSettings } from './define.ts'
 import { SourceResponseError, SourceSchemaError } from './errors.ts'
 import { fetchSource } from './fetch.ts'
+import { fixturePath } from './fixtures.ts'
 import {
   currentHour,
   exchangeHourResponse,
@@ -33,7 +37,11 @@ import {
   PROBED_HOUR,
   rawHour,
   rawMarket,
+  RECORDED_HOUR,
+  RECORDED_NOT_PUBLISHED,
+  recordedFixture,
 } from './test-ggg-hour.ts'
+import { replayClient, type ReplayClient } from './test-replay.ts'
 
 function issuePaths(body: unknown): PropertyKey[][] {
   const result = exchangeHourResponse.safeParse(body)
@@ -739,7 +747,8 @@ describe('ggg usage policy', () => {
 })
 
 describe('a full-size hour', () => {
-  const SEED = Buffer.from(hourBody(TWO_LEAGUES, LAST + 3600))
+  const recorded = recordedFixture(RECORDED_HOUR)
+  const SEED = recorded.body
 
   test('a 1,900-market hour of about 1.5 MB built from the fixture is validated and stored by the memory cache', async () => {
     const body = fullSizeHour(SEED)
@@ -747,11 +756,13 @@ describe('a full-size hour', () => {
     expect(body.byteLength).toBeLessThanOrEqual(5 * 1024 * 1024)
     reply(LAST, 200, body.toString('utf8'))
     const sources = sourcesOf()
-    const result = await read(sources, LAST)
+    const result = await read(sources, LAST, recorded.leagues)
     expect(result).toMatchObject({ status: 'published', cache: 'miss' })
     if (result.status !== 'published') throw new Error('not published')
     expect(result.markets).toHaveLength(1900)
-    expect(await read(sources, LAST)).toMatchObject({ cache: 'hit' })
+    expect(await read(sources, LAST, recorded.leagues)).toMatchObject({
+      cache: 'hit',
+    })
     expect(dispatched).toHaveLength(1)
   })
 
@@ -801,5 +812,160 @@ describe('ggg registration', () => {
     published(LAST)
     expect(await read(sources, LAST)).toMatchObject({ status: 'published' })
     await client.close()
+  })
+})
+
+describe('ggg recorded fixtures', () => {
+  const hour = recordedFixture(RECORDED_HOUR)
+  const missing = recordedFixture(RECORDED_NOT_PUBLISHED)
+  let open: ReplayClient<'ggg'>[]
+  let dir: string
+
+  beforeEach(async () => {
+    open = []
+    dir = await mkdtemp(join(tmpdir(), 'poe2-ggg-'))
+  })
+
+  afterEach(async () => {
+    for (const client of open) await client.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  async function replayed(file: string) {
+    const client = await replayClient(file, { adapters: [ggg] })
+    open.push(client)
+    return createSources(client.http)
+  }
+
+  function readRecorded(
+    sources: Sources<'ggg'>,
+    fixture: ReturnType<typeof recordedFixture>,
+    leagues = fixture.leagues.length > 0 ? fixture.leagues : ['Standard'],
+  ) {
+    return fetchExchangeHour(
+      sources,
+      { hour: fixture.hour, leagues },
+      { now: () => fixture.recordedAt.getTime() },
+    )
+  }
+
+  async function withBody(
+    file: string,
+    edit: (body: Record<string, unknown>) => unknown,
+  ): Promise<string> {
+    const stored = JSON.parse(await readFile(fixturePath(file), 'utf8')) as {
+      snapshot: { responses: { body: string }[] }
+    }[]
+    const response = stored[0]?.snapshot.responses[0]
+    if (response === undefined) throw new Error('no recorded response')
+    const body = JSON.parse(
+      Buffer.from(response.body, 'base64').toString('utf8'),
+    ) as Record<string, unknown>
+    response.body = Buffer.from(JSON.stringify(edit(body))).toString('base64')
+    const target = join(dir, 'edited.json')
+    await writeFile(target, JSON.stringify(stored))
+    return target
+  }
+
+  test('the recorded hour replays as published with at most 6 markets, each with two sides keyed by its pair', async () => {
+    const result = await readRecorded(await replayed(RECORDED_HOUR), hour)
+    if (result.status !== 'published') throw new Error('not published')
+    expect(result.markets.length).toBeGreaterThan(0)
+    expect(result.markets.length).toBeLessThanOrEqual(6)
+    for (const market of result.markets) {
+      expect(market.sides.map(side => side.item)).toEqual(market.pair)
+    }
+  })
+
+  test('the recorded hour still holds two public leagues', () => {
+    expect(hour.leagues).toHaveLength(2)
+    for (const league of hour.leagues) expect(league).not.toMatch(/\(PL\d+\)$/)
+  })
+
+  test('the recorded hour filtered to its first league keeps only that league’s markets', async () => {
+    const [first] = hour.leagues
+    if (first === undefined) throw new Error('no league recorded')
+    const result = await readRecorded(await replayed(RECORDED_HOUR), hour, [
+      first,
+    ])
+    if (result.status !== 'published') throw new Error('not published')
+    expect(result.markets.length).toBeGreaterThan(0)
+    expect(new Set(result.markets.map(market => market.league))).toEqual(
+      new Set([first]),
+    )
+  })
+
+  test('the recorded hour is the last complete hour when it was recorded', () => {
+    expect(hour.hour).toBe(lastCompleteHour(hour.recordedAt))
+  })
+
+  test('the recorded 404 replays as not-published', async () => {
+    expect(
+      await readRecorded(await replayed(RECORDED_NOT_PUBLISHED), missing),
+    ).toEqual({
+      status: 'not-published',
+      hour: missing.hour,
+      retryAt: new Date(missing.recordedAt.getTime() + 60_000),
+    })
+  })
+
+  test('the recorded 404 is for the hour that was current when it was recorded', () => {
+    expect(missing.hour).toBe(currentHour(missing.recordedAt))
+  })
+
+  test.each([RECORDED_HOUR, RECORDED_NOT_PUBLISHED])(
+    'no ggg fixture holds a private league name or more than 6 markets (%s)',
+    file => {
+      const { body } = recordedFixture(file)
+      const text = body.toString('utf8')
+      expect(text).not.toContain('(PL')
+      expect(
+        (JSON.parse(text) as { markets: unknown[] }).markets.length,
+      ).toBeLessThanOrEqual(6)
+      expect(body.byteLength).toBeLessThan(10_000)
+    },
+  )
+
+  test.each([
+    [
+      'markets renamed to market',
+      ({ markets, ...rest }: Record<string, unknown>) => ({
+        ...rest,
+        market: markets,
+      }),
+    ],
+    [
+      'volume_traded renamed in every market',
+      (body: Record<string, unknown>) => ({
+        ...body,
+        markets: (body.markets as Record<string, unknown>[]).map(
+          ({ volume_traded, ...market }) => ({
+            ...market,
+            volume: volume_traded,
+          }),
+        ),
+      }),
+    ],
+  ])(
+    'a renamed field in the recorded hour throws SourceSchemaError (%s)',
+    async (_name, edit) => {
+      const file = await withBody(RECORDED_HOUR, edit)
+      const error = await readRecorded(await replayed(file), hour).catch(
+        (caught: unknown) => caught,
+      )
+      expect(error).toBeInstanceOf(SourceSchemaError)
+    },
+  )
+
+  test('the recorded 404 with another next_change_id is an error, not not-published', async () => {
+    const file = await withBody(RECORDED_NOT_PUBLISHED, body => ({
+      ...body,
+      next_change_id: missing.hour - 3600,
+    }))
+    const error = await readRecorded(await replayed(file), missing).catch(
+      (caught: unknown) => caught,
+    )
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 404 })
   })
 })

@@ -22,11 +22,9 @@ import { sourceSettings } from './define.ts'
 import { fetchExchangeHour, ggg, lastCompleteHour } from './ggg.ts'
 import { createSources } from './sources.ts'
 import {
-  DIVINE,
-  EXALTED,
   fullSizeHour,
-  hourBody,
-  rawMarket,
+  RECORDED_HOUR,
+  recordedFixture,
 } from './test-ggg-hour.ts'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -43,20 +41,9 @@ const ORIGIN = 'https://web.poecdn.com'
 const T0 = Date.parse('2026-12-07T23:30:00Z')
 const HOUR = lastCompleteHour(new Date(T0))
 const URL_OF_HOUR = `${ORIGIN}/api/currency-exchange/poe2/${String(HOUR)}`
-const LEAGUES = ['Standard', 'Rise of the Abyssal']
-const SEED = Buffer.from(
-  hourBody(
-    [
-      rawMarket('Standard'),
-      rawMarket('Rise of the Abyssal', [EXALTED, DIVINE]),
-      rawMarket('Standard', [
-        EXALTED,
-        'Metadata/Items/Currency/CurrencyRerollRare',
-      ]),
-    ],
-    HOUR + 3600,
-  ),
-)
+const RECORDED = recordedFixture(RECORDED_HOUR)
+const LEAGUES = RECORDED.leagues
+const SEED = RECORDED.body
 
 let agent: MockAgent
 let t: number
