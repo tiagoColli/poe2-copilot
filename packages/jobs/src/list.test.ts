@@ -148,7 +148,7 @@ describe('createJobList: run log fields', () => {
     expect(createJobList([job]).get('x')).toBe(job)
   })
 
-  test('the shipped list is noop, purge-run-events, purge-http-cache, refresh-reference, refresh-tree, patch-notes, leagues and trade2-reference, and only the purge writes no run', async () => {
+  test('the shipped list is noop, purge-run-events, purge-http-cache, refresh-reference, refresh-tree, patch-notes, leagues and trade2-reference, and only purge-run-events writes no run', async () => {
     const { jobs } = await import('./index.ts')
     expect(jobs.list().map(job => job.name)).toEqual([
       'noop',
@@ -160,10 +160,12 @@ describe('createJobList: run log fields', () => {
       'leagues',
       'trade2-reference',
     ])
-    expect(jobs.get('purge-run-events')?.runLog).toBe(false)
-    expect(jobs.get('purge-http-cache')?.runLog).toBeUndefined()
-    expect(jobs.get('noop')?.runLog).toBeUndefined()
-    expect(jobs.get('refresh-reference')?.runLog).toBeUndefined()
+    expect(
+      jobs
+        .list()
+        .filter(job => job.runLog === false)
+        .map(job => job.name),
+    ).toEqual(['purge-run-events'])
   })
 
   test('refresh-tree has no schedule of its own', async () => {
