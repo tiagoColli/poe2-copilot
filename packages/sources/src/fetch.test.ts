@@ -527,6 +527,39 @@ describe('fetchSource: statuses and client errors', () => {
   })
 })
 
+describe('a non-200 keeps the start of its body', () => {
+  test('a GET answered 404 keeps its whole short body', async () => {
+    const body = '{"next_change_id":1796684400,"markets":[]}'
+    reply('/list', 404, body)
+    const error = await failure(fetchSource(http, demo, 'list', {}))
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 404 })
+    expect((error as SourceResponseError).body).toBe(body)
+  })
+
+  test('a GET answered 500 keeps only the first 1,024 bytes', async () => {
+    const body = `${'a'.repeat(1024)}${'b'.repeat(1976)}`
+    reply('/list', 500, body)
+    const error = await failure(fetchSource(http, demo, 'list', {}))
+    expect(error).toMatchObject({ status: 500 })
+    expect((error as SourceResponseError).body).toBe('a'.repeat(1024))
+  })
+
+  test('an empty body is kept as an empty string', async () => {
+    reply('/list', 404, '')
+    const error = await failure(fetchSource(http, demo, 'list', {}))
+    expect((error as SourceResponseError).body).toBe('')
+  })
+
+  test('a POST answered 400 keeps its body too', async () => {
+    replyPost(400, '{"error":"bad query"}')
+    const error = await failure(fetchSource(http, demo, 'search', { q: 'x' }))
+    expect(error).toBeInstanceOf(SourceResponseError)
+    expect(error).toMatchObject({ status: 400 })
+    expect((error as SourceResponseError).body).toBe('{"error":"bad query"}')
+  })
+})
+
 describe('fetchSource: caller mistakes', () => {
   test('params that fail their schema throw a ZodError before any request', async () => {
     reply('/item?id=1', 200, { id: '1', name: 'A' })
