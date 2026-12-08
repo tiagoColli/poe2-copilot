@@ -202,9 +202,11 @@ error, a database error included, is still "Tool failed" with a request id.
   [`packages/db/README.md`](packages/db/README.md#searching-documents).
 - `economy_leagues {}` answers `{ leagues: [{ id, name }], sources: [{ name, endpoint, fetchedAt }] }`:
   the leagues poe.ninja has economy data for, in poe.ninja's order. It works
-  without `DATABASE_URL`. poe.ninja answers are cached for 5 minutes, so
-  `fetchedAt` stays the same within that window. For the current league and
-  its league day, use `league_state`.
+  without `DATABASE_URL`. `fetchedAt` is when poe.ninja's own cache fetched the
+  data (the response's `Age` is subtracted), so it can be older than the call;
+  our cache keeps an answer for 5 minutes, and within that window `fetchedAt`
+  does not change. For the current league and its league day, use
+  `league_state`.
 - `list_jobs` lists the chat jobs with their params as JSON Schema;
   `run_job { job, params? }` starts one and answers `{ runId, started }` at
   once (`started: false` when the same job and input is already queued or

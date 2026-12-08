@@ -8,7 +8,11 @@ export type SourceStamp = {
   fetchedAt: string
 }
 
-/** Fetches through `ctx.sources` and stamps which source answered and when it was fetched. */
+/**
+ * Fetches through `ctx.sources` and stamps which source answered and when the
+ * source fetched the data: `fetchedAt` comes from the response's `Age`, so it
+ * can be older than the call.
+ */
 export async function fetchSourced<
   A extends SourceName,
   E extends SourceEndpoints,
