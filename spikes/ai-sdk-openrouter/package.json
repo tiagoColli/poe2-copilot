@@ -1,0 +1,19 @@
+{
+  "name": "@poe2/spike-ai-sdk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "run": "node src/run.ts"
+  },
+  "dependencies": {
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "@poe2/core": "workspace:*",
+    "@poe2/db": "workspace:*",
+    "@poe2/jobs": "workspace:*",
+    "@poe2/sources": "workspace:*",
+    "@poe2/tools": "workspace:*",
+    "ai": "7.1.1",
+    "undici": "^8.14.0",
+    "zod": "^4.6.7"
+  }
+}
