@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 import { gggPrices, ninjaExchangePrices, ninjaUniquePrices } from './prices.ts'
 import { DIVINE_PATH, EXALTED_PATH } from './rates.ts'
+import { MARKET_THRESHOLDS } from './thresholds.ts'
 import type { RateUsed } from './types.ts'
 import { loadPins, type Pins } from './test-pins.ts'
 import {
@@ -37,7 +38,7 @@ describe('ninjaExchangePrices', () => {
     expect(priced(result).prices[0]).toEqual({
       id: 'alch',
       name: 'alch',
-      category: 'Currency',
+      category: 'Vaal',
       type: 'Currency',
       primary: 'divine',
       primaryValue: 0.5,
@@ -128,6 +129,22 @@ describe('ninjaUniquePrices', () => {
     })
     expect(prices[0]?.exalted).toBeGreaterThan(1e9)
     expect(prices[1]).toMatchObject({ confidence: 'medium' })
+  })
+
+  test('a unique backed by one listing is low even when the listing thresholds would rate it higher', () => {
+    const levels = MARKET_THRESHOLDS.ninjaUniqueListings
+    const thresholds = MARKET_THRESHOLDS as { ninjaUniqueListings: object }
+    thresholds.ninjaUniqueListings = { medium: 0, high: 1 }
+    try {
+      const input = uniqueOverview(core('divine', { exalted: 380 }), [
+        uniqueLine(1, 5, 1),
+        uniqueLine(2, 5, 2),
+      ])
+      const { prices } = priced(ninjaUniquePrices(input, 'UniqueWeapons'))
+      expect(prices.map(price => price.confidence)).toEqual(['low', 'high'])
+    } finally {
+      thresholds.ninjaUniqueListings = levels
+    }
   })
 })
 

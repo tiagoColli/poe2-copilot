@@ -47,14 +47,34 @@ describe('confidenceOf', () => {
     },
   )
 
-  test('reads every level from the thresholds it is given', () => {
+  test.each([
+    ['value-traded-ex', 'ninjaExchangeValueEx'],
+    ['listings', 'ninjaUniqueListings'],
+    ['exalted-value-hour', 'gggValueEx'],
+  ] as const)(
+    'reads the medium and high levels of %s from the thresholds it is given',
+    (basis, group) => {
+      const thresholds = {
+        ...MARKET_THRESHOLDS,
+        [group]: { medium: 2, high: 3 },
+      }
+      const level = (amount: number) =>
+        confidenceOf(basis, amount, { units: 5, thresholds })
+      expect([level(1.99), level(2), level(2.99), level(3)]).toEqual([
+        'low',
+        'medium',
+        'medium',
+        'high',
+      ])
+    },
+  )
+
+  test('one listing or unit is low even when the thresholds would rate it higher', () => {
     const thresholds = {
       ...MARKET_THRESHOLDS,
-      gggValueEx: { medium: 10, high: 1000 },
+      ninjaUniqueListings: { medium: 0, high: 1 },
     }
-    expect(confidenceOf('exalted-value-hour', 50, { units: 5 })).toBe('low')
-    expect(
-      confidenceOf('exalted-value-hour', 50, { units: 5, thresholds }),
-    ).toBe('medium')
+    expect(confidenceOf('listings', 1, { units: 1, thresholds })).toBe('low')
+    expect(confidenceOf('listings', 2, { units: 2, thresholds })).toBe('high')
   })
 })
