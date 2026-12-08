@@ -1,5 +1,8 @@
 import { z } from 'zod'
+import { defineEndpoint, defineSource } from './define.ts'
 import { SourceResponseError } from './errors.ts'
+
+const ORIGIN = 'https://web.poecdn.com'
 
 export type GggExchangeSide = {
   item: string
@@ -139,3 +142,19 @@ export function isNotPublished(error: unknown, hour: number): boolean {
   if (error.status !== 404 || error.body === undefined) return false
   return notPublishedBody(hour).safeParse(parsedJson(error.body)).success
 }
+
+const hourId = z.int().positive().multipleOf(3600)
+
+export const ggg = defineSource({
+  name: 'ggg',
+  origin: ORIGIN,
+  rateLimit: { rules: [{ hits: 1, periodS: 5, restrictS: 0 }] },
+  cacheTtlMs: HOUR_MS,
+  endpoints: {
+    'currency-exchange': defineEndpoint({
+      params: z.object({ hour: hourId }),
+      url: ({ hour }) => `${ORIGIN}/api/currency-exchange/poe2/${String(hour)}`,
+      response: exchangeHourResponse,
+    }),
+  },
+})

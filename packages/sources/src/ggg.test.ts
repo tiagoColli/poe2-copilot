@@ -1,9 +1,16 @@
-import { describe, expect, test } from 'vitest'
+import { createHttpClient, createLogger, type HttpClient } from '@poe2/core'
+import { createMemoryHttpCacheStore } from '@poe2/core/http-cache-testing'
+import { capture, type Capture } from '@poe2/core/testing'
+import { MockAgent } from 'undici'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
+import { sourceSettings } from './define.ts'
 import { SourceResponseError } from './errors.ts'
+import { fetchSource } from './fetch.ts'
 import {
   currentHour,
   exchangeHourResponse,
+  ggg,
   isNotPublished,
   lastCompleteHour,
 } from './ggg.ts'
@@ -247,5 +254,143 @@ describe('isNotPublished', () => {
     ['undefined', undefined],
   ])('%s is false', (_name, error) => {
     expect(isNotPublished(error, H)).toBe(false)
+  })
+})
+
+const ORIGIN = 'https://web.poecdn.com'
+const CONTACT = 'ggg-check@example.com'
+const pathOf = (hour: number) => `/api/currency-exchange/poe2/${String(hour)}`
+
+type Dispatched = { path: string; at: number; headers: Record<string, string> }
+
+let agent: MockAgent
+let http: HttpClient<'ggg'>
+let dispatched: Dispatched[]
+let out: Capture
+
+function headersOf(headers: unknown): Record<string, string> {
+  const pairs: unknown[] = Array.isArray(headers)
+    ? headers
+    : Object.entries(headers ?? {}).flat()
+  const result: Record<string, string> = {}
+  for (let i = 0; i + 1 < pairs.length; i += 2) {
+    result[String(pairs[i]).toLowerCase()] = String(pairs[i + 1])
+  }
+  return result
+}
+
+function makeClient(maxEntryBytes?: number): HttpClient<'ggg'> {
+  return createHttpClient<'ggg'>({
+    config: { HTTP_CONTACT: CONTACT, HTTP_MAX_WAIT_MS: 30000 },
+    logger: createLogger(
+      { level: 'info', nodeEnv: 'production', secrets: {} },
+      out.stream,
+    ),
+    sources: sourceSettings([ggg]),
+    dispatcher: agent,
+    cache: {
+      store: createMemoryHttpCacheStore(),
+      ...(maxEntryBytes === undefined ? {} : { maxEntryBytes }),
+    },
+  })
+}
+
+function reply(hour: number, status: number, body: string, times = 1) {
+  agent
+    .get(ORIGIN)
+    .intercept({ path: pathOf(hour), method: 'GET' })
+    .reply(status, opts => {
+      dispatched.push({
+        path: pathOf(hour),
+        at: Date.now(),
+        headers: headersOf(opts.headers),
+      })
+      return body
+    })
+    .times(times)
+}
+
+async function settle<T>(promise: Promise<T>, ms = 0) {
+  const result = promise.then(
+    value => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  )
+  await vi.advanceTimersByTimeAsync(ms)
+  return result
+}
+
+async function failure(promise: Promise<unknown>, ms = 0): Promise<unknown> {
+  const result = await settle(promise, ms)
+  if (result.ok) throw new Error('expected the call to fail')
+  return result.error
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    now: Date.parse('2026-12-07T23:30:00Z'),
+    toFake: ['setTimeout', 'clearTimeout', 'Date'],
+  })
+  agent = new MockAgent()
+  agent.disableNetConnect()
+  dispatched = []
+  out = capture()
+  http = makeClient()
+})
+
+afterEach(async () => {
+  await agent.close()
+  vi.useRealTimers()
+})
+
+describe('ggg endpoint', () => {
+  test('ggg has one endpoint, currency-exchange, whose URL is https://web.poecdn.com/api/currency-exchange/poe2/{hour}', () => {
+    expect(Object.keys(ggg.endpoints)).toEqual(['currency-exchange'])
+    expect(ggg.endpoints['currency-exchange'].url({ hour: 1796680800 })).toBe(
+      'https://web.poecdn.com/api/currency-exchange/poe2/1796680800',
+    )
+  })
+
+  test.each([
+    3600,
+    H - 3600,
+    H,
+    H + 36000,
+    4_000_000_000 - (4_000_000_000 % 3600),
+  ])(
+    'every URL ggg can build is on web.poecdn.com under /api/currency-exchange/poe2/ (%i)',
+    hour => {
+      const url = new URL(ggg.endpoints['currency-exchange'].url({ hour }))
+      expect(url.origin).toBe(ORIGIN)
+      expect(url.pathname).toMatch(/^\/api\/currency-exchange\/poe2\/\d+$/)
+      expect(url.search).toBe('')
+    },
+  )
+
+  test('ggg settings are 1 request per 5 s and a 1 h TTL, with no endpoint override and no POST', () => {
+    expect(sourceSettings([ggg])).toEqual({
+      ggg: {
+        origin: ORIGIN,
+        rules: [{ hits: 1, periodS: 5, restrictS: 0 }],
+        cacheTtlMs: 3_600_000,
+      },
+    })
+    expect(ggg.endpoints['currency-exchange'].method).toBeUndefined()
+    expect(ggg.endpoints['currency-exchange'].cacheTtlMs).toBeUndefined()
+  })
+
+  test.each([[H + 1], [0], [-3600], [1.5], [String(H)]])(
+    'an hour of %j is refused with a ZodError before any request',
+    async hour => {
+      reply(H, 200, '{}')
+      const error = await failure(
+        fetchSource(http, ggg, 'currency-exchange', { hour } as never),
+      )
+      expect(error).toBeInstanceOf(z.ZodError)
+      expect(dispatched).toHaveLength(0)
+    },
+  )
+
+  test('ggg is not local-only: the hosted server may read the public CDN', () => {
+    expect(ggg.localOnly).toBeUndefined()
   })
 })
