@@ -1,3 +1,4 @@
+import { importGuideLinksTool } from './import-guide-links.ts'
 import { jobRunStatus, listJobs, runJob } from './jobs.ts'
 import { kbSearch } from './kb-search.ts'
 import { economyLeagues } from './economy-leagues.ts'
@@ -37,6 +38,7 @@ export const registry = createRegistry([
   leagueState,
   economyLeagues,
   kbSearch,
+  importGuideLinksTool,
   listJobs,
   runJob,
   jobRunStatus,

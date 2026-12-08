@@ -136,6 +136,18 @@ describe('the real agent folder', () => {
     expect(checkAgent(real, tools)).toEqual([])
   })
 
+  it('kb-update adds guide links through import_guide_links and never fetches the site', () => {
+    const { yaml, body } = splitFrontmatter(
+      fileOf(real, skillFile('kb-update')),
+    )
+    expect(yaml).toMatch(/^allowed-tools: .*mcp__poe2__import_guide_links/m)
+    const step = body
+      .split('\n')
+      .find(line => /^\d+\. .*`import_guide_links`/.test(line))
+    expect(step).toContain("Never open or fetch the guide's site")
+    expect(step).toContain('already reviewed')
+  })
+
   it('the router table gives each subject its confirmed sources', () => {
     const { body } = splitFrontmatter(fileOf(real, ROUTER_FILE))
     expect(readRouterTable(body)).toEqual({
