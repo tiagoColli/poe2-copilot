@@ -31,10 +31,13 @@ export async function runStatBridge(
       0,
     )
     const links = rows - unmatchedTrade - report.repoe.unmatched
+    const rates = Object.entries(report.trade)
+      .map(([group, counts]) => `${group} ${(counts.rate * 100).toFixed(1)}%`)
+      .join(', ')
     await child.event(
       'info',
       'stat-bridge',
-      `stat_bridge: ${String(links)} links, ${String(unmatchedTrade)} trade ids and ${String(report.repoe.unmatched)} RePoE stats unmatched; ${String(inserted)} inserted, ${String(deleted)} deleted`,
+      `stat_bridge: ${String(links)} links, ${String(unmatchedTrade)} trade ids and ${String(report.repoe.unmatched)} RePoE stats unmatched; ${String(inserted)} inserted, ${String(deleted)} deleted; matched per trade2 group: ${rates}`,
       { report },
     )
   })

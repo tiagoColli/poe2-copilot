@@ -119,6 +119,7 @@ async function load(
   data: Inputs = inputs,
   { keepBridge = false } = {},
 ): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${STAT_BRIDGE_LOCK})`)
   if (!keepBridge) await tx.delete(statBridge)
   await importCurrent(tx, refStatTranslations, data.translations, {
     allowEmpty: true,
@@ -276,7 +277,7 @@ describe('rebuildStatBridge', () => {
     })
   })
 
-  test('more rows than one insert chunk are all written', async () => {
+  test('more rows than one chunk are all written, then all rewritten', async () => {
     await withRollback(db, async tx => {
       const many = Array.from({ length: 2500 }, (_, i) =>
         tradeStat(
@@ -291,6 +292,22 @@ describe('rebuildStatBridge', () => {
         .select({ n: sql<number>`count(*)::int` })
         .from(statBridge)
       expect(count?.n).toBe(2505)
+      await load(
+        tx,
+        {
+          ...inputs,
+          tradeStats: [
+            ...inputs.tradeStats,
+            ...many.map(row => ({ ...row, text: `${row.text} again` })),
+          ],
+        },
+        { keepBridge: true },
+      )
+      expect(await rebuildStatBridge(tx)).toMatchObject({
+        deleted: 2500,
+        inserted: 2500,
+        unchanged: 5,
+      })
     })
   })
 })
@@ -348,7 +365,9 @@ describe('statBridgeReport', () => {
         listed: 0,
         hash: 0,
         text: 0,
+        rate: 0,
       })
+      expect(report.trade['explicit']?.rate).toBe(1)
     })
   })
 })

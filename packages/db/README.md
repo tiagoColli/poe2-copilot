@@ -219,7 +219,8 @@ and the second reads both. Rows that did not change are not written; a
 changed row counts as one deleted and one inserted. With no stat translations
 or no trade stats yet it writes nothing and the child run warns
 (`stat bridge not rebuilt: no-trade-stats`). The child run's event carries the
-report: per trade2 group `{ ids, matched, unmatched, listed, hash, text }`, and
+report: per trade2 group `{ ids, matched, unmatched, listed, hash, text, rate }`
+(`rate` = matched / ids, also printed in the event message), and
 for RePoE the rows used by mods, matched, unmatched, the stats with no text and
 a split per mod domain. `statBridgeReport(db)` gives the per-group counts and
 the RePoE unmatched count from the table at any time.
@@ -241,15 +242,18 @@ const result = await bridgedMods(
 **`bridgedMods(db, { tradeStatId, values?, base? }, { log })`** takes what a
 parsed item's mod gives (the trade2 stat id, the numbers of its text in order,
 and the base when known, as an id or an exact item base name) and returns
-`{ tradeStatId, status, reason, tradeTexts, stats, base, mods, problem? }`.
+`{ tradeStatId, status, reason, tradeTexts, stats, base, mods, valueCheck, problem? }`.
 `status` is `matched`, `unmatched` (with the row's reason) or `unknown` (not
 in the bridge). `stats` are the linked RePoE rows. With a base, `mods` are the
 `modsForBase` mods that carry one of those stats, each with its tier,
 `statIds`, its `ranges` in the trade text's units (the variant whose template
 equals the trade text, so a `reduced` stat is negative, as trade2 writes it)
 and `fit`. With `values`, mods whose range cannot hold them are dropped; tier
-ranges can touch, so a value can keep two tiers. `fit` is null when no variant
-matches the trade text. Without a base, or with a base name that several item
+ranges can touch, so a value can keep two tiers, and a mod linked through
+several rows is kept when one of them fits. Bounds are rounded as the game
+shows them. `fit` is null when no variant matches the trade text; such a mod
+is kept, and `valueCheck` is `partly` (`checked` when every mod returned was
+compared, `none` without values). Without a base, or with a base name that several item
 bases share, `mods` is empty (with a `problem` for the name).
 
 `game_versions` is filled by `ensureGameVersion` and `setGameVersion` (see

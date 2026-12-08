@@ -4,9 +4,11 @@ import {
   bridgedMods,
   importCurrent,
   rebuildStatBridge,
+  STAT_BRIDGE_LOCK,
   type Db,
 } from '@poe2/db'
 import { createTestDb, withRollback } from '@poe2/db/testing'
+import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { repoeRows, repoeTables } from './repoe-rows.ts'
 import {
@@ -48,6 +50,7 @@ async function load(
   tx: Db,
   baseItems: RepoeFixtureData['base_items'] = repoe.base_items,
 ): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${STAT_BRIDGE_LOCK})`)
   await importCurrent(
     tx,
     repoeTables.base_items,
@@ -109,6 +112,7 @@ describe('bridgedMods on the recorded exports', () => {
         base: { baseId: ARMOUR, name: 'Rusted Cuirass' },
       })
       expect(result.problem).toBeUndefined()
+      expect(result.valueCheck).toBe('none')
       const life = result.mods.filter(
         mod => mod.group === 'IncreasedLife' && mod.generationType === 'prefix',
       )
@@ -156,6 +160,11 @@ describe('bridgedMods on the recorded exports', () => {
         return value >= min && value <= max
       })
       expect(fitting).toContain('IncreasedLife5')
+      expect(result.valueCheck).toBe('checked')
+      const kept = result.mods.map(mod => mod.modId)
+      expect(kept).toContain('IncreasedLife5')
+      expect(kept).not.toContain('IncreasedLife1')
+      expect(kept).not.toContain('IncreasedLife13')
       expect(
         result.mods
           .filter(
@@ -255,6 +264,7 @@ describe('bridgedMods on the recorded exports', () => {
         stats: [],
         base: null,
         mods: [],
+        valueCheck: 'none',
       })
       expect(
         await bridgedMods(
@@ -280,6 +290,87 @@ describe('bridgedMods on the recorded exports', () => {
         mods: [],
         problem: 'no base Metadata/Items/Nope',
       })
+    })
+  })
+  test('a trade text no variant has keeps every mod and says the values were only partly checked', async () => {
+    await withRollback(db, async tx => {
+      await load(tx)
+      await importCurrent(tx, trade2Tables.stats, [
+        ...trade2Rows.stats(trade2.stats).rows,
+        {
+          statId: 'sanctum.stat_3299347043',
+          text: 'Sanctum # to maximum Life',
+          data: {
+            group: { id: 'sanctum', label: null },
+            entry: {
+              id: 'sanctum.stat_3299347043',
+              text: 'Sanctum # to maximum Life',
+              type: 'sanctum',
+            },
+          },
+        },
+      ])
+      await rebuildStatBridge(tx)
+      const result = await bridgedMods(
+        tx,
+        {
+          tradeStatId: 'sanctum.stat_3299347043',
+          values: [100000],
+          base: { id: ARMOUR },
+        },
+        { log },
+      )
+      expect(result.stats).toMatchObject([
+        { repoeStatIds: 'base_maximum_life', method: 'hash' },
+      ])
+      expect(result.valueCheck).toBe('partly')
+      expect(result.mods.length).toBeGreaterThanOrEqual(13)
+      expect(result.mods.every(mod => mod.fit === null)).toBe(true)
+    })
+  })
+
+  test('a mod linked through two rows is kept when the value fits one of them', async () => {
+    await withRollback(db, async tx => {
+      await load(tx)
+      await importCurrent(tx, repoeTables.stat_translations, [
+        ...repoeRows.stat_translations(repoe.stat_translations).rows,
+        {
+          statIds: 'base_maximum_life_negated',
+          data: {
+            ids: ['base_maximum_life'],
+            English: [
+              {
+                condition: [{}],
+                format: ['#'],
+                index_handlers: [['negate']],
+                string: '{0} to maximum Life',
+              },
+            ],
+            trade_stats: [
+              { id: LIFE, text: '# to maximum Life', type: 'explicit' },
+            ],
+          },
+        },
+      ])
+      await rebuildStatBridge(tx)
+      const [low, high] = lifeRange('IncreasedLife5')
+      const result = await bridgedMods(
+        tx,
+        {
+          tradeStatId: LIFE,
+          values: [Math.round((low + high) / 2)],
+          base: { id: ARMOUR },
+        },
+        { log },
+      )
+      expect(result.stats.map(stat => stat.repoeStatIds).sort()).toEqual([
+        'base_maximum_life',
+        'base_maximum_life_negated',
+      ])
+      expect(result.mods.map(mod => mod.modId)).toContain('IncreasedLife5')
+      expect(result.mods.find(mod => mod.modId === 'IncreasedLife5')?.fit).toBe(
+        true,
+      )
     })
   })
 })

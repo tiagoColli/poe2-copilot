@@ -797,14 +797,19 @@ describe('trade2-reference', () => {
     const [event] = await bridgeEvents(env.db, bridge?.id)
     expect(event).toMatchObject({ level: 'info', step: 'stat-bridge' })
     expect(event?.message).toMatch(
-      /^stat_bridge: \d+ links, \d+ trade ids and \d+ RePoE stats unmatched; \d+ inserted, 0 deleted$/,
+      /^stat_bridge: \d+ links, \d+ trade ids and \d+ RePoE stats unmatched; \d+ inserted, 0 deleted; matched per trade2 group: (\w+ \d+\.\d%(, )?)+$/,
     )
     const report = (
       event?.data as {
-        report: { trade: Record<string, { ids: number; matched: number }> }
+        report: {
+          trade: Record<string, { ids: number; matched: number; rate: number }>
+        }
       }
     ).report
     expect(report.trade['explicit']?.matched).toBeGreaterThan(0)
+    expect(event?.message).toContain(
+      `explicit ${((report.trade['explicit']?.rate ?? 0) * 100).toFixed(1)}%`,
+    )
     const tradeIds = new Set(
       (await env.db.select().from(statBridge))
         .filter(row => row.tradeGroup === 'explicit')

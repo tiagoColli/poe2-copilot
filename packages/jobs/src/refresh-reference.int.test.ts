@@ -694,4 +694,19 @@ describe('refresh-reference', () => {
     ])
     expect(await env.db.select().from(statBridge)).toEqual([])
   })
+  test('a dataset that fails still rebuilds the bridge, and the job still fails', async () => {
+    const env = await setup()
+    const trade2 = await trade2FixtureData()
+    await importCurrent(
+      env.db,
+      trade2Tables.stats,
+      trade2Rows.stats(trade2.stats).rows,
+    )
+    expect(await runJob(env, nulMods())).toMatchObject({ ok: false })
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('failed')
+    expect(children.get('mods')?.status).toBe('failed')
+    expect(children.get('stat_bridge')).toMatchObject({ status: 'succeeded' })
+    expect((await env.db.select().from(statBridge)).length).toBeGreaterThan(0)
+  })
 })

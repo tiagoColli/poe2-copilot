@@ -116,6 +116,7 @@ export {
 export {
   bridgedMods,
   rebuildStatBridge,
+  STAT_BRIDGE_LOCK,
   statBridgeReport,
   type BridgedMod,
   type BridgedMods,

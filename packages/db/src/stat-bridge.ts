@@ -205,7 +205,10 @@ export async function statBridgeReport(db: Db): Promise<StoredBridgeReport> {
     .where(sql`${statBridge.tradeStatId} is null`)
   return {
     trade: Object.fromEntries(
-      groups.map(({ group, ...counts }) => [group, counts]),
+      groups.map(({ group, ...counts }) => [
+        group,
+        { ...counts, rate: counts.matched / counts.ids },
+      ]),
     ),
     repoeUnmatched: repoe?.unmatched ?? 0,
   }
@@ -238,6 +241,11 @@ export type BridgedMods = {
   stats: BridgedStat[]
   base: { baseId: string; name: string | null } | null
   mods: BridgedMod[]
+  /**
+   * `none` without values; `checked` when every mod returned was compared
+   * with them; `partly` when some mod could not be (its `fit` is null).
+   */
+  valueCheck: 'none' | 'checked' | 'partly'
   problem?: string
 }
 
@@ -268,15 +276,16 @@ async function resolveBase(
 }
 
 function combineFits(fits: readonly (boolean | null)[]): boolean | null {
-  if (fits.includes(false)) return false
-  return fits.includes(true) ? true : null
+  if (fits.includes(true)) return true
+  return fits.includes(false) ? false : null
 }
 
 /**
  * For a trade2 stat id (as a parsed item's mod gives it), the RePoE stats it
  * is bridged to and, when the base is known, the mods on that base that
  * carry them, each with its tier. Values given drop the mods whose range
- * cannot hold them (`modValueFit`); touching ranges keep both tiers. A base
+ * cannot hold them (`modValueFit`); touching ranges keep both tiers, and a
+ * mod that cannot be compared is kept and counted in `valueCheck`. A base
  * name must name exactly one item base. Nothing is picked when several
  * answers fit.
  */
@@ -297,6 +306,7 @@ export async function bridgedMods(
     stats: [],
     base: null,
     mods: [],
+    valueCheck: 'none' as const,
   }
   if (rows.length === 0) return { ...empty, status: 'unknown', reason: null }
   const links = rows.flatMap(row =>
@@ -388,7 +398,13 @@ export async function bridgedMods(
     if (fit === false) continue
     mods.push({ ...baseMod, statIds: [...statIds], fit, ranges })
   }
-  return { ...matched, base, mods }
+  const valueCheck =
+    values.length === 0
+      ? ('none' as const)
+      : mods.every(each => each.fit !== null)
+        ? ('checked' as const)
+        : ('partly' as const)
+  return { ...matched, base, mods, valueCheck }
 }
 
 async function valueHandlers(
