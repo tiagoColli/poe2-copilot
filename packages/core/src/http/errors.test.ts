@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   HttpAuthError,
   HttpClientError,
+  HttpDeniedHostError,
   HttpForbiddenUrlError,
   HttpOriginError,
   HttpStatusError,
@@ -89,6 +90,24 @@ describe('HTTP client errors', () => {
     expect(new HttpForbiddenUrlError('ggg', 'ggg page').message).toBe(
       'ggg page: request refused, the Path of Exile forum may not be fetched',
     )
+  })
+
+  test('HttpDeniedHostError names the source or where, and the host, and no URL', () => {
+    const plain = new HttpDeniedHostError('ggg', 'maxroll.gg')
+    expect(plain).toBeInstanceOf(HttpClientError)
+    expect(plain).toMatchObject({
+      name: 'HttpDeniedHostError',
+      code: 'POE2_HTTP_DENIED_HOST',
+      source: 'ggg',
+      host: 'maxroll.gg',
+    })
+    expect(plain.message).toBe(
+      'ggg: request refused, maxroll.gg is a links-only site',
+    )
+    expect(plain).not.toHaveProperty('url')
+    expect(
+      new HttpDeniedHostError('ggg', 'maxroll.gg', 'ggg page').message,
+    ).toBe('ggg page: request refused, maxroll.gg is a links-only site')
   })
 
   test('HttpStatusError carries status and attempts', () => {

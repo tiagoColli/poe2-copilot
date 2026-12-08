@@ -113,6 +113,21 @@ export class HttpForbiddenUrlError extends HttpClientError {
   }
 }
 
+export class HttpDeniedHostError extends HttpClientError {
+  override name = 'HttpDeniedHostError'
+  readonly code = 'POE2_HTTP_DENIED_HOST'
+  /** The normalised host that was refused. The URL is not kept. */
+  readonly host: string
+
+  constructor(source: string, host: string, where?: string) {
+    super(
+      source,
+      `${where ?? source}: request refused, ${host} is a links-only site`,
+    )
+    this.host = host
+  }
+}
+
 export class HttpRequestError extends HttpClientError {
   override name = 'HttpRequestError'
   readonly code = 'POE2_HTTP_REQUEST'

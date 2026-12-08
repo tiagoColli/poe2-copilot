@@ -57,8 +57,10 @@ export const demo = defineSource({
   entry there.
 - `sourceSettings` refuses an adapter whose `origin` is not exactly an
   origin or is not `https` (plain `http` only for this machine), an adapter
-  with no rate-limit rule, a rule with `hits` or `periodS` below 1, or a TTL
-  that is negative or not finite.
+  with no rate-limit rule, a rule with `hits` or `periodS` below 1, a TTL
+  that is negative or not finite, or an adapter whose `origin` is on a
+  links-only site (see Rules). The adapter list test calls it on every
+  adapter, so adding such an adapter fails the tests.
 
 ## Call it
 
@@ -143,7 +145,8 @@ The client's own errors pass through unchanged: `HttpAuthError` (401/403),
 `HttpStatusError` (retries used up), `RateLimitWaitError`, `HttpRequestError`
 (unknown source), `HttpOriginError` (the URL is not on the adapter's origin;
 nothing was sent), `HttpForbiddenUrlError` (the URL is on the Path of Exile
-forum; nothing was sent) and `HttpNetworkError` (the source could not be reached, or
+forum; nothing was sent), `HttpDeniedHostError` (the URL is on a links-only
+site; nothing was sent) and `HttpNetworkError` (the source could not be reached, or
 the connection broke while the body was read).
 
 ## Rules
@@ -177,6 +180,17 @@ the connection broke while the body was read).
   `fetchSource` right after `url()` and again by the client before it sends
   anything. The site's terms forbid automated access to the forum; patch
   notes come from gggtracker instead.
+- **No request to a links-only site.** `maxroll.gg` and `mobalytics.gg`, any
+  subdomain (`DENIED_HOSTS` in `@poe2/core`), forbid automated access in
+  their terms or robots.txt: we store links to their guides, never their
+  text. `sourceSettings` refuses an adapter whose `origin` is on one of
+  them; `fetchSource` refuses an endpoint whose `url()` lands on one, right
+  after `url()`, with `HttpDeniedHostError` (`POE2_HTTP_DENIED_HOST`); and
+  the client refuses any such URL for every source, before it waits on the
+  rate limit, reads the cache or sends anything. The error names the host,
+  never the path or query. A redirect to such a host comes back as a
+  response and is never followed. Recorded fixtures are checked too: no
+  recorded URL may be on a denied host.
 - One adapter is one origin. A source that lives on two hosts is two
   adapters, each with its own name, rate limit and cache settings.
 - Use `fetchedAt` for freshness. Never read the `Age` header; `fetchSource`

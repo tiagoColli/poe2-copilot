@@ -1,4 +1,6 @@
 import {
+  deniedHostOf,
+  HttpDeniedHostError,
   HttpForbiddenUrlError,
   isForbiddenUrl,
   isSecureUrl,
@@ -135,6 +137,14 @@ function resolveRequest(
   }
   if (isForbiddenUrl(url)) {
     throw new HttpForbiddenUrlError(adapter.name, `${adapter.name} ${endpoint}`)
+  }
+  const denied = deniedHostOf(url)
+  if (denied !== undefined) {
+    throw new HttpDeniedHostError(
+      adapter.name,
+      denied,
+      `${adapter.name} ${endpoint}`,
+    )
   }
   return { definition, parsedParams, url }
 }

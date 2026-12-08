@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isForbiddenUrl } from '@poe2/core'
+import { isDeniedHost, isForbiddenUrl } from '@poe2/core'
 import { snapshotFileProblems } from '@poe2/core/http-snapshots'
 import { replayClient } from '@poe2/sources/testing'
 import { SnapshotAgent } from 'undici'
@@ -116,6 +116,15 @@ beforeAll(async () => {
   replayed = await replayRecordList()
 })
 
+function recordedUrl(entry: RecordEntry): string {
+  const definition = entry.adapter.endpoints[entry.endpoint]
+  if (definition === undefined) {
+    throw new Error(`no endpoint ${entry.endpoint}`)
+  }
+  const params = replayed.has(entry) ? replayOf(entry).params : entry.params
+  return definition.url(definition.params.parse(params))
+}
+
 function replayOf(entry: RecordEntry) {
   const found = replayed.get(entry)
   if (found === undefined) throw new Error(`${entry.file} was not replayed`)
@@ -173,17 +182,37 @@ describe('committed fixtures', () => {
     },
   )
 
-  test.each(everyEntry)('no recorded URL is a forum URL ($file)', entry => {
+  test.each(everyEntry)(
+    'A6 no recorded URL is a forum URL or on a denied host ($file)',
+    entry => {
+      const url = recordedUrl(entry)
+      expect(isForbiddenUrl(url)).toBe(false)
+      expect(isDeniedHost(url)).toBe(false)
+    },
+  )
+
+  test('A6 the scan reports an endpoint on a denied host', () => {
+    const [entry] = recordList
+    if (entry === undefined) throw new Error('empty record list')
     const definition = entry.adapter.endpoints[entry.endpoint]
-    if (definition === undefined) {
-      throw new Error(`no endpoint ${entry.endpoint}`)
+    if (definition === undefined) throw new Error('no endpoint')
+    const denied: RecordEntry = {
+      ...entry,
+      adapter: defineSource({
+        ...entry.adapter,
+        endpoints: {
+          ...entry.adapter.endpoints,
+          [entry.endpoint]: {
+            ...definition,
+            url: () => 'https://maxroll.gg/poe2/api/pob',
+          },
+        },
+      }),
     }
-    const params = replayed.has(entry) ? replayOf(entry).params : entry.params
-    const url = definition.url(definition.params.parse(params))
-    expect(isForbiddenUrl(url)).toBe(false)
+    expect(isDeniedHost(recordedUrl(denied))).toBe(true)
   })
 
-  test('every adapter endpoint has a record entry, so the forum check covers it', () => {
+  test('every adapter endpoint has a record entry, so the forum and deny-list checks cover it', () => {
     const declared = adapters.flatMap(adapter =>
       Object.keys(adapter.endpoints).map(
         endpoint => `${adapter.name}/${endpoint}`,

@@ -23,6 +23,7 @@ export {
 export {
   HttpAuthError,
   HttpClientError,
+  HttpDeniedHostError,
   HttpForbiddenUrlError,
   HttpNetworkError,
   HttpOriginError,
@@ -30,7 +31,12 @@ export {
   HttpStatusError,
   RateLimitWaitError,
 } from './errors.ts'
-export { isForbiddenUrl } from './forbidden-url.ts'
+export {
+  DENIED_HOSTS,
+  deniedHostOf,
+  isDeniedHost,
+  isForbiddenUrl,
+} from './forbidden-url.ts'
 export { readBody } from './network-error.ts'
 export {
   parseRateLimitHeaders,

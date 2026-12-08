@@ -6,6 +6,7 @@ import { capture, type Capture } from '../test-capture.ts'
 import { createHttpClient, type HttpClient } from './client.ts'
 import {
   HttpAuthError,
+  HttpDeniedHostError,
   HttpForbiddenUrlError,
   HttpNetworkError,
   HttpOriginError,
@@ -1016,6 +1017,157 @@ describe('origin pin', () => {
     )
     expect(error).toBeInstanceOf(HttpForbiddenUrlError)
     expect(dispatched).toEqual([])
+  })
+
+  describe('the deny list', () => {
+    const POB = 'https://maxroll.gg/poe2/api/pob'
+
+    test('C1 a denied host is refused for every source, before any dispatch', async () => {
+      const error = await failure(
+        http.get('fast', 'https://maxroll.gg/poe2/build-guides/x'),
+      )
+      expect(error).toBeInstanceOf(HttpDeniedHostError)
+      expect(error).toMatchObject({
+        code: 'POE2_HTTP_DENIED_HOST',
+        source: 'fast',
+        host: 'maxroll.gg',
+      })
+      expect(dispatched).toEqual([])
+    })
+
+    test('C2 the Maxroll PoB route maxroll.gg/poe2/api/pob is refused by get, request and getCached', async () => {
+      for (const call of [
+        () => http.get('fast', POB),
+        () => http.request('fast', POB, { method: 'POST', body: '{}' }),
+        () => http.getCached('fast', POB),
+      ]) {
+        const error = await failure(call())
+        expect(error).toBeInstanceOf(HttpDeniedHostError)
+      }
+      expect(dispatched).toEqual([])
+    })
+
+    test('C3 the deny list runs before the origin pin', async () => {
+      const error = await failure(
+        http.get('pinned', 'https://www.mobalytics.gg/x'),
+      )
+      expect(error).toBeInstanceOf(HttpDeniedHostError)
+      expect(error).toMatchObject({ host: 'www.mobalytics.gg' })
+      expect(dispatched).toEqual([])
+    })
+
+    test('C4 a source pinned to a denied origin is still refused', async () => {
+      const pinnedToMaxroll = createHttpClient<'guides'>({
+        config: { HTTP_CONTACT: CONTACT, HTTP_MAX_WAIT_MS: 30000 },
+        logger: createLogger(
+          { level: 'trace', nodeEnv: 'test', secrets: {} },
+          out.stream,
+        ),
+        sources: {
+          guides: {
+            rules: [{ hits: 100, periodS: 1, restrictS: 0 }],
+            origin: 'https://maxroll.gg',
+          },
+        },
+        dispatcher: new Wrapped((options, handler) => {
+          dispatched.push({
+            origin: String(options.origin),
+            path: options.path,
+            at: Date.now(),
+          })
+          return agent.dispatch(options, handler)
+        }),
+        version: '9.9.9',
+      })
+      const error = await failure(
+        pinnedToMaxroll.get('guides', 'https://maxroll.gg/poe2'),
+      )
+      expect(error).toBeInstanceOf(HttpDeniedHostError)
+      expect(dispatched).toEqual([])
+    })
+
+    test('C5 an unknown source is refused as unknown first', async () => {
+      const error = await failure(
+        http.get('nope' as Source, 'https://maxroll.gg/'),
+      )
+      expect(error).toBeInstanceOf(HttpRequestError)
+      expect((error as Error).message).toBe('nope: unknown HTTP source')
+    })
+
+    test('C6 a forum URL is still refused as the forum', async () => {
+      const error = await failure(
+        http.get('fast', 'https://www.pathofexile.com/forum'),
+      )
+      expect(error).toBeInstanceOf(HttpForbiddenUrlError)
+    })
+
+    test('C7 the error names the host and no other part of the URL', async () => {
+      const error = await failure(
+        http.get(
+          'fast',
+          'https://tok-u:tok-p@maxroll.gg/tok-path?k=tok-q#tok-f',
+        ),
+      )
+      expect(error).toBeInstanceOf(HttpDeniedHostError)
+      const err = error as Error
+      expect(err.message).toBe(
+        'fast: request refused, maxroll.gg is a links-only site',
+      )
+      const dump = [
+        err.message,
+        err.stack,
+        JSON.stringify(err),
+        JSON.stringify(Object.entries(err)),
+        String(err.cause),
+      ].join(' ')
+      expect(dump).not.toContain('tok-')
+      expect(err).not.toHaveProperty('url')
+      expect(
+        lines()
+          .map(line => JSON.stringify(line))
+          .join(' '),
+      ).not.toContain('tok-')
+    })
+
+    test('C8 a refusal reserves no rate-limit slot', async () => {
+      answer(PINNED, '/list')
+      const refused = await failure(http.get('pinned', POB))
+      expect(refused).toBeInstanceOf(HttpDeniedHostError)
+      await ok(http.get('pinned', `${PINNED}/list`))
+      expect(dispatched).toEqual([{ origin: PINNED, path: '/list', at: 0 }])
+    })
+
+    test.each([301, 302, 303, 307, 308])(
+      'C9 C10 a %i from an allowed host to maxroll.gg is returned, not followed',
+      async status => {
+        agent
+          .get('https://one.test')
+          .intercept({ path: '/a', method: 'GET' })
+          .reply(status, '', { headers: { location: POB } })
+        const response = await ok(http.get('fast', 'https://one.test/a'))
+        expect(response.statusCode).toBe(status)
+        expect(dispatched.map(d => d.origin)).toEqual(['https://one.test'])
+      },
+    )
+
+    test.each([301, 302, 303, 307, 308])(
+      'C10 getCached returns a %i to maxroll.gg without following it',
+      async status => {
+        agent
+          .get('https://one.test')
+          .intercept({ path: '/b', method: 'GET' })
+          .reply(status, '', { headers: { location: POB } })
+        const response = await http.getCached('fast', 'https://one.test/b')
+        expect(response.statusCode).toBe(status)
+        expect(dispatched.map(d => d.origin)).toEqual(['https://one.test'])
+      },
+    )
+
+    test('C11 a host that only ends with the same letters is sent', async () => {
+      answer('https://notmaxroll.gg', '/a')
+      await ok(http.get('fast', 'https://notmaxroll.gg/a'))
+      expect(dispatched.map(d => d.origin)).toEqual(['https://notmaxroll.gg'])
+    })
   })
 
   test('an unknown source and a URL that does not parse are still request errors', async () => {
