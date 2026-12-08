@@ -213,3 +213,14 @@ describe('job control: the lazy pg-boss', () => {
     expect(built).toEqual([])
   })
 })
+
+describe('job control: the start lock timeout', () => {
+  test.each([0, -1, 1.5, Number.NaN])(
+    'T7 a start lock timeout of %s ms is refused when the control is made',
+    ms => {
+      expect(() => control({ startLockTimeoutMs: ms })).toThrow(
+        `startLockTimeoutMs must be a whole number of milliseconds above 0, got ${String(ms)}`,
+      )
+    },
+  )
+})

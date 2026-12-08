@@ -17,7 +17,12 @@ import {
   type StartRefusal,
   type StartScope,
 } from './start-plan.ts'
-import { StartRefused, startJob, type StartedRun } from './start.ts'
+import {
+  checkLockTimeout,
+  StartRefused,
+  startJob,
+  type StartedRun,
+} from './start.ts'
 
 export type StartResult = StartedRun | StartRefusal
 
@@ -68,6 +73,7 @@ export function createJobControl({
   startLockTimeoutMs,
   createBoss = options => new PgBoss(options),
 }: JobControlOptions): JobControl {
+  if (startLockTimeoutMs !== undefined) checkLockTimeout(startLockTimeoutMs)
   let starting: Promise<ControlBoss> | undefined
   let closing: Promise<void> | undefined
 

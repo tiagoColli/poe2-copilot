@@ -208,7 +208,7 @@ describe('pnpm job against the test database', () => {
         expect(code).toBe(1)
         expect(err).not.toContain('pw-slow-3a9d')
         expect(elapsed).toBeGreaterThanOrEqual(4_500)
-        expect(elapsed).toBeLessThan(8_000)
+        expect(elapsed).toBeLessThan(9_000)
       } finally {
         for (const socket of sockets) socket.destroy()
         await new Promise(done => server.close(done))

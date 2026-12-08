@@ -213,6 +213,20 @@ async function holdingFeedLock(
   }
 }
 
+async function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`no answer within ${String(ms)} ms`))
+    }, ms)
+  })
+  try {
+    return await Promise.race([promise, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const sha256 = (key: string) => createHash('sha256').update(key).digest('hex')
 
 function started(result: Awaited<ReturnType<JobControl['start']>>) {
@@ -425,11 +439,26 @@ describe('startJob through the job control', () => {
     expect(await runs()).toHaveLength(2)
   })
 
+  test('X18 a queue dropped after pg-boss cached it is refused as queue_missing and writes no run', async () => {
+    const c = control()
+    started(await c.start('video', { id: 'cached' }, null))
+    await admin.deleteQueue('video')
+    try {
+      expect(await c.start('video', { id: 'after' }, null)).toEqual({
+        refused: 'queue_missing',
+        message:
+          'the worker has not registered job video yet: restart or deploy the worker',
+      })
+      expect((await runs()).map(r => r.runKey)).toEqual([sha256('cached')])
+    } finally {
+      await admin.createQueue('video')
+    }
+  })
+
   test('X16 a start that waits on the lock past the lock timeout is refused as busy and writes nothing', async () => {
     await holdingFeedLock(async () => {
-      expect(
-        await control({ startLockTimeoutMs: 200 }).start('feed', {}, null),
-      ).toEqual({
+      const start = control({ startLockTimeoutMs: 200 }).start('feed', {}, null)
+      expect(await within(start, 3_000)).toEqual({
         refused: 'busy',
         message: 'another start of job feed is in progress: try again',
       })
