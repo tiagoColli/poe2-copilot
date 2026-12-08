@@ -27,6 +27,17 @@ function expectEstimate(result: EstimateResult, expected: ExpectedEstimate) {
   } else {
     expect(result.reason.code).toBe(expected.code)
   }
+  if (expected.excluded !== undefined) {
+    expect(result.counts.excluded).toEqual(expected.excluded)
+  }
+  if (expected.flaggedAgainst !== undefined) {
+    expect(result.flagged.map(f => f.comparedWith)).toEqual(
+      expected.flaggedAgainst,
+    )
+  }
+  if (expected.usedIds !== undefined) {
+    expect(result.used.map(u => u.id)).toEqual(expected.usedIds)
+  }
   if (expected.withFlagged === undefined) {
     expect(result.withFlagged).toBeUndefined()
   } else {
@@ -84,6 +95,8 @@ describe('E-table', () => {
       excluded: { 'no-price': 0, 'unknown-currency': 0, 'same-seller': 0 },
     })
     expect(result.withFlagged).toBeUndefined()
+    expect(result.used).toEqual([])
+    expect(result.flagged).toEqual([])
   })
 
   test('E4: no listings and empty rates is no-listings', () => {
@@ -98,7 +111,15 @@ describe('E-table', () => {
     }))
     const result = estimatePrice(searchOf(listings), RATES, NOW)
     expect(!result.ok && result.reason.code).toBe('no-listings')
-    expect(result.counts.excluded['no-price']).toBe(3)
+    expect(result.counts).toEqual({
+      fetched: 3,
+      total: 40,
+      used: 0,
+      flagged: 0,
+      excluded: { 'no-price': 3, 'unknown-currency': 0, 'same-seller': 0 },
+    })
+    expect(result.used).toEqual([])
+    expect(result.flagged).toEqual([])
   })
 
   test('E6: flags that leave too few give no estimate with withFlagged', () => {
@@ -140,10 +161,13 @@ describe('E-table', () => {
     )
   })
 
-  test('E10: a NaN total counts as the listings', () => {
-    const result = estimatePrice(searchOf(bait(), Number.NaN), RATES, NOW)
-    expect(result.counts.total).toBe(7)
-  })
+  test.each([Number.NaN, Number.POSITIVE_INFINITY])(
+    'E10: a %s total counts as the listings',
+    total => {
+      const result = estimatePrice(searchOf(bait(), total), RATES, NOW)
+      expect(result.counts.total).toBe(7)
+    },
+  )
 
   test('E11: an invalid now or indexedAt throws RangeError', () => {
     expect(() =>
@@ -245,6 +269,60 @@ describe('E-table', () => {
     expect(result.ok && result.confidence.reasons.map(r => r.code)).toEqual([
       'few-listings',
     ])
+  })
+
+  test('E20: flagged listings are left out of the age median', () => {
+    const listings = listingsOf(BAIT).map((l, i) =>
+      i < 4 ? { ...l, indexedAt: new Date(NOW.getTime() - 48 * 3_600_000) } : l,
+    )
+    const result = estimatePrice(searchOf(listings, 60), RATES, NOW)
+    expect(result.ok && result.confidence.reasons.map(r => r.code)).toEqual([
+      'few-listings',
+    ])
+  })
+
+  test('E21: flagRatio is passed to the flag rule', () => {
+    const result = estimatePrice(searchOf(bait(), 60), RATES, NOW, {
+      flagRatio: 0.01,
+    })
+    expect(result.flagged).toEqual([])
+    expect(result.used).toHaveLength(7)
+  })
+
+  test('E22: thinMarketTotal is passed to the confidence', () => {
+    const result = estimatePrice(searchOf(bait(), 60), RATES, NOW, {
+      thinMarketTotal: 61,
+    })
+    expect(result.ok && result.confidence.reasons.map(r => r.code)).toEqual([
+      'few-listings',
+      'thin-market',
+    ])
+  })
+
+  test('E23: maxMedianAgeHours is passed to the confidence', () => {
+    const result = estimatePrice(searchOf(bait(), 60), RATES, NOW, {
+      maxMedianAgeHours: 0.5,
+    })
+    expect(result.ok && result.confidence.reasons.map(r => r.code)).toEqual([
+      'few-listings',
+      'old-listings',
+    ])
+  })
+
+  test('E24: the listing levels are passed to the confidence', () => {
+    const result = estimatePrice(searchOf(bait(), 60), RATES, NOW, {
+      mediumListings: 3,
+      highListings: 5,
+    })
+    expect(result.ok && result.confidence).toEqual({
+      level: 'high',
+      reasons: [],
+    })
+    const medium = estimatePrice(searchOf(bait(), 60), RATES, NOW, {
+      mediumListings: 6,
+      highListings: 8,
+    })
+    expect(medium.ok && medium.confidence.level).toBe('low')
   })
 
   test('a bad option throws before anything else', () => {

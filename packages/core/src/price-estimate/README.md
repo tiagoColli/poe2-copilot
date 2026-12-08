@@ -21,11 +21,18 @@ const advice = adviseSale(estimate) // { code, price?, reason }
 
 ## The rule, step by step
 
-1. **Price in exalted.** `exalted` is always 1 (a listed `exalted` rate is ignored). Any other currency needs an own, finite rate above 0, else the listing is excluded as `unknown-currency`. A `null` price, or an amount that is not finite or not above 0, is excluded as `no-price`. Prices are never rounded; the caller rounds for display.
+1. **Price in exalted.** `exalted` is always 1 (a listed `exalted` rate is ignored). Any other currency needs an own, finite rate above 0, else the listing is excluded as `unknown-currency`. A `null` price, an amount that is not finite or not above 0, or a price in exalted that is not finite or not above 0 (an overflow or underflow of `amount × rate`), is excluded as `no-price`. Prices are never rounded; the caller rounds for display.
 2. **One per seller.** Listings are grouped by `seller.account` exactly as written. The cheapest in exalted is kept (ties by listing `id`); the rest are excluded as `same-seller`. The kept listings are sorted by price, then `id`, so the input order never matters.
 3. **Flag suspected bait.** From the cheapest up, a listing is flagged when its price is below `flagRatio` times the median of every listing above it. The first listing that is not flagged stops the scan, and at most a third of the listings are flagged.
 4. **Prices.** Nearest-rank percentiles, so each price is a real asking price: `quickSell` is the p25 and `patient` the median of the unflagged listings. When anything was flagged, `withFlagged` holds the same two prices over all kept listings.
-5. **Too few.** Fewer than `minListings` unflagged listings gives `ok: false`: `no-listings` when nothing was passed in or everything was excluded, `too-few-listings` otherwise, `no-rates` when `rates` is empty. The counts and flags are still returned, and `withFlagged` when something was flagged and all kept listings reach `minListings`.
+5. **No estimate.** `ok: false` comes from the first of these checks, in order:
+   - `no-listings` when the search has no listings;
+   - `no-rates` when `rates` has no entries, even when every listing is priced in exalted (converting only those would drop the expensive end);
+   - `no-listings` when every listing was excluded in step 1;
+   - `too-few-listings` when fewer than `minListings` unflagged listings are left after step 3.
+
+   The counts, `used` and `flagged` are still returned, and `withFlagged` when something was flagged and all kept listings reach `minListings`.
+
 6. **Confidence.** Starts from the number of listings used (`few-listings` below `highListings`), then drops one level (never below low) for each weak signal, adding its reason: `thin-market`, `old-listings` (median age of the used listings), `not-instant-buyout`.
 
 ## Options

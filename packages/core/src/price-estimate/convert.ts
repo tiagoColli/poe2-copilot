@@ -29,5 +29,7 @@ export function toExalted(
     }
   }
   const value = price.amount * rate
-  return Number.isFinite(value) ? { value } : { excluded: 'no-price' }
+  return Number.isFinite(value) && value > 0
+    ? { value }
+    : { excluded: 'no-price' }
 }

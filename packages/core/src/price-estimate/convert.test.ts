@@ -14,7 +14,7 @@ function priced(amount: number, currency: string): Listing {
   }
 }
 
-describe('CV1–CV13: a price converts to exalted, or is excluded as no-price or unknown-currency', () => {
+describe('CV1–CV14: a price converts to exalted, or is excluded as no-price or unknown-currency', () => {
   test.each([
     ['CV1', priced(40, 'exalted'), R, 40],
     ['CV2', priced(0.5, 'divine'), R, 50],
@@ -38,6 +38,7 @@ describe('CV1–CV13: a price converts to exalted, or is excluded as no-price or
     ['CV7 NaN', priced(Number.NaN, 'exalted')],
     ['CV7 Infinity', priced(Number.POSITIVE_INFINITY, 'exalted')],
     ['CV13 overflow', priced(1e308, 'divine')],
+    ['CV14 underflow', priced(5e-324, 'chaos')],
   ])('%s is no-price', (_id, listing) => {
     expect(toExalted(listing, R)).toEqual({ excluded: 'no-price' })
   })
@@ -50,6 +51,11 @@ describe('CV1–CV13: a price converts to exalted, or is excluded as no-price or
     ['CV9 Infinity', priced(1, 'divine'), { divine: Number.POSITIVE_INFINITY }],
     ['CV12 toString', priced(1, 'toString'), R],
     ['CV12 __proto__', priced(1, '__proto__'), R],
+    [
+      'CV12 inherited rate',
+      priced(1, 'chaos'),
+      Object.create({ chaos: 2 }) as CurrencyRates,
+    ],
   ])('%s is unknown-currency', (_id, listing, rates) => {
     expect(toExalted(listing, rates)).toEqual({ excluded: 'unknown-currency' })
   })

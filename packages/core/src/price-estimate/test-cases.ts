@@ -1,5 +1,10 @@
 import type { CurrencyRates, Listing, ListingSearch } from '../trade/index.ts'
-import type { AdviceCode, AdviceReasonCode, ConfidenceCode } from './types.ts'
+import type {
+  AdviceCode,
+  AdviceReasonCode,
+  ConfidenceCode,
+  ExclusionReason,
+} from './types.ts'
 
 export const NOW = new Date('2026-12-07T12:00:00Z')
 export const RATES: CurrencyRates = { divine: 100, chaos: 0.25 }
@@ -53,6 +58,9 @@ export interface ExpectedEstimate {
   readonly used: number
   readonly flagged: number
   readonly withFlagged?: readonly [number, number]
+  readonly excluded?: Readonly<Record<ExclusionReason, number>>
+  readonly flaggedAgainst?: readonly number[]
+  readonly usedIds?: readonly string[]
 }
 
 export interface SharedCase {
@@ -107,6 +115,7 @@ export const AC6_CASES: readonly SharedCase[] = [
       used: 5,
       flagged: 2,
       withFlagged: [3, 42],
+      flaggedAgainst: [42, 45],
     },
     advice: { code: 'sell-now', price: 42, reason: 'small-spread' },
   },
@@ -132,6 +141,8 @@ export const AC6_CASES: readonly SharedCase[] = [
       reasons: ['few-listings'],
       used: 4,
       flagged: 0,
+      excluded: { 'no-price': 0, 'unknown-currency': 0, 'same-seller': 3 },
+      usedIds: ['a1', 'b1', 'c1', 'd1'],
     },
     advice: { code: 'cannot-tell', reason: 'low-confidence' },
   },
@@ -139,9 +150,9 @@ export const AC6_CASES: readonly SharedCase[] = [
     name: 'mixed currencies',
     search: searchOf(
       [
-        listing('a', 'A', 0.5, 'divine'),
-        listing('b', 'B', 45),
         listing('c', 'C', 200, 'chaos'),
+        listing('b', 'B', 45),
+        listing('a', 'A', 0.5, 'divine'),
         listing('d', 'D', 55),
         listing('e', 'E', 0.6, 'divine'),
       ],
@@ -155,6 +166,7 @@ export const AC6_CASES: readonly SharedCase[] = [
       reasons: ['few-listings'],
       used: 5,
       flagged: 0,
+      usedIds: ['b', 'a', 'c', 'd', 'e'],
     },
     advice: { code: 'sell-now', price: 50, reason: 'small-spread' },
   },
