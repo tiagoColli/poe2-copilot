@@ -123,6 +123,26 @@ describe('import_guide_links', () => {
     })
   })
 
+  test('T11 a link the chat added can be corrected by the chat', async () => {
+    await withRollback(db, async tx => {
+      await setGameVersion(tx, '0.5.5', new Date('2026-09-01'), silent)
+      await call(tx, list)
+      const result = await call(tx, {
+        links: [{ ...list.links[1], title: 'Guide B, fixed' }],
+      })
+      expect(result).toEqual({
+        kind: 'ok',
+        value: {
+          inserted: 0,
+          updated: 1,
+          unchanged: 0,
+          skipped: 0,
+          status: 'unreviewed',
+        },
+      })
+    })
+  })
+
   test('T5 an unknown version is a tool error naming the link', async () => {
     await withRollback(db, async tx => {
       const error = await call(tx, {
