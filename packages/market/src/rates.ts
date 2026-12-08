@@ -153,7 +153,7 @@ function disagreementsOf(
   })
 }
 
-/** Every Currency line in exalted (`primaryValue` times exalted per primary), `exalted` exactly 1. */
+/** Every Currency line in exalted (`primaryValue` times exalted per primary), `exalted` exactly 1; a repeated id keeps its first usable line. */
 function currencyRatesOf(
   input: Fetched<ExchangeOverview> | undefined,
 ): DivExRates['currencyRates'] {
@@ -171,8 +171,8 @@ function currencyRatesOf(
       skipped.push(id)
     } else {
       entries.push([id, value])
+      seen.add(id)
     }
-    seen.add(id)
   }
   return {
     rates: Object.fromEntries([...entries, ['exalted', 1]]),

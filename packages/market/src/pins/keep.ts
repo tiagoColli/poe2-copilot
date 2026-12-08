@@ -4,7 +4,7 @@ export const PIN_LEAGUE = 'Forbidden Rites'
 export const PIN_HOUR = 1796673600
 export const PIN_HOUR_FILE = 'ggg/hour-1796673600.json'
 
-const LISTING_CURRENCIES = [
+export const LISTING_CURRENCIES = [
   'aug',
   'transmute',
   'exalted',

@@ -24,7 +24,8 @@ out or passed as `undefined` (a failed fetch): that source reports
   a rate (its `fetchedAt` is the fetch time, not the market time, and may be
   stale); `disagreements` lists the others further than `disagreement` from
   it. `currencyRates` is poe.ninja's Currency overview as exalted per unit
-  (`exalted` is exactly 1; unusable lines are named in `skipped`).
+  (`exalted` is exactly 1; unusable lines, and repeats of an id after its
+  first usable line, are named in `skipped`).
   - poe.ninja: its core, `exalted / divine` per primary currency.
   - poe2scout: the league's `divinePrice`, only when its base currency is
     exalted.

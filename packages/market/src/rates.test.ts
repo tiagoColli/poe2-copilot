@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { LISTING_CURRENCIES } from './pins/keep.ts'
 import { loadPins } from './test-pins.ts'
 import { resolveLeague } from './league.ts'
 import {
@@ -309,6 +310,21 @@ describe('divExRates', () => {
     expect(result.bySource.poe2scout).toMatchObject({ rate: 300 })
   })
 
+  test('reads poe2scout and GGG by the league name, not its poe.ninja id', () => {
+    const league = resolveLeague({
+      ninja: [{ id: 'forbidden-rites', name: FR }],
+      scout: [{ name: FR }],
+    })
+    const result = divExRates({
+      league,
+      scoutLeagues: scoutWith(300),
+      gggHour: gggWith(400),
+    })
+    expect(result.league).toBe(FR)
+    expect(result.bySource.poe2scout).toMatchObject({ rate: 300 })
+    expect(result.bySource.ggg).toMatchObject({ rate: 400 })
+  })
+
   test('returns the poe.ninja, poe2scout and GGG rates of the pinned recordings', async () => {
     const pins = await loadPins()
     const result = divExRates({
@@ -370,6 +386,38 @@ describe('currencyRates', () => {
     expect(skipped).toEqual(['zero', 'nan', 'alch', 'alch'])
     expect(rates.alch).toBe(0.0088 * 371.4)
     expect(Object.keys(rates)).toEqual(['alch', 'exalted'])
+  })
+
+  test('converts with exalted per primary when the primary is neither divine nor exalted', () => {
+    const input = overview(core('chaos', { exalted: 0.05, divine: 0.000125 }), [
+      line('alch', 70),
+      line('divine', 8000),
+    ])
+    const { rates } = loaded(ratesOf(input))
+    expect(rates.alch).toBeCloseTo(3.5, 10)
+    expect(rates.divine).toBeCloseTo(400, 10)
+    expect(rates.exalted).toBe(1)
+  })
+
+  test('keeps the first usable line of a repeated id when an earlier one is unusable', () => {
+    const input = overview(core('divine', { exalted: 371.4 }), [
+      line('alch', Number.NaN),
+      line('alch', 0.0088),
+      line('alch', 0.01),
+    ])
+    const { rates, skipped } = loaded(ratesOf(input))
+    expect(rates.alch).toBe(0.0088 * 371.4)
+    expect(skipped).toEqual(['alch', 'alch'])
+  })
+
+  test('holds every trade2 listing currency of the pinned Currency overview, exalted exactly 1', async () => {
+    const { ninjaCurrency } = await loadPins()
+    const { rates } = loaded(ratesOf(ninjaCurrency))
+    for (const id of LISTING_CURRENCIES) {
+      expect(Number.isFinite(rates[id]) && (rates[id] ?? 0) > 0, id).toBe(true)
+    }
+    expect(rates.exalted).toBe(1)
+    expect(rates.divine).toBeCloseTo(351.2, 6)
   })
 
   test('keeps a line with the id __proto__ as an own key', () => {

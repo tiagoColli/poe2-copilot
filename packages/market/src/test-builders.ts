@@ -31,7 +31,7 @@ export function line(
   return {
     id,
     name: id,
-    category: 'Currency',
+    category: 'Vaal',
     primaryValue,
     volumePrimaryValue,
     maxVolumeCurrency: 'divine',

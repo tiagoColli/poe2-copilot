@@ -122,12 +122,13 @@ const MARKET_MESSAGE =
   'The market package is pure: import only its own files and @poe2/core, @poe2/sources types; no I/O, clock or randomness.'
 
 const MARKET_PACKAGES = '@poe2/(?:core|sources)'
-const MARKET_FOREIGN_IMPORT = `^(?!\\./[\\w-]+\\.ts$|${MARKET_PACKAGES}$)`
+const MARKET_FOREIGN_IMPORT = `^(?!\\./(?!test-)[\\w-]+\\.ts$|${MARKET_PACKAGES}$)`
 
 /** @type {import("eslint").Linter.Config} */
 export const marketPurity = {
   files: ['packages/market/src/**'],
   ignores: ['**/*.test.ts', '**/test-*.ts', 'packages/market/src/pins/**'],
+  linterOptions: { noInlineConfig: true },
   plugins: { '@typescript-eslint': tseslint.plugin },
   rules: {
     ...pureRules(MARKET_FOREIGN_IMPORT, MARKET_MESSAGE),

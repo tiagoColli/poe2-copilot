@@ -62,7 +62,7 @@ describe('trimScoutItems', () => {
 
   test('keeps an item by its apiId or by its path, and the first unpathed and unidentified ones', () => {
     const items = [
-      item('divine', null),
+      item('divine', 'Metadata/NotPinned'),
       item('not-pinned', EXALTED_PATH),
       item('not-pinned', 'Metadata/X'),
       item('bare-1', null),
@@ -97,7 +97,7 @@ describe('trimHour', () => {
   })
   const wholePath = WHOLE_MARKET_PATHS[1] ?? UNLISTED_PATH
 
-  test('keeps the pin league div/ex market, the listed-against-unit markets and the whole-market paths', () => {
+  test('keeps the pin league div/ex market, the listed-against-unit markets and the whole-market paths, in either pair order', () => {
     const markets = [
       market(PIN_LEAGUE, DIVINE_PATH, EXALTED_PATH),
       market(
@@ -107,9 +107,15 @@ describe('trimHour', () => {
       ),
       market(
         PIN_LEAGUE,
+        EXALTED_PATH,
+        'Metadata/Items/Currency/CurrencyUpgradeToRare',
+      ),
+      market(
+        PIN_LEAGUE,
         wholePath,
         'Metadata/Items/Currency/CurrencyRerollRare',
       ),
+      market(PIN_LEAGUE, 'Metadata/Y', wholePath),
       market(
         PIN_LEAGUE,
         'Metadata/Items/Currency/CurrencyRerollRare',
@@ -123,6 +129,6 @@ describe('trimHour', () => {
       markets: unknown[]
     }
     expect(kept.next_change_id).toBe(5)
-    expect(kept.markets).toEqual(markets.slice(0, 3))
+    expect(kept.markets).toEqual(markets.slice(0, 5))
   })
 })
