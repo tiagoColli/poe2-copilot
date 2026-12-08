@@ -100,6 +100,7 @@ describe('buildHealth', () => {
     const [row] = build({
       jobs: [job('noop', '5 * * * *')],
       schedules: [
+        { ...registered, key: 'before', cron: '8 * * * *' },
         registered,
         { ...registered, key: 'other', cron: '9 * * * *' },
       ],
