@@ -79,6 +79,45 @@ const BACKFILL_PATTERN = {
 const ITEM_TEXT_MESSAGE =
   'The item text parser is pure: import only from its own folder, no I/O, clock or randomness.'
 
+const PRICE_ESTIMATE_MESSAGE =
+  'The price estimator is pure: import only from its own folder and the trade types, no I/O, clock or randomness.'
+
+/**
+ * @param {string} importRegex
+ * @param {string} message
+ * @returns {import("eslint").Linter.RulesRecord}
+ */
+function pureRules(importRegex, message) {
+  return {
+    'no-restricted-imports': [
+      'error',
+      { patterns: [{ regex: importRegex, message }] },
+    ],
+    'no-restricted-syntax': [
+      'error',
+      { selector: 'ImportExpression', message },
+    ],
+    'no-restricted-globals': [
+      'error',
+      { name: 'fetch', message: NETWORK_MESSAGE },
+      { name: 'process', message },
+      { name: 'require', message },
+      { name: 'Date', message },
+      { name: 'performance', message },
+    ],
+    'no-restricted-properties': [
+      'error',
+      ...['globalThis', 'global'].map(object => ({
+        object,
+        property: 'fetch',
+        message: NETWORK_MESSAGE,
+      })),
+      { object: 'Date', property: 'now', message },
+      { object: 'Math', property: 'random', message },
+    ],
+  }
+}
+
 const MODULE_PATHS = ['module', 'node:module'].map(name => ({
   name,
   message: BACKFILL_MESSAGE,
@@ -179,34 +218,15 @@ export default defineConfig(
   {
     files: ['packages/core/src/item-text/**'],
     ignores: ['**/*.test.ts', '**/test-*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [{ regex: '^(?!\\./)', message: ITEM_TEXT_MESSAGE }] },
-      ],
-      'no-restricted-syntax': [
-        'error',
-        { selector: 'ImportExpression', message: ITEM_TEXT_MESSAGE },
-      ],
-      'no-restricted-globals': [
-        'error',
-        { name: 'fetch', message: NETWORK_MESSAGE },
-        { name: 'process', message: ITEM_TEXT_MESSAGE },
-        { name: 'require', message: ITEM_TEXT_MESSAGE },
-        { name: 'Date', message: ITEM_TEXT_MESSAGE },
-        { name: 'performance', message: ITEM_TEXT_MESSAGE },
-      ],
-      'no-restricted-properties': [
-        'error',
-        ...['globalThis', 'global'].map(object => ({
-          object,
-          property: 'fetch',
-          message: NETWORK_MESSAGE,
-        })),
-        { object: 'Date', property: 'now', message: ITEM_TEXT_MESSAGE },
-        { object: 'Math', property: 'random', message: ITEM_TEXT_MESSAGE },
-      ],
-    },
+    rules: pureRules('^(?!\\./)', ITEM_TEXT_MESSAGE),
+  },
+  {
+    files: ['packages/core/src/price-estimate/**'],
+    ignores: ['**/*.test.ts', '**/test-*.ts'],
+    rules: pureRules(
+      '^(?!(?:\\./|\\.\\./trade/)[\\w-]+\\.ts$)',
+      PRICE_ESTIMATE_MESSAGE,
+    ),
   },
   {
     files: ['packages/tools/src/**', 'packages/jobs/src/**'],
