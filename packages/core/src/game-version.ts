@@ -5,6 +5,8 @@ export type ParsedGameVersion = {
   version: string
   label: string
   kind: GameVersionKind
+  build?: number
+  letter?: string
 }
 
 export class GameVersionLabelError extends Error {
@@ -54,7 +56,13 @@ export function parseGameVersion(label: string): ParsedGameVersion {
         : letter !== undefined
           ? 'letter'
           : 'release'
-  return { version, label: trimmed, kind }
+  return {
+    version,
+    label: trimmed,
+    kind,
+    ...(build !== undefined && { build: Number(build) }),
+    ...(letter !== undefined && { letter: letter.toLowerCase() }),
+  }
 }
 
 export function compareGameVersions(a: string, b: string): number {
