@@ -202,9 +202,10 @@ until a local worker takes it. Run them on a machine with a lasting
 `ref_tree_edges`. It has no schedule; `refresh-reference` sends it daily, and it
 can be run alone with `pnpm job run refresh-tree`.
 
-1. The tags list is read and the newest release tag picked (`0.5.2`, `1.0`;
-   `latest` and maintenance labels are skipped). The tag's commit gives the
-   release date, an estimate.
+1. The tags list is read and the newest version tag picked (`0.5.2`, `1.0`,
+   `1.0.0b`, `1.0.0.1`). A name with anything beside the version (`latest`,
+   `1.0.0-beta`, `1.0.0 Hotfix 2`, maintenance labels) is skipped and listed in
+   an `info` event. The tag's commit gives the release date, an estimate.
 2. `data.json` is read **at that commit**, so the tag can't change the path.
    The bytes go to the raw store before they are parsed.
 3. The tag's game version is recorded, and a `warn` event
