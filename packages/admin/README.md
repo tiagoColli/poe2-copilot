@@ -24,7 +24,7 @@ echoed.
 | `GET /runs`               | the runs that match the query (below), newest first                                                                       |
 | `GET /runs/<id>`          | one run with its counts, its newest 500 events and its children; 404 when unknown                                         |
 | `GET /jobs`               | every on-demand job with its `params` JSON Schema and its `form` id (or null)                                             |
-| `POST /jobs/<name>/start` | body `{ "params": { ... } }` (or empty); 202 `{ runId, jobId, started }`                                                  |
+| `POST /jobs/<name>/start` | body `{ "params": { ... } }` (or empty, still sent as JSON); 202 `{ runId, jobId, started }`                              |
 | `GET /forms`              | the form registry                                                                                                         |
 | `POST /forms/patch-note`  | body `{ url, title, date, format: "html" \| "markdown", body, replace? }`; 202 `{ runId, jobId, started, rawHash }`       |
 
@@ -44,7 +44,8 @@ that never ran, and one for a registered schedule of a job no longer listed
 (`known: false`). `scheduled` says whether the worker registered the job's
 schedule (a job in `JOBS_DISABLED_SCHEDULES` keeps its `cron` with
 `scheduled: false`); `nextRun` comes from pg-boss's own schedule walk.
-`scheduler.alive` is true while a scheduling worker has a fresh heartbeat.
+`scheduler.alive` is true while a scheduling worker's heartbeat is at most
+three intervals old on the database clock, the rule pg-boss itself uses.
 `versionLabel` is the source version of the last success.
 
 ### Runs query
@@ -66,7 +67,8 @@ or repeated key is 400 `invalid_query`.
 
 ### Refusals
 
-A refused start answers `{ "error": <kind>, "message", "issues"? }`:
+A refused start answers `{ "error": <kind>, "message", "issues"? }`; a
+refused patch note also carries the `rawHash` it already stored:
 
 | Kind             | Status | When                                                           |
 | ---------------- | ------ | -------------------------------------------------------------- |
@@ -78,8 +80,12 @@ A refused start answers `{ "error": <kind>, "message", "issues"? }`:
 | `queue_missing`  | 409    | no worker has created the job's queue yet: start `pnpm worker` |
 | `busy`           | 409    | another start of the same request holds the lock; try again    |
 
-Bad JSON is 400 `invalid_json`, a body that is not JSON 415, a body that does
-not fit the route 400 `invalid_input`.
+Every POST must say `Content-Type: application/json`, even with an empty
+body, or it is 415: a request without it could come from another page
+without a preflight. Bad JSON is 400 `invalid_json`, a declared or actual
+body over the cap 413, and a body that does not fit the route 400
+`invalid_input`. Every `issues` entry is `{ field, message }`, `field`
+being the dotted path (empty for the whole body).
 
 ## Dates
 
