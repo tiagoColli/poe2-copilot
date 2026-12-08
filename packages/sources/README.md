@@ -398,6 +398,28 @@ the item's key order, each with `source` (the `domain` when it is a known mod
 source, else `'other'`), `domain`, `statId` (the hash without `stat.`, `null`
 without a hash) and `text` (`[A|B]` written as `B`, `[A]` as `A`).
 
+Run a price-check search with `searchListings(sources, { league, body,
+limit })`: it searches, then fetches the first `limit` results (1 to 100,
+default 20) 10 at a time, one request after another, and returns `{ total,
+instantBuyout, listings, queryId, hashes, cache }`. `instantBuyout` is true
+when the status is `securable`. Delisted results are left out; a chunk that
+fails fails the whole call, with no partial result. `searchTrade2` and
+`fetchTrade2Listings` are the two steps, for a caller that fetches more of a
+search later.
+
+- **Search memo.** The same league and body (keys in any order, arrays in
+  order) on the same `sources` within 5 minutes (`SEARCH_MEMO_TTL_MS`) is
+  answered from memory, `cache: 'hit'`, with no request; a hit does not
+  extend it. At most 100 searches (`SEARCH_MEMO_MAX`) are kept per `sources`,
+  the oldest dropped first. A failed search keeps nothing. The server builds
+  one `sources` per runtime, so every tool call shares it. A fetch is a GET
+  and the 5-minute cache answers a repeated one, so a repeated price check
+  within 5 minutes sends no request.
+- **The first fetch waits.** Until the site's rate-limit headers have been
+  seen, a call follows the static 1 per 5 s rule, so the fetch right after
+  the first search waits up to 5 s. After that, search and fetch follow
+  their own policies from the headers.
+
 Record the trade2 fixtures alone with `pnpm fixtures:record -- --source
 trade2` (leagues, then a search for rare rings, then a fetch of its first 3
 results). The search runs on the first temporary `poe2` league of the list,
