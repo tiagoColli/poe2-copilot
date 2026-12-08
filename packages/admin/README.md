@@ -83,8 +83,9 @@ refused patch note also carries the `rawHash` it already stored:
 Every POST must say `Content-Type: application/json`, even with an empty
 body, or it is 415: a request without it could come from another page
 without a preflight. Bad JSON is 400 `invalid_json`, a declared or actual
-body over the cap 413, and a body that does not fit the route 400
-`invalid_input`. Every `issues` entry is `{ field, message }`, `field`
+body over the cap 413 (a body that runs on more than 16 MiB past the cap
+has its connection cut instead), and a body that does not fit the route
+400 `invalid_input`. Every `issues` entry is `{ field, message }`, `field`
 being the dotted path (empty for the whole body).
 
 ## Dates

@@ -10,6 +10,7 @@ import type { AdminService } from './service.ts'
 export const ADMIN_PREFIX = '/api/admin'
 export const MAX_ADMIN_BODY_BYTES = 1024 * 1024
 export const MAX_PATCH_NOTE_REQUEST_BYTES = 4 * 1024 * 1024
+export const MAX_DRAIN_BYTES = 16 * 1024 * 1024
 
 const PASTE_REFUSED =
   'the feed already stored this note; send replace: true to keep your text'
@@ -27,12 +28,13 @@ const startBody = z.strictObject({
 })
 
 function sendJson(res: ServerResponse, reply: Reply): void {
+  const body = JSON.stringify(reply.body)
   res
     .writeHead(reply.status, {
       'Content-Type': 'application/json; charset=utf-8',
       ...reply.headers,
     })
-    .end(JSON.stringify(reply.body))
+    .end(body)
 }
 
 function isJsonType(header: string): boolean {
@@ -47,6 +49,7 @@ async function readBody(
   let size = 0
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length
+    if (size > limit + MAX_DRAIN_BYTES) break
     if (size <= limit) chunks.push(chunk)
   }
   return size > limit ? undefined : Buffer.concat(chunks)
@@ -282,7 +285,7 @@ export function handleAdmin(
       if (!res.headersSent) {
         sendJson(res, { status: 500, body: { error: 'internal' } })
       } else {
-        res.end()
+        res.destroy()
       }
     }
     return true

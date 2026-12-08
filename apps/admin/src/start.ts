@@ -126,9 +126,10 @@ function stackOf(error: unknown): string {
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body)
   res
     .writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
-    .end(JSON.stringify(body))
+    .end(text)
 }
 
 export function createAdminServer(

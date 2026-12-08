@@ -22,6 +22,7 @@ import type { FormEntry } from './forms.ts'
 import {
   handleAdmin,
   MAX_ADMIN_BODY_BYTES,
+  MAX_DRAIN_BYTES,
   MAX_PATCH_NOTE_REQUEST_BYTES,
 } from './http.ts'
 import type { AdminRefusal } from './refusals.ts'
@@ -118,6 +119,53 @@ const note = (body: string) =>
     format: 'html',
     body,
   })
+
+const CHUNK = Buffer.alloc(64 * 1024, 0x20)
+
+/**
+ * Streams `bytes` of spaces as a POST body (chunked unless a length is
+ * declared) and stops early when the server cuts the connection.
+ */
+async function push(
+  path: string,
+  bytes: number,
+  headers: Record<string, string> = {},
+): Promise<{ status: number | undefined; cut: boolean }> {
+  const req = request(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+  })
+  let status: number | undefined
+  const link = { closed: false }
+  const done = new Promise<void>(resolve => {
+    req.on('socket', socket => {
+      socket.on('close', () => {
+        link.closed = true
+        resolve()
+      })
+    })
+  })
+  req.on('response', res => {
+    status = res.statusCode
+    res.resume()
+  })
+  req.on('error', () => undefined)
+  let sent = 0
+  while (sent < bytes && !link.closed) {
+    sent += CHUNK.length
+    if (!req.write(CHUNK)) {
+      await Promise.race([
+        new Promise(resolve => req.once('drain', resolve)),
+        done,
+      ])
+    }
+  }
+  const cut = sent < bytes || link.closed
+  if (!link.closed) req.end()
+  await Promise.race([done, new Promise(resolve => setTimeout(resolve, 1000))])
+  req.destroy()
+  return { status, cut }
+}
 
 describe('handleAdmin', () => {
   test("T1: GET /api/admin/health answers 200 with the service's health", async () => {
@@ -330,6 +378,46 @@ describe('handleAdmin', () => {
     expect(status).toBe(413)
     expect(service.start).not.toHaveBeenCalled()
   }, 2000)
+
+  test.each([
+    ['/api/admin/jobs/x/start', MAX_ADMIN_BODY_BYTES],
+    ['/api/admin/forms/patch-note', MAX_PATCH_NOTE_REQUEST_BYTES],
+  ])(
+    'a chunked body over the cap of %s is 413 with no length declared',
+    async (path, limit) => {
+      const { status, cut } = await push(path, limit + CHUNK.length)
+      expect({ status, cut }).toEqual({ status: 413, cut: false })
+      expect(service.start).not.toHaveBeenCalled()
+      expect(service.addPatchNote).not.toHaveBeenCalled()
+    },
+  )
+
+  test.each([
+    ['chunked', {}],
+    ['declared', { 'Content-Length': String(512 * 1024 * 1024) }],
+  ])(
+    'a %s body that runs past the drain allowance has its connection cut',
+    async (_kind, headers) => {
+      const { cut } = await push(
+        '/api/admin/jobs/x/start',
+        MAX_ADMIN_BODY_BYTES + MAX_DRAIN_BYTES + 32 * 1024 * 1024,
+        headers,
+      )
+      expect(cut).toBe(true)
+      expect(service.start).not.toHaveBeenCalled()
+    },
+    20_000,
+  )
+
+  test('a reply that cannot be serialized is 500, not an empty success', async () => {
+    service.health.mockResolvedValueOnce({
+      ...healthReply,
+      big: 1n,
+    } as unknown as AdminHealth)
+    const res = await fetch(`${base}/api/admin/health`)
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: 'internal' })
+  })
 
   test('a method named like an object property is 405, not a handler', async () => {
     const handle = handleAdmin(
