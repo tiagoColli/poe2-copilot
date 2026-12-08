@@ -1,0 +1,28 @@
+[
+  {
+    "hash": "tWaWf_etR35XiDCfg5gtX1TpSyFu6KfRi_baxf_aD6E",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/grindinggear/poe2-skilltree-export/tags?per_page=100",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "public, max-age=60, s-maxage=60",
+            "etag": "W/\"935a7a17c9c235f9ae05e0c064904ebce435e82524dde8a1088ebb643311e320\"",
+            "last-modified": "Mon, 07 Dec 2026 12:37:28 GMT"
+          },
+          "body": "W3sibmFtZSI6IjAuNS4yIiwiemlwYmFsbF91cmwiOiJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2dyaW5kaW5nZ2Vhci9wb2UyLXNraWxsdHJlZS1leHBvcnQvemlwYmFsbC9yZWZzL3RhZ3MvMC41LjIiLCJ0YXJiYWxsX3VybCI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZ3JpbmRpbmdnZWFyL3BvZTItc2tpbGx0cmVlLWV4cG9ydC90YXJiYWxsL3JlZnMvdGFncy8wLjUuMiIsImNvbW1pdCI6eyJzaGEiOiIxZTllYjJkOGMxOTQ2Mzk4YzNhYWFhY2ZiYWVhZDVjNzVjMGQxZmE2IiwidXJsIjoiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9ncmluZGluZ2dlYXIvcG9lMi1za2lsbHRyZWUtZXhwb3J0L2NvbW1pdHMvMWU5ZWIyZDhjMTk0NjM5OGMzYWFhYWNmYmFlYWQ1Yzc1YzBkMWZhNiJ9LCJub2RlX2lkIjoiUkVGX2t3RE9TbndCNzY5eVpXWnpMM1JoWjNNdk1DNDFMakkifSx7Im5hbWUiOiIwLjUuMSIsInppcGJhbGxfdXJsIjoiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9ncmluZGluZ2dlYXIvcG9lMi1za2lsbHRyZWUtZXhwb3J0L3ppcGJhbGwvcmVmcy90YWdzLzAuNS4xIiwidGFyYmFsbF91cmwiOiJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2dyaW5kaW5nZ2Vhci9wb2UyLXNraWxsdHJlZS1leHBvcnQvdGFyYmFsbC9yZWZzL3RhZ3MvMC41LjEiLCJjb21taXQiOnsic2hhIjoiMzllYWZjZmY4NDhlNWRlYzk5NGMyZDdjN2NiOTY5NDE1OGU2OTM3MCIsInVybCI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZ3JpbmRpbmdnZWFyL3BvZTItc2tpbGx0cmVlLWV4cG9ydC9jb21taXRzLzM5ZWFmY2ZmODQ4ZTVkZWM5OTRjMmQ3YzdjYjk2OTQxNThlNjkzNzAifSwibm9kZV9pZCI6IlJFRl9rd0RPU253Qjc2OXlaV1p6TDNSaFozTXZNQzQxTGpFIn0seyJuYW1lIjoiMC41LjAiLCJ6aXBiYWxsX3VybCI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZ3JpbmRpbmdnZWFyL3BvZTItc2tpbGx0cmVlLWV4cG9ydC96aXBiYWxsL3JlZnMvdGFncy8wLjUuMCIsInRhcmJhbGxfdXJsIjoiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9ncmluZGluZ2dlYXIvcG9lMi1za2lsbHRyZWUtZXhwb3J0L3RhcmJhbGwvcmVmcy90YWdzLzAuNS4wIiwiY29tbWl0Ijp7InNoYSI6IjhkOWIxNjc0M2JlMWE0M2ZhYTNjYjE1MDY3M2EyMzM1ZTY2MzM1YTIiLCJ1cmwiOiJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2dyaW5kaW5nZ2Vhci9wb2UyLXNraWxsdHJlZS1leHBvcnQvY29tbWl0cy84ZDliMTY3NDNiZTFhNDNmYWEzY2IxNTA2NzNhMjMzNWU2NjMzNWEyIn0sIm5vZGVfaWQiOiJSRUZfa3dET1Nud0I3Njl5WldaekwzUmhaM012TUM0MUxqQSJ9LHsibmFtZSI6IjAuNC4wIiwiemlwYmFsbF91cmwiOiJodHRwczovL2FwaS5naXRodWIuY29tL3JlcG9zL2dyaW5kaW5nZ2Vhci9wb2UyLXNraWxsdHJlZS1leHBvcnQvemlwYmFsbC9yZWZzL3RhZ3MvMC40LjAiLCJ0YXJiYWxsX3VybCI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZ3JpbmRpbmdnZWFyL3BvZTItc2tpbGx0cmVlLWV4cG9ydC90YXJiYWxsL3JlZnMvdGFncy8wLjQuMCIsImNvbW1pdCI6eyJzaGEiOiI4NTlmMmIxMWUzMGQyNGVmM2Y1OGNjNDFhMzgxZmQ5MGIyZTFiZjk1IiwidXJsIjoiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9ncmluZGluZ2dlYXIvcG9lMi1za2lsbHRyZWUtZXhwb3J0L2NvbW1pdHMvODU5ZjJiMTFlMzBkMjRlZjNmNThjYzQxYTM4MWZkOTBiMmUxYmY5NSJ9LCJub2RlX2lkIjoiUkVGX2t3RE9TbndCNzY5eVpXWnpMM1JoWjNNdk1DNDBMakEifV0=",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-08T00:31:55.182Z"
+    }
+  }
+]

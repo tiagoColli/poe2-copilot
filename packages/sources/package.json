@@ -10,7 +10,8 @@
   "scripts": {
     "fixtures:record": "node src/record-cli.ts",
     "fixtures:record:repoe": "node src/repoe-record-cli.ts",
-    "fixtures:record:trade2": "node src/trade2-data-record-cli.ts"
+    "fixtures:record:trade2": "node src/trade2-data-record-cli.ts",
+    "fixtures:record:tree": "node src/tree-record-cli.ts"
   },
   "dependencies": {
     "@poe2/core": "workspace:*",

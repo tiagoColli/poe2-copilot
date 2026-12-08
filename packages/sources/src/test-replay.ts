@@ -76,3 +76,10 @@ export function trade2DataFixtureFiles(): string[] {
     resolve(fixturesDir, 'trade2-data', `${name}.json`),
   )
 }
+
+/** The recorded tree files: the tags, the fixture tag's commit, the trimmed export. */
+export function treeFixtureFiles(): string[] {
+  return ['tags', 'commit', 'data'].map(name =>
+    resolve(fixturesDir, 'tree', `${name}.json`),
+  )
+}

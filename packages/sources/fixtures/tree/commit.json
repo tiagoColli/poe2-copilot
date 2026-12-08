@@ -1,0 +1,28 @@
+[
+  {
+    "hash": "XjY6sTAo3jXrbpeNn93C0HNSYXaWOHhe2g7LnJgIc6k",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/grindinggear/poe2-skilltree-export/git/commits/1e9eb2d8c1946398c3aaaacfbaead5c75c0d1fa6",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "public, max-age=60, s-maxage=60",
+            "etag": "W/\"1cfc69fc91dab389911c09952f047a9d0536cb90abeffef0a9b196b9739f4b54\"",
+            "last-modified": "Mon, 15 Jun 2026 23:50:47 GMT"
+          },
+          "body": "eyJzaGEiOiIxZTllYjJkOGMxOTQ2Mzk4YzNhYWFhY2ZiYWVhZDVjNzVjMGQxZmE2Iiwibm9kZV9pZCI6IkNfa3dET1Nud0I3OW9BS0RGbE9XVmlNbVE0WXpFNU5EWXpPVGhqTTJGaFlXRmpabUpoWldGa05XTTNOV013WkRGbVlUWSIsInVybCI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZ3JpbmRpbmdnZWFyL3BvZTItc2tpbGx0cmVlLWV4cG9ydC9naXQvY29tbWl0cy8xZTllYjJkOGMxOTQ2Mzk4YzNhYWFhY2ZiYWVhZDVjNzVjMGQxZmE2IiwiaHRtbF91cmwiOiJodHRwczovL2dpdGh1Yi5jb20vZ3JpbmRpbmdnZWFyL3BvZTItc2tpbGx0cmVlLWV4cG9ydC9jb21taXQvMWU5ZWIyZDhjMTk0NjM5OGMzYWFhYWNmYmFlYWQ1Yzc1YzBkMWZhNiIsImF1dGhvciI6eyJuYW1lIjoicmVkYWN0ZWQiLCJlbWFpbCI6InJlZGFjdGVkIiwiZGF0ZSI6IjIwMjYtMDYtMTVUMjM6NTA6NDdaIn0sImNvbW1pdHRlciI6eyJuYW1lIjoicmVkYWN0ZWQiLCJlbWFpbCI6InJlZGFjdGVkIiwiZGF0ZSI6IjIwMjYtMDYtMTVUMjM6NTA6NDdaIn0sInRyZWUiOnsic2hhIjoiYzE5NjFhMTVlOWQxYWJhMTMyY2NiM2Y5MmY3NWQ0NDM5NTY5Y2IzOSIsInVybCI6Imh0dHBzOi8vYXBpLmdpdGh1Yi5jb20vcmVwb3MvZ3JpbmRpbmdnZWFyL3BvZTItc2tpbGx0cmVlLWV4cG9ydC9naXQvdHJlZXMvYzE5NjFhMTVlOWQxYWJhMTMyY2NiM2Y5MmY3NWQ0NDM5NTY5Y2IzOSJ9LCJtZXNzYWdlIjoiMC41LjIiLCJwYXJlbnRzIjpbeyJzaGEiOiIzOWVhZmNmZjg0OGU1ZGVjOTk0YzJkN2M3Y2I5Njk0MTU4ZTY5MzcwIiwidXJsIjoiaHR0cHM6Ly9hcGkuZ2l0aHViLmNvbS9yZXBvcy9ncmluZGluZ2dlYXIvcG9lMi1za2lsbHRyZWUtZXhwb3J0L2dpdC9jb21taXRzLzM5ZWFmY2ZmODQ4ZTVkZWM5OTRjMmQ3YzdjYjk2OTQxNThlNjkzNzAiLCJodG1sX3VybCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9ncmluZGluZ2dlYXIvcG9lMi1za2lsbHRyZWUtZXhwb3J0L2NvbW1pdC8zOWVhZmNmZjg0OGU1ZGVjOTk0YzJkN2M3Y2I5Njk0MTU4ZTY5MzcwIn1dfQ==",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-08T00:31:55.323Z"
+    }
+  }
+]
