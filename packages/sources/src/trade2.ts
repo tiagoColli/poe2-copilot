@@ -13,7 +13,10 @@ export const trade2 = defineSource({
   name: 'trade2',
   origin: ORIGIN,
   localOnly: true,
-  rateLimit: { rules: [{ hits: 1, periodS: 5, restrictS: 0 }] },
+  rateLimit: {
+    rules: [{ hits: 1, periodS: 5, restrictS: 0 }],
+    retryOn429: false,
+  },
   cacheTtlMs: 300_000,
   endpoints: {
     leagues: defineEndpoint({

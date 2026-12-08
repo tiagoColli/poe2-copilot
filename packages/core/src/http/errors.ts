@@ -14,20 +14,26 @@ export class RateLimitWaitError extends HttpClientError {
   readonly policy: string | undefined
   readonly neededMs: number
   readonly maxWaitMs: number
+  /** `'429'` when the source answered HTTP 429 and the call was not retried. */
+  readonly reason: 'wait' | '429'
 
   constructor(
     source: string,
     policy: string | undefined,
     neededMs: number,
     maxWaitMs: number,
+    reason: 'wait' | '429' = 'wait',
   ) {
     super(
       source,
-      `${source}: rate limit (policy ${policy ?? 'default'}) needs a ${String(neededMs)} ms wait, more than the ${String(maxWaitMs)} ms allowed`,
+      reason === '429'
+        ? `${source}: rate limited (HTTP 429, policy ${policy ?? 'default'}), retry in ${String(neededMs)} ms`
+        : `${source}: rate limit (policy ${policy ?? 'default'}) needs a ${String(neededMs)} ms wait, more than the ${String(maxWaitMs)} ms allowed`,
     )
     this.policy = policy
     this.neededMs = neededMs
     this.maxWaitMs = maxWaitMs
+    this.reason = reason
   }
 }
 

@@ -294,6 +294,29 @@ describe('sourceSettings', () => {
   })
 })
 
+describe('sourceSettings: retryOn429', () => {
+  const withRateLimit = (rateLimit: Record<string, unknown>) =>
+    defineSource({
+      name: 'a',
+      origin: ORIGIN,
+      rateLimit: { rules: RULES, ...rateLimit },
+      cacheTtlMs: 300_000,
+      endpoints: { x: endpoint() },
+    })
+
+  test('D1–D3: retryOn429 is copied only as false', () => {
+    expect(
+      sourceSettings([withRateLimit({ retryOn429: false })]).a,
+    ).toMatchObject({ retryOn429: false })
+    expect(sourceSettings([withRateLimit({})]).a).not.toHaveProperty(
+      'retryOn429',
+    )
+    expect(() => sourceSettings([withRateLimit({ retryOn429: true })])).toThrow(
+      'a: retryOn429 can only be false',
+    )
+  })
+})
+
 describe('sourceSettings: sources that run only locally', () => {
   test('a trade2 adapter without localOnly is refused', () => {
     expect(() => sourceSettings([adapter('trade2')])).toThrow(

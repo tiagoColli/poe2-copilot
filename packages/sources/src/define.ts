@@ -52,7 +52,7 @@ export type SourceAdapter<
    * client refuses a request of this source to any other origin.
    */
   origin: string
-  rateLimit: { rules: RuleTuple[]; maxWaitMs?: number }
+  rateLimit: { rules: RuleTuple[]; maxWaitMs?: number; retryOn429?: false }
   /** 0 means "not cached". */
   cacheTtlMs: number
   endpoints: E
@@ -79,7 +79,10 @@ function checkTtl(owner: string, ttl: number): void {
 }
 
 function checkRateLimit({ name, rateLimit }: SourceAdapter): void {
-  const { rules, maxWaitMs } = rateLimit
+  const { rules, maxWaitMs, retryOn429 } = rateLimit
+  if (retryOn429 !== undefined && (retryOn429 as unknown) !== false) {
+    throw new Error(`${name}: retryOn429 can only be false`)
+  }
   if (rules.length === 0) {
     throw new Error(`${name}: rateLimit needs at least one rule`)
   }
@@ -135,11 +138,12 @@ function settingsOf(adapter: SourceAdapter): SourceSettings {
       endpointCacheTtlMs[name] = endpoint.cacheTtlMs
     }
   }
-  const { rules, maxWaitMs } = adapter.rateLimit
+  const { rules, maxWaitMs, retryOn429 } = adapter.rateLimit
   return {
     origin,
     rules,
     ...(maxWaitMs === undefined ? {} : { maxWaitMs }),
+    ...(retryOn429 === false ? { retryOn429 } : {}),
     cacheTtlMs: adapter.cacheTtlMs,
     ...(Object.keys(endpointCacheTtlMs).length === 0
       ? {}

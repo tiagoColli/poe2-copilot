@@ -7,6 +7,8 @@ export type SourceSettings = {
   maxWaitMs?: number
   cacheTtlMs?: number
   endpointCacheTtlMs?: Record<string, number>
+  /** `false`: a 429 ends the call with `RateLimitWaitError`, even for a GET. */
+  retryOn429?: false
 }
 
 function rule(hits: number, periodS: number): RuleTuple {

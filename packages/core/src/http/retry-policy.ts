@@ -45,7 +45,8 @@ export function createRetryCallback({
 
     const status = field(err, 'statusCode')
     if (status === 429) {
-      cb(null)
+      if (callContext(opts)?.retryOn429 === false) cb(err)
+      else cb(null)
       return
     }
     const retryable =

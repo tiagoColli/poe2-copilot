@@ -19,6 +19,7 @@ import {
   HttpOriginError,
   HttpRequestError,
   HttpStatusError,
+  RateLimitWaitError,
 } from './errors.ts'
 import { rateLimitInterceptor } from './interceptors/rate-limit.ts'
 import { userAgentInterceptor } from './interceptors/user-agent.ts'
@@ -184,6 +185,7 @@ export function createHttpClient<S extends string = DefaultSource>({
         init.maxWaitMs ?? sources[source].maxWaitMs ?? config.HTTP_MAX_WAIT_MS,
       waitedMs: 0,
       attempt: 0,
+      ...(sources[source].retryOn429 === false ? { retryOn429: false } : {}),
       log,
       ...(init.signal === undefined ? {} : { signal: init.signal }),
     }
@@ -201,6 +203,20 @@ export function createHttpClient<S extends string = DefaultSource>({
     try {
       response = await composed.request(options)
     } catch (error) {
+      if (
+        error instanceof errors.RequestRetryError &&
+        error.statusCode === 429 &&
+        ctx.retryOn429 === false
+      ) {
+        const snap = limiter.snapshot(limiter.keyFor(source, ctx.endpoint))
+        throw new RateLimitWaitError(
+          source,
+          snap?.policy,
+          Math.max(0, (snap?.blockedUntil ?? 0) - clock.now()),
+          ctx.maxWaitMs,
+          '429',
+        )
+      }
       if (
         error instanceof errors.RequestRetryError &&
         RETRY_STATUSES.includes(error.statusCode)
