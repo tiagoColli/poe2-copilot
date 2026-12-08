@@ -17,6 +17,14 @@ function recordedLeagueIds(): string[] {
   return leagues.result.map(league => league.id)
 }
 
+test('no trade2 client file gives a league a string literal', () => {
+  const literal = /league\w*\s*[:=]\s*['"`]/i
+  for (const file of CLIENT_FILES) {
+    const text = readFileSync(join(import.meta.dirname, file), 'utf8')
+    expect(text, file).not.toMatch(literal)
+  }
+})
+
 test('no trade2 client file holds a recorded league id', () => {
   const ids = recordedLeagueIds()
   expect(ids.length).toBeGreaterThan(0)
