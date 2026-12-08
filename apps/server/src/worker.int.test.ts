@@ -113,6 +113,7 @@ describe('startWorker against the test database', () => {
           'refresh-reference',
           'patch-notes',
           'leagues',
+          'trade2-reference',
         ],
         hosted: false,
       }),
@@ -120,7 +121,13 @@ describe('startWorker against the test database', () => {
     expect(out.lines()).toContainEqual(
       expect.objectContaining({
         msg: 'schedules synced',
-        scheduled: ['noop', 'purge-run-events', 'refresh-reference', 'leagues'],
+        scheduled: [
+          'noop',
+          'purge-run-events',
+          'refresh-reference',
+          'leagues',
+          'trade2-reference',
+        ],
       }),
     )
     await expect(result.close()).resolves.toBeUndefined()
