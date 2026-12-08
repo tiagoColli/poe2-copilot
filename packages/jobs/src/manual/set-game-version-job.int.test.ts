@@ -1,6 +1,6 @@
 import { loadDatabaseConfig, loadEnvFile } from '@poe2/core'
 import { gameVersions, ReferenceDataError } from '@poe2/db'
-import { createTestDb, withRollback } from '@poe2/db/testing'
+import { createTestDb, withGameVersionsRollback } from '@poe2/db/testing'
 import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, test, vi } from 'vitest'
 import { testJobContext } from '../test-context.ts'
@@ -32,7 +32,7 @@ async function versionRow(tx: typeof db, version: string) {
 
 describe('set-game-version job', () => {
   test('J1: a queued set-game-version confirms the release date and labels the run', async () => {
-    await withRollback(db, async tx => {
+    await withGameVersionsRollback(db, async tx => {
       await tx.insert(gameVersions).values({
         version: '0.5.0',
         releasedAt: new Date('2026-12-10T00:00:00Z'),
@@ -59,7 +59,7 @@ describe('set-game-version job', () => {
   })
 
   test('J2: the same date again is unchanged and counted as skipped', async () => {
-    await withRollback(db, async tx => {
+    await withGameVersionsRollback(db, async tx => {
       await run(tx, { label: '0.5.0', releasedAt: '2026-12-11' }).result
       const { result, ctx } = run(tx, {
         label: '0.5.0',
@@ -72,7 +72,7 @@ describe('set-game-version job', () => {
   })
 
   test('J3: a label that is not a release fails with ReferenceDataError, and the job does not retry', async () => {
-    await withRollback(db, async tx => {
+    await withGameVersionsRollback(db, async tx => {
       const result = run(tx, {
         label: '0.5.3 Restart',
         releasedAt: '2026-12-11',
@@ -84,7 +84,7 @@ describe('set-game-version job', () => {
   })
 
   test('J4: a confirmed neighbour in the way fails with the version message', async () => {
-    await withRollback(db, async tx => {
+    await withGameVersionsRollback(db, async tx => {
       await run(tx, { label: '1.0.0', releasedAt: '2026-12-11' }).result
       await expect(
         run(tx, { label: '0.5.5', releasedAt: '2026-12-12' }).result,
