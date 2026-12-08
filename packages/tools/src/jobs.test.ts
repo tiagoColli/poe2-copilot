@@ -271,7 +271,7 @@ describe('job tools', () => {
     ).rejects.toBe(boom)
   })
 
-  test('the registry lists the three job tools', () => {
+  test('the registry lists the job tools and the comparison', () => {
     expect(registry.list().map(tool => tool.name)).toEqual([
       'ping',
       'league_state',
@@ -281,6 +281,7 @@ describe('job tools', () => {
       'list_jobs',
       'run_job',
       'job_run_status',
+      'compare_items',
     ])
   })
 })
