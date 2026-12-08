@@ -20,15 +20,21 @@ import {
 } from './passive-tree.ts'
 import { importCurrent } from './reference.ts'
 import { migrateDatabase } from './migrate.ts'
-import { ingestRuns, refTreeEdges, refTreeNodes } from './schema/index.ts'
+import {
+  gameVersions,
+  ingestRuns,
+  refTreeEdges,
+  refTreeNodes,
+} from './schema/index.ts'
 import {
   createScratchDatabase,
+  DROP_DATABASE_MS,
   type ScratchDatabase,
 } from './test-scratch-db.ts'
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
 
-let scratch: ScratchDatabase
+let scratch: ScratchDatabase | undefined
 let handle: DbHandle
 
 beforeAll(async () => {
@@ -38,9 +44,12 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await handle.close()
-  await scratch.drop()
-})
+  try {
+    await (handle as DbHandle | undefined)?.close()
+  } finally {
+    await scratch?.drop()
+  }
+}, DROP_DATABASE_MS)
 
 const log = createLogger(
   { level: 'silent', nodeEnv: 'test', secrets: {} },
@@ -193,6 +202,7 @@ describe('treeDataVersion', () => {
 
   beforeEach(async () => {
     await handle.db.delete(ingestRuns)
+    await handle.db.delete(gameVersions)
     at = 0
   })
 
@@ -221,8 +231,12 @@ describe('treeDataVersion', () => {
   })
 
   test('a version added later shows up without a new run', async () => {
+    await version('0.5.2', 1)
     await run('0.5.2', 'succeeded')
-    expect((await treeDataVersion(handle.db))?.behind).toBe(true)
+    expect(await treeDataVersion(handle.db)).toMatchObject({
+      newestKnown: '0.5.2',
+      behind: false,
+    })
     await version('1.0.0', 3)
     expect(await treeDataVersion(handle.db)).toMatchObject({
       newestKnown: '1.0.0',
@@ -238,9 +252,14 @@ describe('treeDataVersion', () => {
   })
 
   test('a build tag maps to its game version and is not behind itself', async () => {
+    await version('0.5.5', 1)
+    await version('1.0.0', 2)
     await run('1.0.0b', 'succeeded')
-    const found = await treeDataVersion(handle.db)
-    expect(found).toMatchObject({ treeVersion: '1.0.0b', gameVersion: '1.0.0' })
-    expect(found?.behind).toBe(false)
+    expect(await treeDataVersion(handle.db)).toEqual({
+      treeVersion: '1.0.0b',
+      gameVersion: '1.0.0',
+      newestKnown: '1.0.0',
+      behind: false,
+    })
   })
 })
