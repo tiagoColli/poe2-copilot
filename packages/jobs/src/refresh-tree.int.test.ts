@@ -27,7 +27,11 @@ import {
   type Db,
   type DbHandle,
 } from '@poe2/db'
-import { createScratchDatabase, type ScratchDatabase } from '@poe2/db/testing'
+import {
+  createScratchDatabase,
+  DROP_DATABASE_MS,
+  type ScratchDatabase,
+} from '@poe2/db/testing'
 import { createSources, rawRegistry, treeExport, treeTags } from '@poe2/sources'
 import { replayClient, treeFixtureFiles } from '@poe2/sources/testing'
 import { asc, eq } from 'drizzle-orm'
@@ -53,8 +57,16 @@ beforeAll(async () => {
 })
 
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
-})
+  const errors: unknown[] = []
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    try {
+      await cleanup()
+    } catch (error) {
+      errors.push(error)
+    }
+  }
+  if (errors.length > 0) throw new AggregateError(errors, 'cleanup failed')
+}, DROP_DATABASE_MS)
 
 function endpointOf(entry: SnapshotFileEntry): Endpoint {
   const name = entry.file
@@ -391,7 +403,14 @@ describe('refresh-tree', () => {
     ).length
     expect(edgeCount).toBe(before.edges.length - removed + 1)
     const run = await lastRun(env.db)
-    expect(run.deleted).toBeGreaterThanOrEqual(1 + removed)
+    expect(run).toMatchObject({ upserted: 3, deleted: 1 + removed })
+    const imported = (await events(env.db, run.id)).find(
+      event => event.step === 'import',
+    )
+    expect(imported?.data).toEqual({
+      nodes: { upserted: 2, deleted: 1 },
+      edges: { upserted: 1, deleted: removed },
+    })
   })
 
   test('a shape change fails the run as final, leaves the tables untouched and keeps the raw file', async () => {
@@ -415,10 +434,41 @@ describe('refresh-tree', () => {
     expect(await env.db.select().from(rawObjects)).toHaveLength(2)
   })
 
+  test('the same bytes as a failed run are parsed again, not skipped as no change', async () => {
+    const env = await setup()
+    await succeeded(env)
+    const before = await state(env.db)
+    const bad = filesWith({
+      data: editTree(data => {
+        data.nodes['18684'] = { ...data.nodes['18684'], stats: 'x' }
+      }),
+    })
+    await runJob(env, bad)
+    const outcome = await runJob(env, bad)
+    expect(outcome).toMatchObject({
+      ok: true,
+      results: [{ status: 'deadletter' }],
+    })
+    const run = await lastRun(env.db)
+    expect(run).toMatchObject({ status: 'failed' })
+    expect((await events(env.db, run.id)).map(e => e.message)).not.toContain(
+      'no change',
+    )
+    expect(await state(env.db)).toEqual(before)
+  })
+
   test('a 404 on the export is retried, not final, and writes nothing', async () => {
     const env = await setup()
     const outcome = await runJob(env, filesWith({ data: { status: 404 } }))
-    expect(outcome.ok).toBe(false)
+    expect(outcome).toMatchObject({
+      ok: false,
+      error: {
+        name: 'SourceResponseError',
+        code: 'POE2_SOURCE_RESPONSE',
+        final: false,
+      },
+      requested: ['tree-tags/tags', 'tree-export/data'],
+    })
     expect((await state(env.db)).nodes).toHaveLength(0)
     expect(await lastRun(env.db)).toMatchObject({ status: 'failed' })
   })
