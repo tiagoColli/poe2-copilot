@@ -28,6 +28,25 @@ describe('pickTreeTag', () => {
     })
   })
 
+  test.each([
+    [['1.0.0', '1.0.0-beta'], '1.0.0-beta'],
+    [['1.0.0', '1.0.0 Hotfix 9', '1.0.0 Hotfix 10'], '1.0.0 Hotfix 9'],
+    [['1.0.0', 'release 1.0.1'], 'release 1.0.1'],
+  ])(
+    'skips %j names with text beside the version instead of ranking them by name',
+    (names, skippedName) => {
+      const result = pickTreeTag(names)
+      expect(result).toMatchObject({ ok: true, tag: '1.0.0', version: '1.0.0' })
+      expect(result.ok && result.skipped.map(skip => skip.name)).toEqual(
+        names.filter(name => name !== '1.0.0'),
+      )
+      expect(result.ok && result.skipped[0]).toEqual({
+        name: skippedName,
+        reason: 'not a plain version tag',
+      })
+    },
+  )
+
   test('refuses an empty list', () => {
     expect(pickTreeTag([])).toEqual({ ok: false, reason: 'no tags' })
   })

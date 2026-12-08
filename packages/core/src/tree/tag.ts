@@ -12,6 +12,8 @@ export type TreeTagResult =
 
 type Candidate = { name: string; parsed: ParsedGameVersion }
 
+const plainVersionTag = /^v?\d+(?:\.\d+){1,3}[a-z]?$/i
+
 function compareCandidates(a: Candidate, b: Candidate): number {
   return (
     compareGameVersions(a.parsed.version, b.parsed.version) ||
@@ -26,6 +28,9 @@ function readCandidate(name: string): Candidate | SkippedTreeTag {
     const parsed = parseGameVersion(name)
     if (parsed.kind === 'maintenance') {
       return { name, reason: 'maintenance label' }
+    }
+    if (!plainVersionTag.test(name.trim())) {
+      return { name, reason: 'not a plain version tag' }
     }
     return { name, parsed }
   } catch (error) {

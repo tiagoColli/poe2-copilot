@@ -23,6 +23,32 @@ describe('nodeKind and nodeFlags', () => {
     [{ isMastery: true }, 'mastery', ['isMastery']],
     [{ isAscendancyStart: true }, 'ascendancy_start', ['isAscendancyStart']],
     [{ isGenericAttribute: true }, 'attribute', ['isGenericAttribute']],
+    [
+      { isJewelSocket: true, isKeystone: true },
+      'keystone',
+      ['isJewelSocket', 'isKeystone'],
+    ],
+    [
+      { isMastery: true, isJewelSocket: true },
+      'jewel_socket',
+      ['isJewelSocket', 'isMastery'],
+    ],
+    [
+      { isNotable: true, isMastery: true },
+      'mastery',
+      ['isMastery', 'isNotable'],
+    ],
+    [
+      { isAscendancyStart: true, isNotable: true },
+      'notable',
+      ['isAscendancyStart', 'isNotable'],
+    ],
+    [
+      { isGenericAttribute: true, isAscendancyStart: true },
+      'ascendancy_start',
+      ['isAscendancyStart', 'isGenericAttribute'],
+    ],
+    [{ isKeystone: 'true', isNotable: 1 }, 'normal', []],
     [{ name: 'Root', stats: [] }, 'normal', []],
     [
       { isSomethingNew: true, isKeystone: false, issue: true },
