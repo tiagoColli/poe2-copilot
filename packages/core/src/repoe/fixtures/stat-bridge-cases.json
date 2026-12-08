@@ -1,0 +1,1610 @@
+{
+  "exportLabel": "0.5.5.10",
+  "tradeVersion": "0.5.5",
+  "cut": "2026-12-07",
+  "translations": [
+    {
+      "statIds": "base_maximum_life",
+      "data": {
+        "ids": ["base_maximum_life"],
+        "English": [
+          {
+            "format": ["+#"],
+            "string": "{0} to maximum Life",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_3299347043",
+            "text": "# to maximum Life",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_3299347043",
+            "text": "# to maximum Life",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_3299347043",
+            "text": "# to maximum Life",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_3299347043",
+            "text": "# to maximum Life",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_3299347043",
+            "text": "# to maximum Life",
+            "type": "fractured"
+          },
+          {
+            "id": "implicit.stat_3299347043",
+            "text": "# to maximum Life",
+            "type": "implicit"
+          },
+          {
+            "id": "rune.stat_3299347043",
+            "text": "# to maximum Life",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "local_spirit",
+      "data": {
+        "ids": ["local_spirit"],
+        "English": [
+          {
+            "format": ["+#"],
+            "string": "{0} to [Spirit|Spirit]",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "desecrated"
+          },
+          {
+            "id": "desecrated.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "explicit"
+          },
+          {
+            "id": "explicit.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "fractured"
+          },
+          {
+            "id": "fractured.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "fractured"
+          },
+          {
+            "id": "implicit.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "implicit"
+          },
+          {
+            "id": "rune.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "augment"
+          },
+          {
+            "id": "rune.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "base_spirit",
+      "data": {
+        "ids": ["base_spirit"],
+        "English": [
+          {
+            "format": ["+#"],
+            "string": "{0} to [Spirit|Spirit]",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "desecrated"
+          },
+          {
+            "id": "desecrated.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "explicit"
+          },
+          {
+            "id": "explicit.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "fractured"
+          },
+          {
+            "id": "fractured.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "fractured"
+          },
+          {
+            "id": "implicit.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "implicit"
+          },
+          {
+            "id": "rune.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "augment"
+          },
+          {
+            "id": "rune.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "base_spirit_from_equipment",
+      "data": {
+        "ids": ["base_spirit_from_equipment"],
+        "English": [
+          {
+            "format": ["+#"],
+            "string": "{0} to [Spirit|Spirit]",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "desecrated"
+          },
+          {
+            "id": "desecrated.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "explicit"
+          },
+          {
+            "id": "explicit.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "fractured"
+          },
+          {
+            "id": "fractured.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "fractured"
+          },
+          {
+            "id": "implicit.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "implicit"
+          },
+          {
+            "id": "rune.stat_2704225257",
+            "text": "# to Spirit",
+            "type": "augment"
+          },
+          {
+            "id": "rune.stat_3981240776",
+            "text": "# to Spirit",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "map_num_extra_shrines",
+      "data": {
+        "ids": ["map_num_extra_shrines"],
+        "English": [
+          {
+            "format": ["ignore"],
+            "string": "Area contains an additional [Shrine]",
+            "condition": [
+              {
+                "max": 1,
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "Area contains {0} additional [Shrine|Shrines]",
+            "condition": [
+              {
+                "min": 2
+              }
+            ],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "explicit.stat_1468737867",
+            "text": "Area contains an additional Shrine",
+            "type": "explicit"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "memory_line_number_of_shrines",
+      "data": {
+        "ids": ["memory_line_number_of_shrines"],
+        "English": [
+          {
+            "format": ["ignore"],
+            "string": "Area contains an additional Shrine",
+            "condition": [
+              {
+                "max": 1,
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "Area contains {0} additional Shrines",
+            "condition": [
+              {
+                "min": 2
+              }
+            ],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "explicit.stat_1468737867",
+            "text": "Area contains an additional Shrine",
+            "type": "explicit"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "maps_with_powerful_bosses_additional_shrine_+",
+      "data": {
+        "ids": ["maps_with_powerful_bosses_additional_shrine_+"],
+        "English": [
+          {
+            "format": ["ignore"],
+            "string": "Areas with [PowerfulMapBoss|Map Powerful Map Bosses] contain an additional [Shrine]",
+            "condition": [
+              {
+                "max": 1,
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "Areas with [PowerfulMapBoss|Map Powerful Map Bosses] contain {0} additional [Shrine|Shrines]",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "explicit.stat_3042527515",
+            "text": "Areas with Map Powerful Map Bosses contain an additional Shrine",
+            "type": "explicit"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "keystone_eldritch_battery",
+      "data": {
+        "ids": ["keystone_eldritch_battery"],
+        "English": [
+          {
+            "format": ["ignore"],
+            "string": "[EldritchBattery|Eldritch Battery]",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "explicit.stat_2262736444",
+            "text": "Eldritch Battery",
+            "type": "explicit"
+          },
+          {
+            "id": "explicit.stat_3831171903|9",
+            "text": "Eldritch Battery",
+            "type": "explicit"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "keystone_pain_attunement",
+      "data": {
+        "ids": ["keystone_pain_attunement"],
+        "English": [
+          {
+            "format": ["ignore"],
+            "string": "[PainAttunement|Pain Attunement]",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "explicit.stat_3831171903|7",
+            "text": "Pain Attunement",
+            "type": "explicit"
+          },
+          {
+            "id": "explicit.stat_98977150",
+            "text": "Pain Attunement",
+            "type": "explicit"
+          },
+          {
+            "id": "rune.stat_98977150",
+            "text": "Pain Attunement",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "local_all_attributes_-_per_level",
+      "data": {
+        "ids": ["local_all_attributes_-_per_level"],
+        "English": [
+          {
+            "format": ["+#"],
+            "string": "{0} to all [Attributes] per Level",
+            "condition": [{}],
+            "index_handlers": [["negate"]]
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "map_additional_player_maximum_resistances_%",
+      "data": {
+        "ids": ["map_additional_player_maximum_resistances_%"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "{0}% maximum Player Resistances",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "desecrated.stat_3376488707",
+            "text": "#% maximum Player Resistances",
+            "type": "desecrated"
+          },
+          {
+            "id": "explicit.stat_3376488707",
+            "text": "#% maximum Player Resistances",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_3376488707",
+            "text": "#% maximum Player Resistances",
+            "type": "fractured"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "base_maximum_mana",
+      "data": {
+        "ids": ["base_maximum_mana"],
+        "English": [
+          {
+            "format": ["+#"],
+            "string": "{0} to maximum Mana",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_1050105434",
+            "text": "# to maximum Mana",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_1050105434",
+            "text": "# to maximum Mana",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_1050105434",
+            "text": "# to maximum Mana",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_1050105434",
+            "text": "# to maximum Mana",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_1050105434",
+            "text": "# to maximum Mana",
+            "type": "fractured"
+          },
+          {
+            "id": "implicit.stat_1050105434",
+            "text": "# to maximum Mana",
+            "type": "implicit"
+          },
+          {
+            "id": "rune.stat_1050105434",
+            "text": "# to maximum Mana",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "experience_gain_+%",
+      "data": {
+        "ids": ["experience_gain_+%"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "{0}% increased Experience gain",
+            "condition": [
+              {
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "{0}% reduced Experience gain",
+            "condition": [
+              {
+                "max": -1
+              }
+            ],
+            "index_handlers": [["negate"]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "explicit.stat_3666934677",
+            "text": "#% increased Experience gain",
+            "type": "explicit"
+          },
+          {
+            "id": "explicit.stat_57434274",
+            "text": "#% increased Experience gain",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_57434274",
+            "text": "#% increased Experience gain",
+            "type": "fractured"
+          },
+          {
+            "id": "rune.stat_3666934677",
+            "text": "#% increased Experience gain",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "map_experience_gain_+%",
+      "data": {
+        "ids": ["map_experience_gain_+%"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "{0}% increased Experience gain",
+            "condition": [{}],
+            "index_handlers": [[]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "explicit.stat_3666934677",
+            "text": "#% increased Experience gain",
+            "type": "explicit"
+          },
+          {
+            "id": "explicit.stat_57434274",
+            "text": "#% increased Experience gain",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_57434274",
+            "text": "#% increased Experience gain",
+            "type": "fractured"
+          },
+          {
+            "id": "rune.stat_3666934677",
+            "text": "#% increased Experience gain",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "local_attribute_requirements_+%",
+      "data": {
+        "ids": ["local_attribute_requirements_+%"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "{0}% increased [Attributes|Attribute] Requirements",
+            "condition": [
+              {
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "{0}% reduced [Attributes|Attribute] Requirements",
+            "condition": [
+              {
+                "max": -1
+              }
+            ],
+            "index_handlers": [["negate"]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "desecrated.stat_3639275092",
+            "text": "#% increased Attribute Requirements",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_3639275092",
+            "text": "#% increased Attribute Requirements",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_3639275092",
+            "text": "#% increased Attribute Requirements",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_3639275092",
+            "text": "#% increased Attribute Requirements",
+            "type": "fractured"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "base_life_leech_from_physical_attack_damage_permyriad",
+      "data": {
+        "ids": ["base_life_leech_from_physical_attack_damage_permyriad"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "[LifeLeech|Leech] {0}% of [Physical] [Attack] Damage as Life",
+            "condition": [
+              {
+                "min": 1
+              }
+            ],
+            "index_handlers": [["divide_by_one_hundred"]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "desecrated.stat_2557965901",
+            "text": "Leech #% of Physical Attack Damage as Life",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_2557965901",
+            "text": "Leech #% of Physical Attack Damage as Life",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_2557965901",
+            "text": "Leech #% of Physical Attack Damage as Life",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_2557965901",
+            "text": "Leech #% of Physical Attack Damage as Life",
+            "type": "fractured"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "local_minimum_added_physical_damage,local_maximum_added_physical_damage",
+      "data": {
+        "ids": [
+          "local_minimum_added_physical_damage",
+          "local_maximum_added_physical_damage"
+        ],
+        "English": [
+          {
+            "format": ["#", "#"],
+            "string": "Adds {0} to {1} [Physical|Physical] Damage",
+            "condition": [{}, {}],
+            "index_handlers": [[], []]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_1940865751",
+            "text": "Adds # to # Physical Damage",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_1940865751",
+            "text": "Adds # to # Physical Damage",
+            "type": "desecrated"
+          },
+          {
+            "id": "explicit.stat_1940865751",
+            "text": "Adds # to # Physical Damage",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_1940865751",
+            "text": "Adds # to # Physical Damage",
+            "type": "fractured"
+          },
+          {
+            "id": "rune.stat_1940865751",
+            "text": "Adds # to # Physical Damage",
+            "type": "augment"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "evasion_rating_+%",
+      "data": {
+        "ids": ["evasion_rating_+%"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "{0}% increased [Evasion|Evasion Rating]",
+            "condition": [
+              {
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "{0}% reduced [Evasion|Evasion Rating]",
+            "condition": [
+              {
+                "max": -1
+              }
+            ],
+            "index_handlers": [["negate"]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "fractured"
+          },
+          {
+            "id": "sanctum.stat_3882471944",
+            "text": "#% increased Evasion Rating",
+            "type": "sanctum"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "local_evasion_rating_+%",
+      "data": {
+        "ids": ["local_evasion_rating_+%"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "{0}% increased [Evasion|Evasion] Rating",
+            "condition": [
+              {
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "{0}% reduced [Evasion|Evasion] Rating",
+            "condition": [
+              {
+                "max": -1
+              }
+            ],
+            "index_handlers": [["negate"]]
+          }
+        ],
+        "trade_stats": [
+          {
+            "id": "crafted.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "crafted"
+          },
+          {
+            "id": "desecrated.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "desecrated"
+          },
+          {
+            "id": "enchant.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "enchant"
+          },
+          {
+            "id": "explicit.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "explicit"
+          },
+          {
+            "id": "fractured.stat_2106365538",
+            "text": "#% increased Evasion Rating",
+            "type": "fractured"
+          },
+          {
+            "id": "sanctum.stat_3882471944",
+            "text": "#% increased Evasion Rating",
+            "type": "sanctum"
+          }
+        ]
+      }
+    },
+    {
+      "statIds": "trap_damage_+%",
+      "data": {
+        "ids": ["trap_damage_+%"],
+        "English": [
+          {
+            "format": ["#"],
+            "string": "{0}% increased [Trap] Damage",
+            "condition": [
+              {
+                "min": 1
+              }
+            ],
+            "index_handlers": [[]]
+          },
+          {
+            "format": ["#"],
+            "string": "{0}% reduced [Trap] Damage",
+            "condition": [
+              {
+                "max": -1
+              }
+            ],
+            "index_handlers": [["negate"]]
+          }
+        ]
+      }
+    }
+  ],
+  "tradeStats": [
+    {
+      "statId": "crafted.stat_1050105434",
+      "text": "# to maximum Mana",
+      "group": "crafted"
+    },
+    {
+      "statId": "crafted.stat_1940865751",
+      "text": "Adds # to # Physical Damage",
+      "group": "crafted"
+    },
+    {
+      "statId": "crafted.stat_2106365538",
+      "text": "#% increased Evasion Rating",
+      "group": "crafted"
+    },
+    {
+      "statId": "crafted.stat_3299347043",
+      "text": "# to maximum Life",
+      "group": "crafted"
+    },
+    {
+      "statId": "crafted.stat_3981240776",
+      "text": "# to Spirit",
+      "group": "crafted"
+    },
+    {
+      "statId": "desecrated.stat_1050105434",
+      "text": "# to maximum Mana",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_1940865751",
+      "text": "Adds # to # Physical Damage",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_2106365538",
+      "text": "#% increased Evasion Rating",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_2557965901",
+      "text": "Leech #% of Physical Attack Damage as Life",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_2704225257",
+      "text": "# to Spirit",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_3299347043",
+      "text": "# to maximum Life",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_3376488707",
+      "text": "#% maximum Player Resistances",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_3639275092",
+      "text": "#% increased Attribute Requirements",
+      "group": "desecrated"
+    },
+    {
+      "statId": "desecrated.stat_3981240776",
+      "text": "# to Spirit",
+      "group": "desecrated"
+    },
+    {
+      "statId": "enchant.stat_1050105434",
+      "text": "# to maximum Mana",
+      "group": "enchant"
+    },
+    {
+      "statId": "enchant.stat_2106365538",
+      "text": "#% increased Evasion Rating",
+      "group": "enchant"
+    },
+    {
+      "statId": "enchant.stat_2557965901",
+      "text": "Leech #% of Physical Attack Damage as Life",
+      "group": "enchant"
+    },
+    {
+      "statId": "enchant.stat_3299347043",
+      "text": "# to maximum Life",
+      "group": "enchant"
+    },
+    {
+      "statId": "enchant.stat_3639275092",
+      "text": "#% increased Attribute Requirements",
+      "group": "enchant"
+    },
+    {
+      "statId": "enchant.stat_3981240776",
+      "text": "# to Spirit",
+      "group": "enchant"
+    },
+    {
+      "statId": "explicit.stat_1050105434",
+      "text": "# to maximum Mana",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_1468737867",
+      "text": "Area contains an additional Shrine",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_1468737867",
+      "text": "Map contains an additional Shrine",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_1940865751",
+      "text": "Adds # to # Physical Damage",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_2106365538",
+      "text": "#% increased Evasion Rating",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_2262736444",
+      "text": "Eldritch Battery",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_2333085568",
+      "text": "# to all Attributes per Level",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_2557965901",
+      "text": "Leech #% of Physical Attack Damage as Life",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_2704225257",
+      "text": "# to Spirit",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3042527515",
+      "text": "Areas with Map Powerful Map Bosses contain an additional Shrine",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3042527515",
+      "text": "Map contains an additional Shrine",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3299347043",
+      "text": "# to maximum Life",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3376488707",
+      "text": "#% maximum Player Resistances",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3639275092",
+      "text": "#% increased Attribute Requirements",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3666934677",
+      "text": "#% increased Experience gain",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3831171903|7",
+      "text": "Pain Attunement",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3831171903|9",
+      "text": "Eldritch Battery",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_3981240776",
+      "text": "# to Spirit",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_448592698|186",
+      "text": "+# to Level of all Herald of Blood Skills",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_448592698|199",
+      "text": "+# to Level of all Herald of Blood Skills",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_57434274",
+      "text": "#% increased Experience gain",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_57434274",
+      "text": "#% increased Experience gain in Map",
+      "group": "explicit"
+    },
+    {
+      "statId": "explicit.stat_98977150",
+      "text": "Pain Attunement",
+      "group": "explicit"
+    },
+    {
+      "statId": "fractured.stat_1050105434",
+      "text": "# to maximum Mana",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_1940865751",
+      "text": "Adds # to # Physical Damage",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_2106365538",
+      "text": "#% increased Evasion Rating",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_2557965901",
+      "text": "Leech #% of Physical Attack Damage as Life",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_2704225257",
+      "text": "# to Spirit",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_3299347043",
+      "text": "# to maximum Life",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_3376488707",
+      "text": "#% maximum Player Resistances",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_3639275092",
+      "text": "#% increased Attribute Requirements",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_3981240776",
+      "text": "# to Spirit",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_57434274",
+      "text": "#% increased Experience gain",
+      "group": "fractured"
+    },
+    {
+      "statId": "fractured.stat_57434274",
+      "text": "#% increased Experience gain in Map",
+      "group": "fractured"
+    },
+    {
+      "statId": "implicit.stat_1050105434",
+      "text": "# to maximum Mana",
+      "group": "implicit"
+    },
+    {
+      "statId": "implicit.stat_3299347043",
+      "text": "# to maximum Life",
+      "group": "implicit"
+    },
+    {
+      "statId": "implicit.stat_3981240776",
+      "text": "# to Spirit",
+      "group": "implicit"
+    },
+    {
+      "statId": "pseudo.pseudo_total_life",
+      "text": "+# total maximum Life",
+      "group": "pseudo"
+    },
+    {
+      "statId": "rune.stat_1050105434",
+      "text": "# to maximum Mana",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_1940865751",
+      "text": "Adds # to # Physical Damage",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_2704225257",
+      "text": "# to Spirit",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_2926029365",
+      "text": "Bonded: # to maximum Mana",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_3299347043",
+      "text": "# to maximum Life",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_3484657501",
+      "text": "# to Armour (Local)",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_3666934677",
+      "text": "#% increased Experience gain",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_3981240776",
+      "text": "# to Spirit",
+      "group": "rune"
+    },
+    {
+      "statId": "rune.stat_98977150",
+      "text": "Pain Attunement",
+      "group": "rune"
+    },
+    {
+      "statId": "sanctum.stat_3376488707",
+      "text": "#% to all Maximum Resistances",
+      "group": "sanctum"
+    },
+    {
+      "statId": "sanctum.stat_3882471944",
+      "text": "#% increased Evasion Rating",
+      "group": "sanctum"
+    }
+  ],
+  "handlers": {
+    "divide_by_one_hundred": {
+      "type": "int",
+      "divisor": 100
+    },
+    "negate": {
+      "type": "int",
+      "multiplier": -1
+    }
+  },
+  "mods": {
+    "IncreasedLife1": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 1,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 19,
+          "min": 10
+        }
+      ],
+      "text": "+(10-19) to maximum Life"
+    },
+    "IncreasedLife2": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 6,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 29,
+          "min": 20
+        }
+      ],
+      "text": "+(20-29) to maximum Life"
+    },
+    "IncreasedLife3": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 16,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 39,
+          "min": 30
+        }
+      ],
+      "text": "+(30-39) to maximum Life"
+    },
+    "IncreasedLife4": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 24,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 59,
+          "min": 40
+        }
+      ],
+      "text": "+(40-59) to maximum Life"
+    },
+    "IncreasedLife5": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 33,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 69,
+          "min": 60
+        }
+      ],
+      "text": "+(60-69) to maximum Life"
+    },
+    "IncreasedLife6": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 38,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 84,
+          "min": 70
+        }
+      ],
+      "text": "+(70-84) to maximum Life"
+    },
+    "IncreasedLife7": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 46,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 99,
+          "min": 85
+        }
+      ],
+      "text": "+(85-99) to maximum Life"
+    },
+    "IncreasedLife8": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 54,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 119,
+          "min": 100
+        }
+      ],
+      "text": "+(100-119) to maximum Life"
+    },
+    "IncreasedLife9": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 60,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 149,
+          "min": 120
+        }
+      ],
+      "text": "+(120-149) to maximum Life"
+    },
+    "IncreasedLife10": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 65,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 174,
+          "min": 150
+        }
+      ],
+      "text": "+(150-174) to maximum Life"
+    },
+    "IncreasedLife11": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 70,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 189,
+          "min": 175
+        }
+      ],
+      "text": "+(175-189) to maximum Life"
+    },
+    "IncreasedLife12": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 75,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 199,
+          "min": 190
+        }
+      ],
+      "text": "+(190-199) to maximum Life"
+    },
+    "IncreasedLife13": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "IncreasedLife",
+      "required_level": 80,
+      "stats": [
+        {
+          "id": "base_maximum_life",
+          "max": 214,
+          "min": 200
+        }
+      ],
+      "text": "+(200-214) to maximum Life"
+    },
+    "LocalAddedPhysicalDamage1": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "LocalPhysicalDamage",
+      "required_level": 1,
+      "stats": [
+        {
+          "id": "local_minimum_added_physical_damage",
+          "max": 2,
+          "min": 1
+        },
+        {
+          "id": "local_maximum_added_physical_damage",
+          "max": 5,
+          "min": 4
+        }
+      ],
+      "text": "Adds (1-2) to (4-5) [Physical|Physical] Damage"
+    },
+    "LocalAddedPhysicalDamage2": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "LocalPhysicalDamage",
+      "required_level": 8,
+      "stats": [
+        {
+          "id": "local_minimum_added_physical_damage",
+          "max": 6,
+          "min": 4
+        },
+        {
+          "id": "local_maximum_added_physical_damage",
+          "max": 11,
+          "min": 7
+        }
+      ],
+      "text": "Adds (4-6) to (7-11) [Physical|Physical] Damage"
+    },
+    "LocalAddedPhysicalDamage3": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "LocalPhysicalDamage",
+      "required_level": 16,
+      "stats": [
+        {
+          "id": "local_minimum_added_physical_damage",
+          "max": 9,
+          "min": 6
+        },
+        {
+          "id": "local_maximum_added_physical_damage",
+          "max": 16,
+          "min": 11
+        }
+      ],
+      "text": "Adds (6-9) to (11-16) [Physical|Physical] Damage"
+    },
+    "LocalAddedPhysicalDamage4": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "LocalPhysicalDamage",
+      "required_level": 33,
+      "stats": [
+        {
+          "id": "local_minimum_added_physical_damage",
+          "max": 12,
+          "min": 8
+        },
+        {
+          "id": "local_maximum_added_physical_damage",
+          "max": 21,
+          "min": 14
+        }
+      ],
+      "text": "Adds (8-12) to (14-21) [Physical|Physical] Damage"
+    },
+    "ReducedLocalAttributeRequirements1": {
+      "domain": "item",
+      "generation_type": "suffix",
+      "type": "LocalAttributeRequirements",
+      "required_level": 24,
+      "stats": [
+        {
+          "id": "local_attribute_requirements_+%",
+          "max": -15,
+          "min": -15
+        }
+      ],
+      "text": "15% reduced [Attributes|Attribute] Requirements"
+    },
+    "ReducedLocalAttributeRequirements2": {
+      "domain": "item",
+      "generation_type": "suffix",
+      "type": "LocalAttributeRequirements",
+      "required_level": 32,
+      "stats": [
+        {
+          "id": "local_attribute_requirements_+%",
+          "max": -20,
+          "min": -20
+        }
+      ],
+      "text": "20% reduced [Attributes|Attribute] Requirements"
+    },
+    "LifeLeech1": {
+      "domain": "item",
+      "generation_type": "suffix",
+      "type": "LifeLeechPermyriad",
+      "required_level": 1,
+      "stats": [
+        {
+          "id": "base_life_leech_from_physical_attack_damage_permyriad",
+          "max": 590,
+          "min": 500
+        }
+      ],
+      "text": "[LifeLeech|Leech] (5-5.9)% of [Physical] [Attack] Damage as Life"
+    },
+    "LifeLeech2": {
+      "domain": "item",
+      "generation_type": "suffix",
+      "type": "LifeLeechPermyriad",
+      "required_level": 21,
+      "stats": [
+        {
+          "id": "base_life_leech_from_physical_attack_damage_permyriad",
+          "max": 690,
+          "min": 600
+        }
+      ],
+      "text": "[LifeLeech|Leech] (6-6.9)% of [Physical] [Attack] Damage as Life"
+    },
+    "UniqueAllAttributesPerLevel1": {
+      "domain": "item",
+      "generation_type": "unique",
+      "type": "LocalAllAttributesPerLevel",
+      "required_level": 1,
+      "stats": [
+        {
+          "id": "local_all_attributes_-_per_level",
+          "max": 1,
+          "min": 1
+        }
+      ],
+      "text": "-1 to all [Attributes] per Level"
+    },
+    "TrapDamageOnWeapon1": {
+      "domain": "item",
+      "generation_type": "prefix",
+      "type": "TrapDamageOnWeapon",
+      "required_level": 2,
+      "stats": [
+        {
+          "id": "trap_damage_+%",
+          "max": 34,
+          "min": 25
+        }
+      ],
+      "text": "(25-34)% increased [Trap] Damage"
+    },
+    "DemigodsDuty1": {
+      "domain": "item",
+      "generation_type": "unique",
+      "type": "DemigodsDuty",
+      "required_level": 1,
+      "stats": [
+        {
+          "id": "demigods_duty",
+          "max": 1,
+          "min": 1
+        }
+      ]
+    }
+  }
+}

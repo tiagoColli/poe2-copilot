@@ -26,16 +26,20 @@ export type StatValueHandler = {
 
 export type RenderedMod = { text: string; missing: string[] }
 
-type Range = [number, number]
+export type Range = [number, number]
 
-type Handled = { range: Range; precision: number | undefined; fixed: boolean }
+export type Handled = {
+  range: Range
+  precision: number | undefined
+  fixed: boolean
+}
 
 const indexes = new WeakMap<
   readonly StatTranslation[],
   Map<string, StatTranslation>
 >()
 
-function translationIndex(
+export function translationIndex(
   translations: readonly StatTranslation[],
 ): Map<string, StatTranslation> {
   const cached = indexes.get(translations)
@@ -61,7 +65,7 @@ function accepts(condition: StatCondition | undefined, value: number): boolean {
   return true
 }
 
-function applyHandlers(
+export function applyHandlers(
   range: Range,
   names: readonly string[],
   handlers: Readonly<Record<string, StatValueHandler>>,
@@ -89,7 +93,7 @@ function applyHandlers(
   return { range: [lo, hi], precision, fixed }
 }
 
-function formatNumber(
+export function formatNumber(
   value: number,
   precision: number | undefined,
   fixed: boolean,

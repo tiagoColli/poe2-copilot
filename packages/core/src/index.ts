@@ -63,6 +63,24 @@ export {
   type StatValueHandler,
   type StatVariant,
 } from './repoe/render-mod.ts'
+export {
+  bridgeTemplate,
+  buildStatBridge,
+  modValueFit,
+  type BridgeMethod,
+  type BridgeModStat,
+  type BridgeTradeStat,
+  type BridgeTranslation,
+  type ModValueFit,
+  type ModValueFitInput,
+  type StatBridge,
+  type StatBridgeInput,
+  type StatBridgeReport,
+  type StatBridgeRow,
+  type StatRange,
+  type TradeGroupCounts,
+  type UnmatchedReason,
+} from './repoe/stat-bridge.ts'
 export { rankTiers, type TierInput, type Tiered } from './repoe/tiers.ts'
 export { treeLag, treeLagMessage, type TreeLag } from './tree/lag.ts'
 export {
