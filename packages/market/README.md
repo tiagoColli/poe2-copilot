@@ -55,6 +55,18 @@ null`); with neither it is `unpriced`. The divine item is priced from its
 - `confidenceOf(basis, amount, { units?, thresholds? })`: the level for an
   amount, read from `MARKET_THRESHOLDS` or the thresholds given.
 
+### Item identity
+
+- `linkItems({ ninja, scout, gggPaths })`: one item per trade id (poe.ninja's
+  `id` is poe2scout's `apiId`); its GGG `path` is poe2scout's
+  `baseItemTypeId`, read from the input, never from a table. `sources` says
+  which source lists it. `unmatched` names what one source has and another
+  lacks: poe.ninja ids poe2scout does not list, poe2scout ids poe.ninja does
+  not list, GGG paths no poe2scout item claims. A path claimed by two ids, or
+  an id with two paths, is linked to nothing and listed in `conflicts`.
+  poe2scout items with no `apiId` (uniques) are counted in
+  `skippedWithoutId`. Every list is sorted.
+
 ## Thresholds
 
 Every number a normalisation decision depends on is in `MARKET_THRESHOLDS`
