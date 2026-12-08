@@ -6,6 +6,13 @@ import { gggtracker } from './gggtracker.ts'
 import { poe2scout } from './poe2scout.ts'
 import { poeNinja } from './poe-ninja.ts'
 import { trade2 } from './trade2.ts'
+import {
+  firstHashes,
+  pinRecordLeague,
+  scrubTrade2Fetch,
+  trade2RecordLeague,
+  TRADE2_FIXTURE_SEARCH,
+} from './trade2-fixtures.ts'
 
 export type RecordAfter = {
   endpoint: string
@@ -464,7 +471,27 @@ export const recordList: readonly RecordEntry[] = [
   recordEntry(gggtracker, 'activity', {}, 'gggtracker/activity.json', {
     scrub: scrubActivityBodies,
   }),
-  recordEntry(trade2, 'leagues', {}, 'trade2/leagues.json'),
+  recordEntry(trade2, 'leagues', {}, 'trade2/leagues.json', {
+    trim: body => pinRecordLeague(body, process.env.TRADE2_RECORD_LEAGUE),
+  }),
+  recordEntryAfter(
+    trade2,
+    'search',
+    'leagues',
+    leagues => ({
+      league: trade2RecordLeague(leagues.result),
+      body: TRADE2_FIXTURE_SEARCH,
+    }),
+    'trade2/search.json',
+  ),
+  recordEntryAfter(
+    trade2,
+    'fetch',
+    'search',
+    search => ({ queryId: search.id, hashes: firstHashes(search.result, 3) }),
+    'trade2/fetch.json',
+    { scrub: scrubTrade2Fetch },
+  ),
   ...poe2scoutEntries(),
   recordEntryAt(
     ggg,

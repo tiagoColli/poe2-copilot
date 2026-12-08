@@ -1,3 +1,5 @@
+import type { ModSource } from '../item-text/types.ts'
+
 export type SellerStatus = 'online' | 'afk' | 'offline'
 
 export interface ListingPrice {
@@ -5,6 +7,17 @@ export interface ListingPrice {
   readonly amount: number
   /** trade2 currency id: 'exalted', 'divine', 'chaos', … */
   readonly currency: string
+}
+
+export interface ListingMod {
+  /** The mod's `domain` when it is a known source, else `'other'`. */
+  readonly source: ModSource | 'other'
+  /** The site's `domain`, as returned. */
+  readonly domain: string
+  /** The site's mod hash without its `stat.` prefix; null when it has none. */
+  readonly statId: string | null
+  /** The description with its `[A|B]` tags resolved to their text. */
+  readonly text: string
 }
 
 export interface Listing {
@@ -22,6 +35,8 @@ export interface Listing {
   readonly indexedAt: Date
   /** As the site returns it ('psapi' seen so far). */
   readonly method: string
+  /** Every mod of the item, in the site's order. */
+  readonly mods: readonly ListingMod[]
   /** Gold fee, as returned. */
   readonly fee?: number
 }

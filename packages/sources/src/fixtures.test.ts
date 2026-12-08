@@ -162,8 +162,10 @@ describe('committed fixtures', () => {
         return
       }
       if (replay === undefined || 'error' in replay) throw replay?.error
-      const ttl = adapter.endpoints[endpoint]?.cacheTtlMs ?? adapter.cacheTtlMs
-      expect(replay.cache).toBe(ttl === 0 ? 'bypass' : 'miss')
+      const declared = adapter.endpoints[endpoint]
+      const ttl = declared?.cacheTtlMs ?? adapter.cacheTtlMs
+      const cached = declared?.method !== 'POST' && ttl !== 0
+      expect(replay.cache).toBe(cached ? 'miss' : 'bypass')
       const body: unknown = JSON.parse(replay.body.toString('utf8'))
       expect(adapter.endpoints[endpoint]?.response.parse(body)).toEqual(
         replay.data,

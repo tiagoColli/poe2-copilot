@@ -32,4 +32,22 @@ describe('record-cli', () => {
     expect(result.stderr).not.toContain('HTTP_CONTACT')
     expect(result.status).toBe(1)
   }, 40_000)
+
+  test('an unknown --source exits 1 before any request', () => {
+    const envFile = join(dir, 'contact.env')
+    writeFileSync(envFile, 'HTTP_CONTACT=cli-test@example.com\n')
+    const result = spawnSync(
+      process.execPath,
+      ['src/record-cli.ts', '--', '--source', 'nope'],
+      {
+        cwd: packageDir,
+        env: { ...process.env, ENV_FILE: envFile },
+        encoding: 'utf8',
+        timeout: 30_000,
+      },
+    )
+    expect(result.error).toBeUndefined()
+    expect(result.stderr).toContain('unknown source nope')
+    expect(result.status).toBe(1)
+  }, 40_000)
 })

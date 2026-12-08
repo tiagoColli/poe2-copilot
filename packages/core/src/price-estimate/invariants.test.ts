@@ -37,6 +37,7 @@ function tiesSearch(pick: (n: number) => number): ListingSearch {
     seller: { account: `S${String(pick(12))}`, status: 'online' },
     indexedAt: new Date(NOW.getTime() - pick(73) * 3_600_000),
     method: 'psapi',
+    mods: [],
   }))
   return { total: pick(60), instantBuyout: pick(4) !== 0, listings }
 }
@@ -59,6 +60,7 @@ function marketSearch(pick: (n: number) => number): ListingSearch {
     seller: { account: `S${String(pick(45))}`, status: 'online' },
     indexedAt: new Date(NOW.getTime() - pick(maxAge) * 3_600_000),
     method: 'psapi',
+    mods: [],
   }))
   return { total: pick(121), instantBuyout: pick(5) !== 0, listings }
 }
