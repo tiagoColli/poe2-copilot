@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { fixturePath } from './fixtures.ts'
+
 export const DIVINE = 'Metadata/Items/Currency/CurrencyModValues'
 export const EXALTED = 'Metadata/Items/Currency/CurrencyAddModToRare'
 
@@ -115,5 +118,45 @@ export function fullSizeHour(
   ) {
     const body = built(hour, markets, '~'.repeat(pad))
     if (body.byteLength >= minBytes) return body
+  }
+}
+
+export const RECORDED_HOUR = 'ggg/currency-exchange-hour.json'
+export const RECORDED_NOT_PUBLISHED = 'ggg/currency-exchange-not-published.json'
+
+type StoredResponse = { statusCode: number; body: string }
+type Stored = {
+  snapshot: {
+    timestamp: string
+    request: { url: string }
+    responses: StoredResponse[]
+  }
+}[]
+
+export type RecordedFixture = {
+  /** The decoded response body. */
+  body: Buffer
+  hour: number
+  recordedAt: Date
+  /** The leagues of its markets, in first-appearance order. */
+  leagues: string[]
+}
+
+/** A recorded ggg fixture, read the way a replay sees it. */
+export function recordedFixture(file: string): RecordedFixture {
+  const [entry] = JSON.parse(readFileSync(fixturePath(file), 'utf8')) as Stored
+  const response = entry?.snapshot.responses[0]
+  if (entry === undefined || response === undefined) {
+    throw new Error(`${file} has no recorded response`)
+  }
+  const body = Buffer.from(response.body, 'base64')
+  const { markets } = JSON.parse(body.toString('utf8')) as {
+    markets: { league: string }[]
+  }
+  return {
+    body,
+    hour: Number(entry.snapshot.request.url.split('/').at(-1)),
+    recordedAt: new Date(entry.snapshot.timestamp),
+    leagues: [...new Set(markets.map(market => market.league))],
   }
 }

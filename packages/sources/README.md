@@ -234,11 +234,11 @@ limit holds.
 
 The script saves an entry only when it recorded exactly one request (a `GET`,
 or a `POST` with a body) with one
-response, with status 200, no `content-encoding` and a body of at most 5 MB,
+response, with status 200 (or the status the entry declares), no `content-encoding` and a body of at most 5 MB,
 and when the contact is in none of the things the file keeps: the URL, the
 request body, the response body and the kept response headers. The contact is looked for in any letter
 case, as it is, JSON-escaped (`\/`) and percent-encoded; any other encoding
-of it is not detected. A retried 503, a 404, a compressed body or a response
+of it is not detected. A retried 503, an undeclared 404, a compressed body or a response
 that echoes the User-Agent saves nothing and leaves the old file. The exit
 code is 0 only when every entry was saved and still matches its schema.
 
@@ -267,6 +267,24 @@ is saved (`save(file, { transformBody })`). The size and contact checks run
 on the trimmed body, and the trimmed body must still match the endpoint's
 schema, or nothing is saved. A trim that throws saves nothing and its
 message is reported. A trim runs before the checks; a scrub after them.
+
+`recordEntryAt(adapter, endpoint, paramsAt, file, { scrub, trim, status })`
+builds the params from the time the entry is recorded: `paramsAt(now)`. The
+replay test calls it with the file's recorded `timestamp`, so it asks for
+the same request. An entry has `params`, an `after` or a `paramsAt`, never
+two.
+
+`{ status: 404 }` declares that the request answers 404: the script saves
+that one 404 response as the fixture (a 200 is refused with `expected HTTP
+404, got 200`) and keeps no data from it, so no `after` entry can read it.
+The replay test expects a `SourceResponseError` with that status, and a test
+checks that each file holds the status its entry declares, so a stray 404 is
+never committed. A declared status cannot have a trim.
+
+The `ggg` entries depend on the clock: the hour is the last complete hour,
+and the 404 is the current hour. Never record in the first or last
+2 minutes of an hour. A ggg replay that fails with "No snapshot found" was
+recorded across an hour boundary: record it again.
 
 When a source changes:
 
@@ -351,6 +369,56 @@ The `trade2` adapter reads the Path of Exile 2 trade site's data API on
   entries. PoE2 leagues have `realm: "poe2"`; `id` is the league name, 1 to
   100 characters with no control character. Anything else is a
   `SourceSchemaError`.
+
+## ggg
+
+The `ggg` adapter reads GGG's hourly currency exchange digest on
+`https://web.poecdn.com`, with no login.
+
+- one endpoint, `currency-exchange`, params `{ hour }`: the hour's id in
+  Unix seconds, a positive multiple of 3600. URL
+  `/api/currency-exchange/poe2/{hour}`;
+- calls are sent at least 5 seconds apart; an hour is cached for 1 hour and
+  never revalidated: GGG sends no `etag` or `last-modified` for a complete
+  hour, so the cache has nothing to revalidate with. A digest over the cache's
+  entry cap is still returned, not stored, and logged at `warn`;
+- `currentHour(now)` is the hour `now` falls in; `lastCompleteHour(now)` is
+  the last hour that ended, one minute late (GGG publishes about 30 s after
+  the hour), and never the current hour.
+
+Read an hour with `fetchExchangeHour(sources, { hour, leagues })`. It returns
+only the markets of `leagues` (at least one, none empty), in source order:
+
+```ts
+const result = await fetchExchangeHour(ctx.sources, {
+  hour: lastCompleteHour(new Date()),
+  leagues: ['Standard'],
+})
+if (result.status === 'not-published') {
+  // ask result.hour - 3600, or wait until result.retryAt
+}
+```
+
+- `published`: `{ hour, nextChangeId, markets, fetchedAt, cache }`. Each
+  market is `{ league, pair, sides }`, `sides` in `pair` order, each with
+  `item`, `volumeTraded`, `lowestStock`, `highestStock`, `lowestRatio` and
+  `highestRatio`.
+- The ratios are whole amounts of each side, read as first item over second
+  item of `pair`. "Lowest" can be the higher price of the item you ask about:
+  divine/exalted lowest `{1, 460}`, highest `{1, 351}`.
+- `not-published`: `{ hour, retryAt }`. GGG answers an hour it has not
+  published yet with 404 and `{"next_change_id": <hour>, "markets": []}`.
+  A later call for the same hour on the same `Sources` is answered from
+  memory until `retryAt` (60 s), with no request; calls already in flight
+  each send their own. The adapter never asks another hour:
+  the caller steps back.
+- An hour that has not started, or is off the hour, throws a `ZodError`
+  before any request. Every other 404 or status is rethrown as it came.
+
+A caller that reads the bytes itself (`sources.fetchRaw`) tells the not-published
+404 from any other with `isNotPublished(error, hour)`.
+`SourceResponseError.body` keeps the first 1,024 bytes of a non-200 body; it
+is not enumerable, so logs and JSON leave it out.
 
 ## poe2scout
 

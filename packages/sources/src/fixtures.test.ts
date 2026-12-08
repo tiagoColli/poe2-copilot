@@ -16,6 +16,7 @@ import {
   fixturePath,
   fixturesDir,
   recordList,
+  trimExchangeHour,
   trimOverview,
   trimScoutCategories,
   trimScoutCategoryPage,
@@ -23,7 +24,9 @@ import {
   trimScoutLeagues,
   type RecordEntry,
 } from './fixtures.ts'
+import { exchangeHourResponse } from './ggg.ts'
 import { repoeRecordEntries } from './repoe-fixtures.ts'
+import { rawMarket } from './test-ggg-hour.ts'
 import { trade2DataRecordEntries } from './trade2-data-fixtures.ts'
 
 const everyEntry = [
@@ -421,4 +424,99 @@ describe('poe2scout trims', () => {
       )
     },
   )
+})
+
+describe('trimExchangeHour', () => {
+  const market = (league: string, n: number) =>
+    rawMarket(league, [
+      `Metadata/Items/A${String(n)}`,
+      `Metadata/Items/B${String(n)}`,
+    ])
+  const hour = (...markets: unknown[]) => ({
+    next_change_id: 1796403600,
+    markets,
+  })
+  const trimmed = (body: unknown) =>
+    JSON.parse(
+      trimExchangeHour(Buffer.from(JSON.stringify(body))).toString('utf8'),
+    ) as {
+      next_change_id: number
+      markets: { league: string; market_id: string }[]
+    }
+  const kept = (body: unknown) =>
+    trimmed(body).markets.map(
+      each =>
+        `${each.league}:${each.market_id.split('|')[0]?.replace('Metadata/Items/A', '') ?? ''}`,
+    )
+
+  test('the ggg hour record entry is trimmed with trimExchangeHour', () => {
+    const entry = recordList.find(
+      each => each.file === 'ggg/currency-exchange-hour.json',
+    )
+    expect(entry?.trim).toBe(trimExchangeHour)
+  })
+
+  test('trimExchangeHour keeps 3 markets of each of the first 2 public leagues', () => {
+    const body = hour(
+      ...[1, 2, 3, 4, 5].map(n => market('A', n)),
+      ...[6, 7, 8, 9].map(n => market('B', n)),
+      ...[10, 11].map(n => market('C', n)),
+    )
+    expect(kept(body)).toEqual(['A:1', 'A:2', 'A:3', 'B:6', 'B:7', 'B:8'])
+    expect(trimmed(body).next_change_id).toBe(1796403600)
+  })
+
+  test('leagues count by first appearance and markets keep their source order', () => {
+    const body = hour(
+      market('A', 1),
+      market('B', 2),
+      market('A', 3),
+      market('C', 4),
+      market('B', 5),
+    )
+    expect(kept(body)).toEqual(['A:1', 'B:2', 'A:3', 'B:5'])
+  })
+
+  test('a private (PL…) league is never kept', () => {
+    const body = hour(
+      market('Full Release Stallathon (PL88398)', 1),
+      market('A', 2),
+      market('B', 3),
+    )
+    expect(kept(body)).toEqual(['A:2', 'B:3'])
+  })
+
+  test('an hour of private leagues only keeps no market', () => {
+    expect(kept(hour(market('X (PL1)', 1), market('Y (PL12345)', 2)))).toEqual(
+      [],
+    )
+  })
+
+  test.each(['Somewhere (PLAN)', '(PL88398) Somewhere'])(
+    'a league named %s is public: only a trailing (PL<digits>) is private',
+    league => {
+      expect(kept(hour(market(league, 1)))).toEqual([`${league}:1`])
+    },
+  )
+
+  test('one public league with 2 markets keeps both', () => {
+    expect(kept(hour(market('A', 1), market('A', 2)))).toEqual(['A:1', 'A:2'])
+  })
+
+  test.each([
+    ['an empty object', '{}'],
+    ['an array', '[]'],
+    ['not JSON', 'nope'],
+    ['markets that are not an array', '{"markets":{}}'],
+  ])('%s is not a currency exchange hour', (_name, text) => {
+    expect(() => trimExchangeHour(Buffer.from(text))).toThrow(
+      'not a currency exchange hour',
+    )
+  })
+
+  test('the trimmed hour still matches the endpoint schema', () => {
+    const body = hour(...[1, 2, 3, 4].map(n => market('A', n)), market('B', 5))
+    const parsed = exchangeHourResponse.parse(trimmed(body))
+    expect(parsed.markets).toHaveLength(4)
+  })
 })

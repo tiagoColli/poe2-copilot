@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { z } from 'zod'
 import type { SourceAdapter, SourceEndpoints } from './define.ts'
+import { currentHour, ggg, lastCompleteHour } from './ggg.ts'
 import { gggtracker } from './gggtracker.ts'
 import { poe2scout } from './poe2scout.ts'
 import { poeNinja } from './poe-ninja.ts'
@@ -156,6 +157,57 @@ export function scrubActivityBodies(body: Buffer): Buffer {
 }
 
 export const TRIM_LINES = 3
+
+export const TRIM_LEAGUES = 2
+export const TRIM_MARKETS = 3
+
+const PRIVATE_LEAGUE = /\(PL\d+\)$/
+
+function exchangeHourOf(
+  body: Buffer,
+): Record<string, unknown> & { markets: unknown[] } {
+  let hour: unknown
+  try {
+    hour = JSON.parse(body.toString('utf8'))
+  } catch {
+    throw new Error('not a currency exchange hour: the body is not JSON')
+  }
+  if (!isRecord(hour) || !Array.isArray(hour.markets)) {
+    throw new Error('not a currency exchange hour: no markets array')
+  }
+  return hour as Record<string, unknown> & { markets: unknown[] }
+}
+
+/**
+ * Keeps, in source order, the first `TRIM_MARKETS` markets of each of the
+ * first `TRIM_LEAGUES` public leagues. A private league ends in `(PL<id>)`
+ * and is never kept. Other keys are kept.
+ */
+export function trimExchangeHour(body: Buffer): Buffer {
+  const hour = exchangeHourOf(body)
+  const leagueOf = (market: unknown) =>
+    isRecord(market) && typeof market.league === 'string'
+      ? market.league
+      : undefined
+  const publicLeagues = [
+    ...new Set(
+      hour.markets
+        .map(leagueOf)
+        .filter(league => league !== undefined && !PRIVATE_LEAGUE.test(league)),
+    ),
+  ].slice(0, TRIM_LEAGUES)
+  const kept = new Map(publicLeagues.map(league => [league, 0]))
+  const markets = hour.markets.filter(market => {
+    const league = leagueOf(market)
+    const count = league === undefined ? undefined : kept.get(league)
+    if (league === undefined || count === undefined || count >= TRIM_MARKETS) {
+      return false
+    }
+    kept.set(league, count + 1)
+    return true
+  })
+  return Buffer.from(JSON.stringify({ ...hour, markets }))
+}
 
 function overviewOf(
   body: Buffer,
@@ -414,4 +466,18 @@ export const recordList: readonly RecordEntry[] = [
   }),
   recordEntry(trade2, 'leagues', {}, 'trade2/leagues.json'),
   ...poe2scoutEntries(),
+  recordEntryAt(
+    ggg,
+    'currency-exchange',
+    now => ({ hour: lastCompleteHour(now) }),
+    'ggg/currency-exchange-hour.json',
+    { trim: trimExchangeHour },
+  ),
+  recordEntryAt(
+    ggg,
+    'currency-exchange',
+    now => ({ hour: currentHour(now) }),
+    'ggg/currency-exchange-not-published.json',
+    { status: 404 },
+  ),
 ]

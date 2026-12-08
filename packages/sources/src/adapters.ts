@@ -1,3 +1,4 @@
+import { ggg } from './ggg.ts'
 import { gggtracker } from './gggtracker.ts'
 import { poe2scout } from './poe2scout.ts'
 import { poeNinja } from './poe-ninja.ts'
@@ -16,6 +17,7 @@ export const adapters = [
   trade2,
   poe2scout,
   trade2Data,
+  ggg,
 ] as const
 
 export type SourceName = (typeof adapters)[number]['name']
