@@ -1,0 +1,21 @@
+{
+  "name": "@poe2/admin",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@poe2/core": "workspace:*",
+    "@poe2/db": "workspace:*",
+    "@poe2/jobs": "workspace:*",
+    "@poe2/sources": "workspace:*",
+    "pg-boss": "~12.40.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-orm": "~0.45.4",
+    "pg": "^8.23.1"
+  }
+}
