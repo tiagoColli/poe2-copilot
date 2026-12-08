@@ -1,0 +1,15 @@
+{
+  "name": "@poe2/market",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "fixtures:record": "node src/pins/record-cli.ts"
+  },
+  "dependencies": {
+    "@poe2/core": "workspace:*",
+    "@poe2/sources": "workspace:*"
+  }
+}

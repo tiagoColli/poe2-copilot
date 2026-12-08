@@ -360,6 +360,15 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/market:
+    dependencies:
+      '@poe2/core':
+        specifier: workspace:*
+        version: link:../core
+      '@poe2/sources':
+        specifier: workspace:*
+        version: link:../sources
+
   packages/sources:
     dependencies:
       '@poe2/core':

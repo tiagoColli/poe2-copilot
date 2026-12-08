@@ -6,6 +6,7 @@
     { "path": "packages/tools" },
     { "path": "packages/jobs" },
     { "path": "packages/sources" },
+    { "path": "packages/market" },
     { "path": "apps/server" },
     { "path": "tsconfig.config.json" }
   ]

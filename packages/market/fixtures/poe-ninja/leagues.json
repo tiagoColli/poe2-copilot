@@ -1,0 +1,27 @@
+[
+  {
+    "hash": "fyy__cNX-KNZrrb_LNy_OlyX0a8hvL1_Otbl_HG-0J4",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://poe.ninja/poe2/api/economy/leagues",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 200,
+          "headers": {
+            "content-type": "application/json",
+            "cache-control": "no-cache",
+            "etag": "W/9818af1436c87b5c7f63066c865c83e1"
+          },
+          "body": "W3siaWQiOiJGb3JiaWRkZW4gUml0ZXMiLCJuYW1lIjoiRm9yYmlkZGVuIFJpdGVzIn0seyJpZCI6IlJ1bmVzIG9mIEFsZHVyIiwibmFtZSI6IlJ1bmVzIG9mIEFsZHVyIn0seyJpZCI6IkhDIEZvcmJpZGRlbiBSaXRlcyIsIm5hbWUiOiJIQyBGb3JiaWRkZW4gUml0ZXMifSx7ImlkIjoiSEMgUnVuZXMgb2YgQWxkdXIiLCJuYW1lIjoiSEMgUnVuZXMgb2YgQWxkdXIifSx7ImlkIjoiU3RhbmRhcmQiLCJuYW1lIjoiU3RhbmRhcmQifSx7ImlkIjoiSGFyZGNvcmUiLCJuYW1lIjoiSGFyZGNvcmUifV0=",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-07T14:26:27.969Z"
+    }
+  }
+]
