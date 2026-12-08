@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { defineJob, type JobContext } from '../define.ts'
+import { digestKey } from '../run-key.ts'
 import { ACCEPTED_HOSTS, matchPatchNoteTitle } from './rules.ts'
 import {
   PatchNoteVersionError,
@@ -71,7 +72,7 @@ export async function storePastedNote(
   return { outcome: stored.outcome, docId: stored.docId }
 }
 
-/** Run only by `pnpm patch-note:add`, in its own process: never queued, so no worker takes it. */
+/** Queued by the admin panel; the Fly worker leaves it alone (`JOBS_DISABLED`): its disk holds no raw store. `pnpm patch-note:add` runs it in its own process. */
 export const patchNotesPaste = defineJob({
   name: PATCH_NOTES_PASTE_JOB,
   description: 'Stores a PoE2 patch note pasted by hand.',
@@ -79,5 +80,16 @@ export const patchNotesPaste = defineJob({
   source: 'manual',
   dataset: 'patch-note',
   retry: { retryLimit: 0 },
+  runKey: data =>
+    digestKey([
+      data.rawHash,
+      data.format,
+      data.threadId,
+      data.host,
+      data.title,
+      data.date,
+      data.dateOnly,
+      data.replace,
+    ]),
   handler: storePastedNote,
 })

@@ -77,7 +77,9 @@ describe('parsePasteArgs', () => {
       await refusal(
         argv({ url: 'https://www.pathofexile.com/forum/view-post/26893395' }),
       ),
-    ).toBe('give the thread URL (…/forum/view-thread/<id>), not a post URL')
+    ).toBe(
+      '--url must be the thread URL (…/forum/view-thread/<id>), not a post URL',
+    )
   })
 
   test('A3: another host is refused', async () => {

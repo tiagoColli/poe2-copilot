@@ -328,6 +328,29 @@ pnpm patch-note:add --url https://www.pathofexile.com/forum/view-thread/<id> \
   `RAW_STORE_PATH`, with no worker, no queue and no network request. The run
   is logged as job `patch-notes-paste` with trigger `cli`.
 
+**Queued by the admin panel.** `patch-notes-paste` is also in the job list, so
+the admin API can queue it after it stores the note body in the raw store. It
+is in Fly's `JOBS_DISABLED`: the Fly worker's disk holds no raw store, so only
+a local worker takes it. Its run key is a digest of every field (raw hash,
+format, thread, host, title, date, date-only, replace), so a corrected title or
+date for the same body is its own run. `pnpm job run patch-notes-paste` needs a
+raw hash that is already stored; use `pnpm patch-note:add` to paste a file.
+
+## Manual jobs
+
+Two jobs set a date by hand. Both are on demand, in source `manual`, with no
+retry, and both take `YYYY-MM-DD` (00:00 UTC) or an ISO time with seconds and
+`Z` or an offset (`2026-12-11T19:00:00Z`). Unlike `pnpm game-version:set`, they
+refuse a time without seconds (`…T19:00Z`) and a lowercase `t` or `z`.
+
+| Job                | Data                                                                | Run key                          | Does                                                                                            |
+| ------------------ | ------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `set-game-version` | `label` (1-100 characters, a release such as `0.5.0`), `releasedAt` | digest of label and the instant  | confirms the version's release date; the run's label is the version; a repeat counts as skipped |
+| `set-league-start` | `league` (1-100 characters), `startsAt`                             | digest of league and the instant | sets the league's start and clears its estimate; an unknown league fails the run with its name  |
+
+The run key uses the instant, so `2026-12-11` and `2026-12-11T00:00:00Z` are
+the same request.
+
 ## Run the worker
 
 ```

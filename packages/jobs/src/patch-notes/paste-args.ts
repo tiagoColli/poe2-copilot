@@ -1,10 +1,9 @@
 import { open } from 'node:fs/promises'
 import { extname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { z } from 'zod'
-import { ACCEPTED_HOSTS, isNoteTime, matchPatchNoteTitle } from './rules.ts'
+import { checkPasteFields, MAX_PASTE_BYTES } from './paste-input.ts'
 
-export const MAX_PASTE_BYTES = 1_000_000
+export { MAX_PASTE_BYTES }
 
 export const PASTE_USAGE =
   'usage: pnpm patch-note:add --url https://www.pathofexile.com/forum/view-thread/<id> --title "<thread title>" --date <YYYY-MM-DD | ISO time with offset> --file <note.html | note.md> [--replace]'
@@ -25,61 +24,6 @@ export type PasteArgs = {
   /** The file as read, at most `MAX_PASTE_BYTES`. */
   bytes: Buffer
   replace: boolean
-}
-
-const THREAD_PATH = /^\/forum\/view-thread\/(\d+)\/?$/
-const POST_PATH = /^\/forum\/view-post\/\d+\/?$/
-const isoTime = z.iso.datetime({ offset: true })
-const isoDate = z.iso.date()
-
-function readUrl(raw: string): { threadId: number; host: string } {
-  const url = URL.parse(raw)
-  if (url === null) throw new PasteArgsError(`--url is not a URL: ${raw}`)
-  if (url.protocol !== 'https:') {
-    throw new PasteArgsError('--url must start with https://')
-  }
-  const host = url.hostname.toLowerCase()
-  if (!ACCEPTED_HOSTS.has(host)) {
-    throw new PasteArgsError(
-      `--url must be on ${[...ACCEPTED_HOSTS].join(', ')}, not ${host}`,
-    )
-  }
-  if (POST_PATH.test(url.pathname)) {
-    throw new PasteArgsError(
-      'give the thread URL (…/forum/view-thread/<id>), not a post URL',
-    )
-  }
-  const id = THREAD_PATH.exec(url.pathname)?.[1]
-  const threadId = Number(id)
-  if (id === undefined || !Number.isSafeInteger(threadId) || threadId < 1) {
-    throw new PasteArgsError(
-      '--url must be a thread URL: https://<host>/forum/view-thread/<id>',
-    )
-  }
-  return { threadId, host }
-}
-
-function parseDate(raw: string): { date: Date; dateOnly: boolean } {
-  if (isoDate.safeParse(raw).success) {
-    return { date: new Date(`${raw}T00:00:00Z`), dateOnly: true }
-  }
-  if (isoTime.safeParse(raw).success) {
-    const date = new Date(raw)
-    if (!Number.isNaN(date.getTime())) return { date, dateOnly: false }
-  }
-  throw new PasteArgsError(
-    `--date must be YYYY-MM-DD or an ISO time with Z or an offset, not ${raw}`,
-  )
-}
-
-function readDate(raw: string, now: Date): { date: Date; dateOnly: boolean } {
-  const parsed = parseDate(raw)
-  if (!isNoteTime(parsed.date, now)) {
-    throw new PasteArgsError(
-      `--date must be between 2024-12-01 and a day from now, not ${raw}`,
-    )
-  }
-  return parsed
 }
 
 function formatOf(file: string): PasteArgs['format'] {
@@ -154,23 +98,25 @@ export async function parsePasteArgs(
       error instanceof Error ? error.message : String(error),
     )
   }
-  const { threadId, host } = readUrl(required(values.url, 'url'))
-  const title = required(values.title, 'title').trim().replace(/\s+/g, ' ')
-  const match = matchPatchNoteTitle(title)
-  if (match === null) {
-    throw new PasteArgsError(`--title is not a PoE2 patch-note title: ${title}`)
+  const fields = checkPasteFields(
+    {
+      url: values.url ?? '',
+      title: values.title ?? '',
+      date: values.date ?? '',
+    },
+    now,
+  )
+  if ('issues' in fields) {
+    const [issue] = fields.issues
+    throw new PasteArgsError(
+      `--${issue?.field ?? 'url'} ${issue?.message ?? ''}`,
+    )
   }
-  const { date, dateOnly } = readDate(required(values.date, 'date'), now)
   const file = resolve(cwd, required(values.file, 'file'))
   const format = formatOf(file)
   const bytes = await readPaste(file)
   return {
-    threadId,
-    host,
-    title,
-    label: match.label,
-    date,
-    dateOnly,
+    ...fields,
     file,
     format,
     bytes,
