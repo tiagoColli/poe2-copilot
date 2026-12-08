@@ -1,4 +1,5 @@
 export { confidenceOf, type ConfidenceBasis } from './confidence.ts'
+export { linkItems, type ItemLinks, type LinkedItem } from './identity.ts'
 export {
   resolveLeague,
   UnknownLeagueError,

@@ -3,6 +3,7 @@ import {
   confidenceOf,
   divExRates,
   gggPrices,
+  linkItems,
   ninjaExchangePrices,
   ninjaUniquePrices,
   MARKET_THRESHOLDS,
@@ -39,4 +40,9 @@ test('confidenceOf and the price functions are exported from @poe2/market', () =
   expect(
     gggPrices(undefined, 'Standard', { value: 300, source: 'ggg', fetchedAt }),
   ).toEqual({ missing: 'not-fetched' })
+})
+
+test('linkItems is exported from @poe2/market', () => {
+  const links = linkItems({ ninja: [], scout: [], gggPaths: ['Metadata/X'] })
+  expect(links.unmatched.ggg).toEqual(['Metadata/X'])
 })
