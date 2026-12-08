@@ -73,7 +73,14 @@ export type SnapshotFileEntry = {
 
 export type SaveResult = { saved: true } | { saved: false; reason: string }
 
+/** The statuses a fixture may hold: 404 only for a request declared to answer it. */
+export type SnapshotStatus = 200 | 404
+
+const FILE_STATUSES: readonly number[] = [200, 404]
+
 export type SaveOptions = {
+  /** The one status the recording must have. Default 200. */
+  status?: SnapshotStatus
   /**
    * Replaces the recorded body before the size and secret checks, such as to
    * keep only the records a test uses. A throw saves nothing.
@@ -124,7 +131,10 @@ function contentEncoding(response: SnapshotResponse): string | undefined {
   return entry === undefined ? undefined : String(entry[1])
 }
 
-function shapeProblem(entries: readonly SnapshotEntry[]): string | undefined {
+function shapeProblem(
+  entries: readonly SnapshotEntry[],
+  status: SnapshotStatus,
+): string | undefined {
   if (entries.length === 0) return 'recorded no request'
   const [entry] = entries
   if (entries.length > 1 || entry === undefined) {
@@ -135,7 +145,7 @@ function shapeProblem(entries: readonly SnapshotEntry[]): string | undefined {
     const statuses = entry.responses.map(each => each.statusCode).join(', ')
     return `recorded ${String(entry.responses.length)} responses (${statuses})`
   }
-  if (response.statusCode !== 200) {
+  if (response.statusCode !== status) {
     return `status ${String(response.statusCode)}`
   }
   const encoding = contentEncoding(response)
@@ -147,9 +157,10 @@ function shapeProblem(entries: readonly SnapshotEntry[]): string | undefined {
 /** Why a recording must not be saved, or undefined when it may be. */
 export function recordingProblem(
   entries: readonly SnapshotEntry[],
+  status: SnapshotStatus = 200,
 ): string | undefined {
   return (
-    shapeProblem(entries) ??
+    shapeProblem(entries, status) ??
     (entries.some(entry =>
       entry.responses.some(response => isTooLarge(response.body)),
     )
@@ -187,9 +198,12 @@ export function trimForStorage<E extends SnapshotEntry>(entry: E): E {
   }
 }
 
-function responseProblems(response: SnapshotResponse): string[] {
+function responseProblems(
+  response: SnapshotResponse,
+  statuses: readonly number[],
+): string[] {
   return [
-    ...(response.statusCode === 200
+    ...(statuses.includes(response.statusCode)
       ? []
       : [`status ${String(response.statusCode)}`]),
     ...notIn(SNAPSHOT_RESPONSE_HEADERS, response.headers).map(
@@ -210,7 +224,10 @@ function methodProblems({ method, body }: SnapshotEntry['request']): string[] {
   return [`method ${method}`]
 }
 
-function entryProblems({ request, responses }: SnapshotEntry): string[] {
+function entryProblems(
+  { request, responses }: SnapshotEntry,
+  statuses: readonly number[],
+): string[] {
   return [
     ...methodProblems(request),
     ...urlProblems(request.url),
@@ -220,7 +237,7 @@ function entryProblems({ request, responses }: SnapshotEntry): string[] {
     ...(responses.length === 1
       ? []
       : [`expected 1 response, found ${String(responses.length)}`]),
-    ...responses.flatMap(responseProblems),
+    ...responses.flatMap(response => responseProblems(response, statuses)),
   ]
 }
 
@@ -240,7 +257,9 @@ export function snapshotFileProblems(parsed: unknown): string[] {
     ...(file.data.length === 1
       ? []
       : [`expected 1 entry, found ${String(file.data.length)}`]),
-    ...file.data.flatMap(({ snapshot }) => entryProblems(snapshot)),
+    ...file.data.flatMap(({ snapshot }) =>
+      entryProblems(snapshot, FILE_STATUSES),
+    ),
   ]
 }
 
@@ -286,8 +305,13 @@ function forbiddenProblem(
   return undefined
 }
 
-function storedProblem(entries: readonly SnapshotEntry[]): string | undefined {
-  const problems = entries.map(trimForStorage).flatMap(entryProblems)
+function storedProblem(
+  entries: readonly SnapshotEntry[],
+  status: SnapshotStatus,
+): string | undefined {
+  const problems = entries
+    .map(trimForStorage)
+    .flatMap(entry => entryProblems(entry, [status]))
   return problems.length === 0 ? undefined : problems.join('; ')
 }
 
@@ -306,16 +330,19 @@ export function createSnapshotRecorder({
   })
   return {
     dispatcher: agent,
-    async save(file, { transformBody } = {}) {
+    async save(file, { transformBody, status = 200 } = {}) {
       const live = agent.getRecorder().getSnapshots() as SnapshotEntry[]
       try {
-        if (transformBody !== undefined && shapeProblem(live) === undefined) {
+        if (
+          transformBody !== undefined &&
+          shapeProblem(live, status) === undefined
+        ) {
           transformRecordedBody(live, transformBody)
         }
         const reason =
-          recordingProblem(live) ??
+          recordingProblem(live, status) ??
           forbiddenProblem(live, forbidden) ??
-          storedProblem(live)
+          storedProblem(live, status)
         if (reason !== undefined) return { saved: false, reason }
         for (const entry of live) Object.assign(entry, trimForStorage(entry))
         await agent.saveSnapshots(file)
