@@ -3,6 +3,7 @@ export {
   GUIDE_TYPES,
   guideLinkKey,
   guideLinkListSchema,
+  guideLinkListSchemaOf,
   guideLinkSchema,
   guideLinkSite,
   MAX_GUIDE_LINKS,

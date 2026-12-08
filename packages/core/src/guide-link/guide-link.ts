@@ -91,30 +91,32 @@ export const guideLinkSchema = z.strictObject({
   note: line(GUIDE_LINK_CAPS.note).optional(),
 })
 
-export const guideLinkListSchema = z
-  .strictObject({
-    links: z
-      .array(guideLinkSchema)
-      .min(1, 'the list is empty')
-      .max(MAX_GUIDE_LINKS),
-  })
-  .superRefine(({ links }, ctx) => {
-    const firstIndex = new Map<string, number>()
-    links.forEach((link, index) => {
-      if (URL.parse(link.url) === null) return
-      const key = guideLinkKey(link.url)
-      const first = firstIndex.get(key)
-      if (first === undefined) {
-        firstIndex.set(key, index)
-        return
-      }
-      ctx.addIssue({
-        code: 'custom',
-        path: ['links', index],
-        message: `links[${String(index)}] is the same link as links[${String(first)}]`,
+/** A guide-link list of 1 to `max` links, no two the same link. */
+export function guideLinkListSchemaOf(max: number) {
+  return z
+    .strictObject({
+      links: z.array(guideLinkSchema).min(1, 'the list is empty').max(max),
+    })
+    .superRefine(({ links }, ctx) => {
+      const firstIndex = new Map<string, number>()
+      links.forEach((link, index) => {
+        if (URL.parse(link.url) === null) return
+        const key = guideLinkKey(link.url)
+        const first = firstIndex.get(key)
+        if (first === undefined) {
+          firstIndex.set(key, index)
+          return
+        }
+        ctx.addIssue({
+          code: 'custom',
+          path: ['links', index],
+          message: `links[${String(index)}] is the same link as links[${String(first)}]`,
+        })
       })
     })
-  })
+}
+
+export const guideLinkListSchema = guideLinkListSchemaOf(MAX_GUIDE_LINKS)
 
 export type GuideLink = z.output<typeof guideLinkSchema>
 export type GuideLinkList = z.output<typeof guideLinkListSchema>

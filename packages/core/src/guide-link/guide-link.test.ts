@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   GUIDE_LINK_CAPS,
   guideLinkListSchema,
+  guideLinkListSchemaOf,
   GUIDE_TYPES,
   guideLinkKey,
   guideLinkSite,
@@ -158,6 +159,17 @@ describe('parseGuideLinkList', () => {
       url: `${URL_A}/${String(i)}`,
     }))
     expect(problems(parse(links))[0]?.path).toEqual(['links'])
+  })
+
+  test('G13 a list schema with a smaller cap refuses one link over it and still refuses duplicates', () => {
+    const schema = guideLinkListSchemaOf(2)
+    const links = [0, 1, 2].map(i => ({
+      ...minimal,
+      url: `${URL_A}/${String(i)}`,
+    }))
+    expect(schema.safeParse({ links: links.slice(0, 2) }).success).toBe(true)
+    expect(schema.safeParse({ links }).success).toBe(false)
+    expect(schema.safeParse({ links: [minimal, minimal] }).success).toBe(false)
   })
 
   test.each([
