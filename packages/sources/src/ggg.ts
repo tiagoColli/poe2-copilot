@@ -1,6 +1,8 @@
+import type { CachedResponse } from '@poe2/core'
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
 import { SourceResponseError } from './errors.ts'
+import type { Sources } from './sources.ts'
 
 const ORIGIN = 'https://web.poecdn.com'
 
@@ -25,6 +27,18 @@ export type GggExchangeHour = {
   nextChangeId: number
   markets: GggExchangeMarket[]
 }
+
+/** `not-published`: the hour has no digest yet; the caller may ask the hour before. */
+export type GggExchangeResult =
+  | {
+      status: 'published'
+      hour: number
+      nextChangeId: number
+      markets: GggExchangeMarket[]
+      fetchedAt: Date
+      cache: CachedResponse['cache']
+    }
+  | { status: 'not-published'; hour: number; retryAt: Date }
 
 const perSide = z.record(z.string(), z.int().nonnegative())
 
@@ -158,3 +172,74 @@ export const ggg = defineSource({
     }),
   },
 })
+
+const NOT_PUBLISHED_RETRY_MS = 60_000
+
+const notPublished = new WeakMap<object, Map<number, number>>()
+
+type ExchangeParams = { hour: number; leagues: readonly string[] }
+
+function checkedParams(params: ExchangeParams, nowMs: number) {
+  return z
+    .object({ hour: hourId, leagues: z.array(z.string().min(1)).min(1) })
+    .refine(({ hour }) => hour <= currentHour(new Date(nowMs)), {
+      path: ['hour'],
+      error: 'the hour has not started yet',
+    })
+    .parse(params)
+}
+
+function rememberedRetry(
+  sources: object,
+  hour: number,
+  nowMs: number,
+): number | undefined {
+  const byHour = notPublished.get(sources)
+  const retryAt = byHour?.get(hour)
+  if (byHour === undefined || retryAt === undefined) return undefined
+  if (nowMs < retryAt) return retryAt
+  byHour.delete(hour)
+  return undefined
+}
+
+function remember(sources: object, hour: number, retryAt: number): void {
+  const byHour = notPublished.get(sources) ?? new Map<number, number>()
+  byHour.set(hour, retryAt)
+  notPublished.set(sources, byHour)
+}
+
+function notPublishedResult(hour: number, retryAt: number): GggExchangeResult {
+  return { status: 'not-published', hour, retryAt: new Date(retryAt) }
+}
+
+/**
+ * Reads one hour's markets for `leagues`. An hour GGG has not published yet
+ * is `not-published` and is not asked again for a minute on these `sources`.
+ */
+export async function fetchExchangeHour(
+  sources: Pick<Sources<'ggg'>, 'fetch'>,
+  params: ExchangeParams,
+  { now = Date.now }: { now?: () => number } = {},
+): Promise<GggExchangeResult> {
+  const { hour, leagues } = checkedParams(params, now())
+  const retryAt = rememberedRetry(sources, hour, now())
+  if (retryAt !== undefined) return notPublishedResult(hour, retryAt)
+  let result
+  try {
+    result = await sources.fetch(ggg, 'currency-exchange', { hour })
+  } catch (error) {
+    if (!isNotPublished(error, hour)) throw error
+    const at = now() + NOT_PUBLISHED_RETRY_MS
+    remember(sources, hour, at)
+    return notPublishedResult(hour, at)
+  }
+  const wanted = new Set(leagues)
+  return {
+    status: 'published',
+    hour,
+    nextChangeId: result.data.nextChangeId,
+    markets: result.data.markets.filter(market => wanted.has(market.league)),
+    fetchedAt: result.fetchedAt,
+    cache: result.cache,
+  }
+}

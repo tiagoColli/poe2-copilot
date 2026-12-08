@@ -46,3 +46,53 @@ export function hourBody(
 ): string {
   return JSON.stringify(rawHour(markets, nextChangeId))
 }
+
+type Hour = { next_change_id: unknown; markets: RawMarket[] }
+
+const PER_SIDE = [
+  'volume_traded',
+  'lowest_stock',
+  'highest_stock',
+  'lowest_ratio',
+  'highest_ratio',
+] as const
+
+function renamed(market: RawMarket, copy: number): RawMarket {
+  if (copy === 0) return market
+  const rename = (item: string) => `${item}#${String(copy)}`
+  const pair: [string, string] = [
+    rename(market.market_pair[0]),
+    rename(market.market_pair[1]),
+  ]
+  const result: RawMarket = {
+    ...market,
+    market_id: pair.join('|'),
+    market_pair: pair,
+  }
+  for (const field of PER_SIDE) {
+    result[field] = Object.fromEntries(
+      Object.entries(market[field]).map(([item, value]) => [
+        rename(item),
+        value,
+      ]),
+    )
+  }
+  return result
+}
+
+/**
+ * A full-size hour built from a recorded or inline hour body: its markets
+ * repeated in order up to `markets`, every copy after the first with `#n`
+ * on both items so every pair stays distinct.
+ */
+export function fullSizeHour(seed: Buffer, markets = 1900): Buffer {
+  const hour = JSON.parse(seed.toString('utf8')) as Hour
+  if (hour.markets.length === 0) throw new Error('the seed hour has no market')
+  const built: RawMarket[] = []
+  for (let copy = 0; built.length < markets; copy += 1) {
+    for (const market of hour.markets.slice(0, markets - built.length)) {
+      built.push(renamed(market, copy))
+    }
+  }
+  return Buffer.from(JSON.stringify({ ...hour, markets: built }))
+}
