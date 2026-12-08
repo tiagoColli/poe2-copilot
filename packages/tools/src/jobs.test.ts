@@ -275,6 +275,7 @@ describe('job tools', () => {
     expect(registry.list().map(tool => tool.name)).toEqual([
       'ping',
       'league_state',
+      'economy_leagues',
       'kb_search',
       'list_jobs',
       'run_job',

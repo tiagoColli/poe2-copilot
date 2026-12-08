@@ -6,6 +6,7 @@ import {
   secretKeys,
   type Config,
   type HttpClient,
+  type HttpClientOptions,
   type Logger,
   type Redactor,
 } from '@poe2/core'
@@ -52,6 +53,8 @@ export type RuntimeOptions = {
   redactor?: Redactor
   /** The pg-boss schema chat jobs are sent to. */
   jobSchema?: string
+  /** Test only: where the client sends requests. The caller closes it. */
+  dispatcher?: HttpClientOptions<string>['dispatcher']
 }
 
 /** What one process shares between every tool call and every job. */
@@ -124,6 +127,7 @@ export function createRuntime({
   jobs = shippedJobs,
   redactor,
   jobSchema,
+  dispatcher,
 }: RuntimeOptions): Runtime {
   const hosted = config.HOSTED
   const settings = sourceSettings(
@@ -170,6 +174,7 @@ export function createRuntime({
     logger,
     sources: settings,
     cache: { store, storeTimeoutMs: STORE_GUARD_MS },
+    ...(dispatcher === undefined ? {} : { dispatcher }),
   })
   let closing: Promise<void> | undefined
   return {
