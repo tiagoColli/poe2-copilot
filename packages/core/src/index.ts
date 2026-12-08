@@ -40,6 +40,7 @@ export {
 export * from './http/index.ts'
 export * from './raw/index.ts'
 export * from './item-text/index.ts'
+export * from './trade/index.ts'
 export {
   createRedactor,
   MAX_TEXT_LENGTH,
