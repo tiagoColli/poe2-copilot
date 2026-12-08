@@ -111,6 +111,7 @@ describe('startWorker against the test database', () => {
           'noop',
           'purge-run-events',
           'refresh-reference',
+          'refresh-tree',
           'patch-notes',
           'leagues',
           'trade2-reference',

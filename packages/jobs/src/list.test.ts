@@ -1,7 +1,9 @@
+import { createRedactor } from '@poe2/core'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { DEFAULT_RETRY, defineJob, resolveRetry } from './define.ts'
 import { createJobList } from './list.ts'
+import { isRefusal, planStart } from './start-plan.ts'
 
 function named(name: string, extra: { cron?: string } = {}) {
   return defineJob({
@@ -146,12 +148,13 @@ describe('createJobList: run log fields', () => {
     expect(createJobList([job]).get('x')).toBe(job)
   })
 
-  test('the shipped list is noop, purge-run-events, refresh-reference, patch-notes, leagues and trade2-reference, and only the purge writes no run', async () => {
+  test('the shipped list is noop, purge-run-events, refresh-reference, refresh-tree, patch-notes, leagues and trade2-reference, and only the purge writes no run', async () => {
     const { jobs } = await import('./index.ts')
     expect(jobs.list().map(job => job.name)).toEqual([
       'noop',
       'purge-run-events',
       'refresh-reference',
+      'refresh-tree',
       'patch-notes',
       'leagues',
       'trade2-reference',
@@ -159,6 +162,30 @@ describe('createJobList: run log fields', () => {
     expect(jobs.get('purge-run-events')?.runLog).toBe(false)
     expect(jobs.get('noop')?.runLog).toBeUndefined()
     expect(jobs.get('refresh-reference')?.runLog).toBeUndefined()
+  })
+
+  test('refresh-tree has no schedule of its own', async () => {
+    const { jobs } = await import('./index.ts')
+    const tree = jobs.get('refresh-tree')
+    expect(tree?.cron).toBeUndefined()
+    expect(tree).toMatchObject({ source: 'tree-export' })
+    expect(tree?.data.parse({})).toEqual({})
+  })
+
+  test('refresh-tree can be started on demand with no params', async () => {
+    const { jobs } = await import('./index.ts')
+    const plan = planStart(jobs, 'refresh-tree', undefined, {
+      trigger: 'cli',
+      by: 'tiago',
+      scope: 'all',
+      now: new Date(0),
+      redactor: createRedactor({}),
+    })
+    expect(isRefusal(plan)).toBe(false)
+    expect(plan).toMatchObject({
+      key: { job: 'refresh-tree', source: 'tree-export', runKey: null },
+      data: { _run: { trigger: 'cli', by: 'tiago' } },
+    })
   })
 
   test('the job list holds patch-notes with a cron and no patch-notes-paste', async () => {

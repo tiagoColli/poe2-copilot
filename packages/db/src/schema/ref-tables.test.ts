@@ -19,6 +19,8 @@ import {
   refTradeItems,
   refTradeStatic,
   refTradeStats,
+  refTreeEdges,
+  refTreeNodes,
   refUniques,
 } from './index.ts'
 import { refKeyNames, refTable, type RefTable } from './ref-table.ts'
@@ -42,9 +44,11 @@ const tables: [RefTable, string, string[]][] = [
   [refAugments, 'ref_augments', ['augment_id']],
   [refKeywords, 'ref_keywords', ['keyword_id']],
   [refTagDetails, 'ref_tag_details', ['tag']],
+  [refTreeNodes, 'ref_tree_nodes', ['node_id']],
+  [refTreeEdges, 'ref_tree_edges', ['from_id', 'to_id']],
 ]
 
-describe('the RePoE reference tables', () => {
+describe('the reference tables', () => {
   test.each(tables.map(([table, name, keys]) => [name, table, keys] as const))(
     'each ref table has its key columns, data jsonb and a unique on the keys, and no game_version_id: %s',
     async (name, table, keys) => {
@@ -65,8 +69,8 @@ describe('the RePoE reference tables', () => {
     },
   )
 
-  test('there are 14 tables, one per RePoE dataset', () => {
-    expect(new Set(tables.map(([, name]) => name)).size).toBe(14)
+  test('there are 16 tables: one per RePoE dataset and two for the passive tree', () => {
+    expect(new Set(tables.map(([, name]) => name)).size).toBe(16)
   })
 })
 

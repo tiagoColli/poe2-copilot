@@ -17,6 +17,7 @@ import {
   settle,
 } from './run-log.ts'
 import { InvalidRunMeta, RUN_META_KEY, readRunMeta } from './run-meta.ts'
+import { refuseSend } from './send.ts'
 
 export type Outcome = 'completed' | 'failed'
 
@@ -135,6 +136,7 @@ function runOne(
       sources: runtime.sources,
       db: runtime.db,
       rawStore: runtime.rawStore,
+      send: runtime.send ?? refuseSend,
     }
     try {
       const value =

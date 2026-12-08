@@ -150,6 +150,8 @@ export {
   refTradeItems,
   refTradeStatic,
   refTradeStats,
+  refTreeEdges,
+  refTreeNodes,
   refUniques,
   RUN_STATUSES,
   RUN_TRIGGERS,
@@ -157,6 +159,15 @@ export {
   type RunStatus,
   type RunTrigger,
 } from './schema/index.ts'
+export {
+  REFRESH_TREE,
+  treeDataVersion,
+  treeNeighbours,
+  treeNode,
+  treeNodesByName,
+  type TreeDataVersion,
+  type TreeNode,
+} from './passive-tree.ts'
 export { refTable, type RefTable } from './schema/ref-table.ts'
 export {
   withClientTransaction,
