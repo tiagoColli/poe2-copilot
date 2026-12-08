@@ -4,6 +4,7 @@ import { PgBoss } from 'pg-boss'
 import { resolveRetry, type Job, type JobRuntime } from './define.ts'
 import type { JobList } from './list.ts'
 import { wrap } from './run.ts'
+import { createJobSender } from './send.ts'
 
 export type JobRunnerOptions = {
   url: string
@@ -133,7 +134,10 @@ export async function startJobRunner({
   })
   await startBoss(boss)
   try {
-    await registerJobs(boss, jobs, disabledJobs, logger, runtime)
+    await registerJobs(boss, jobs, disabledJobs, logger, {
+      ...runtime,
+      send: createJobSender(boss),
+    })
     await syncSchedules(
       boss,
       jobs,

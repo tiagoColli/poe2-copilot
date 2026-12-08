@@ -44,7 +44,7 @@ export const refreshLeagues = defineJob({
 | `handler`     | Gets the parsed data and the job context (below). Throw to fail the run; pg-boss retries it, unless the error is a `FinalJobError`.   |
 
 **The job context** is `{ logger, jobId, retryCount, signal, http, sources,
-db, rawStore, run }`. The worker builds one HTTP client, one database pool
+db, rawStore, send, run }`. The worker builds one HTTP client, one database pool
 and one raw store at startup,
 shares them between all jobs and closes them on shutdown, after the running
 jobs have finished or the 30 s stop limit has passed. A job never builds a client or a pool.
@@ -53,6 +53,11 @@ jobs have finished or the 30 s stop limit has passed. A job never builds a clien
   `http` is the client itself, for a call an adapter does not cover (pass
   `signal` to stop it when the job is cancelled).
 - `db` is always there: the worker does not start without `DATABASE_URL`.
+- `send(job, data, { run, ...sendOptions })` queues another job and resolves to
+  its id, or `null` when a singleton rule dropped it. `run: { trigger, by }`
+  becomes the sent job's `_run`, so its run records who started it. Only the
+  worker has a queue: with `runJobOnce` it rejects `this process has no job
+queue`.
 - `rawStore.put(source, dataset, label, bytes, { contentType })` keeps the
   bytes a job read (`SourceResult.body`) and returns their hash. The worker
   stores files under `RAW_STORE_PATH` (default `data/raw`, relative to the
@@ -179,11 +184,48 @@ for <datasets>`. It is a `FinalJobError` (no retry) only when every
    error, a 5xx or a database error (a `ReferenceDataError` with a `cause`)
    is retried.
 
-The hosted worker never runs it (`JOBS_DISABLED` in `fly.toml`): its disk is
-wiped on every deploy, so the raw store would not last there. A job sent to the
-shared database waits in its queue until a local worker takes it. Run it on a
-machine with a lasting `RAW_STORE_PATH`. To run it now, send it as in
-[Try it](#try-it), with `refreshReference` in place of `noop`.
+Its first step sends `refresh-tree` (below), so the tree is checked daily
+through this job's cron. The send is a singleton for an hour; a failed send is
+a warning event and the RePoE import still runs.
+
+The hosted worker never runs it or `refresh-tree` (`JOBS_DISABLED` in
+`fly.toml`, both names): its disk is wiped on every deploy, so the raw store
+would not last there. A job sent to the shared database waits in its queue
+until a local worker takes it. Run them on a machine with a lasting
+`RAW_STORE_PATH`. To run one now, send it as in [Try it](#try-it), with
+`refreshReference` or `refreshTree` in place of `noop`.
+
+## Passive tree
+
+`refresh-tree` imports the passive skill tree from GGG's export repository
+(`grindinggear/poe2-skilltree-export`) into `ref_tree_nodes` and
+`ref_tree_edges`. It has no schedule; `refresh-reference` sends it daily, and it
+can be run alone with `pnpm job run refresh-tree`.
+
+1. The tags list is read and the newest release tag picked (`0.5.2`, `1.0`;
+   `latest` and maintenance labels are skipped). The tag's commit gives the
+   release date, an estimate.
+2. `data.json` is read **at that commit**, so the tag can't change the path.
+   The bytes go to the raw store before they are parsed.
+3. The tag's game version is recorded, and a `warn` event
+   `tree data is from 0.5.2; newest known 0.5.5` is written when a newer
+   version is known. This happens before the hash check, so it shows even when
+   the file did not change.
+4. A file whose hash equals that of the last **successful** run writes
+   nothing (`no change`). Otherwise nodes and edges are replaced with
+   `importCurrent`.
+
+A node row keeps the source record as `record`, next to what we derive:
+`name`, `searchName` (no markup), `stats` (as published), `kind`
+(`keystone`, `jewel_socket`, `mastery`, `notable`, `ascendancy_start`,
+`attribute`, `normal`), `flags` (every `is…` flag that is true) and the
+ascendancy. `@poe2/db` reads them with `treeNode`, `treeNodesByName` and
+`treeNeighbours`, and `treeDataVersion` says which tag was imported and
+whether it is behind (worked out when read, never stored).
+
+To re-record the fixtures, run `pnpm fixtures:record:tree` (GitHub's API allows
+60 unauthenticated requests an hour per IP). At 1.0, change `TREE_FIXTURE_TAG`
+and `TREE_FIXTURE_SHA` in `packages/sources/src/tree-fixtures.ts` first.
 
 ## trade2-reference
 
@@ -305,8 +347,8 @@ directly.
 - `JOBS_DISABLED_SCHEDULES=noop,refresh-leagues` turns those schedules off.
   The jobs still run when sent. A name that isn't in the list, or a job with no
   `cron`, stops the worker with an error.
-- `JOBS_DISABLED=refresh-reference,trade2-reference` turns the schedule off and keeps this
-  worker from taking the job: one sent waits in its queue for another worker.
+- `JOBS_DISABLED=refresh-reference,trade2-reference,refresh-tree` turns the
+  schedule off and keeps this worker from taking the jobs: one sent waits in its queue for another worker.
   A name that isn't in the list stops the worker with an error.
 
 ## Running a job on demand

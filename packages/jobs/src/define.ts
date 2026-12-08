@@ -1,9 +1,24 @@
 import type { HttpClient, Logger, RawStore, Redactor } from '@poe2/core'
-import type { Db, RunStore } from '@poe2/db'
+import type { Db, RunStore, RunTrigger } from '@poe2/db'
 import type { SourceName, Sources } from '@poe2/sources'
-import type { QueueOptions } from 'pg-boss'
+import type { QueueOptions, SendOptions } from 'pg-boss'
 import type { z } from 'zod'
 import type { RunLog } from './run-log.ts'
+
+export type JobSendOptions = SendOptions & {
+  /** Who started the run, stored as the job's `_run` data. */
+  run?: { trigger: RunTrigger; by: string }
+}
+
+/**
+ * Queues another job. Resolves to the job id, or `null` when the queue's
+ * singleton rules dropped it.
+ */
+export type JobSender = <S extends z.ZodObject>(
+  job: Job<S>,
+  data: z.input<S>,
+  options?: JobSendOptions,
+) => Promise<string | null>
 
 /**
  * What a handler gets from the worker. `http`, `sources`, `db` and
@@ -19,6 +34,8 @@ export type JobContext = {
   sources: Sources<SourceName>
   db: Db
   rawStore: RawStore
+  /** Queues another job. Rejects in a process with no job queue. */
+  send: JobSender
   /** The run log of this job: events, counts, cost, datasets and protected text. */
   run: RunLog
 }
@@ -29,6 +46,8 @@ export type JobRuntime = Pick<
 > & {
   runStore: RunStore
   redactor: Redactor
+  /** Set by the runner, which owns the queue. */
+  send?: JobSender
 }
 
 export type RetryOptions = Pick<
