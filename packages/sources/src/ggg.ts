@@ -214,7 +214,9 @@ function notPublishedResult(hour: number, retryAt: number): GggExchangeResult {
 
 /**
  * Reads one hour's markets for `leagues`. An hour GGG has not published yet
- * is `not-published` and is not asked again for a minute on these `sources`.
+ * is `not-published`, and a call made after that answer does not ask it
+ * again for a minute on these `sources`. Calls already in flight each send
+ * their own request.
  */
 export async function fetchExchangeHour(
   sources: Pick<Sources<'ggg'>, 'fetch'>,

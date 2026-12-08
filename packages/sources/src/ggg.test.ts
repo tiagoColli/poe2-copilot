@@ -195,11 +195,15 @@ describe('hours', () => {
 
 function gggError(
   body: string | undefined,
-  { status = 404, source = 'ggg' }: { status?: number; source?: string } = {},
+  {
+    status = 404,
+    source = 'ggg',
+    endpoint = 'currency-exchange',
+  }: { status?: number; source?: string; endpoint?: string } = {},
 ) {
   return new SourceResponseError({
     source,
-    endpoint: source === 'ggg' ? 'currency-exchange' : 'exchange-overview',
+    endpoint,
     url: `https://web.poecdn.com/api/currency-exchange/poe2/${String(H)}`,
     status,
     ...(body === undefined ? {} : { body }),
@@ -251,10 +255,11 @@ describe('isNotPublished', () => {
     )
   })
 
-  test('a poe-ninja 404 with the not-published body is false', () => {
-    expect(
-      isNotPublished(gggError(NOT_PUBLISHED, { source: 'poe-ninja' }), H),
-    ).toBe(false)
+  test.each([
+    ['a poe-ninja', { source: 'poe-ninja' }],
+    ['another ggg endpoint’s', { endpoint: 'exchange-overview' }],
+  ])('%s 404 with the not-published body is false', (_name, origin) => {
+    expect(isNotPublished(gggError(NOT_PUBLISHED, origin), H)).toBe(false)
   })
 
   test.each([
@@ -498,10 +503,10 @@ describe('fetchExchangeHour', () => {
     expect(await read(sources, H)).toEqual(first)
     expect(dispatched).toHaveLength(1)
     vi.setSystemTime(NOW + 60_000)
-    const third = await settle(read(sources, H), 5000)
-    expect(third).toMatchObject({
-      ok: true,
-      value: { status: 'not-published', retryAt: new Date(NOW + 120_000) },
+    expect(await read(sources, H)).toEqual({
+      status: 'not-published',
+      hour: H,
+      retryAt: new Date(NOW + 120_000),
     })
     expect(dispatched).toHaveLength(2)
   })
@@ -531,10 +536,9 @@ describe('fetchExchangeHour', () => {
     await read(sources, H)
     vi.setSystemTime(NOW + 60_000)
     published(H)
-    const later = await settle(read(sources, H), 5000)
-    expect(later).toMatchObject({
-      ok: true,
-      value: { status: 'published', cache: 'miss' },
+    expect(await read(sources, H)).toMatchObject({
+      status: 'published',
+      cache: 'miss',
     })
     vi.setSystemTime(NOW + 120_000)
     expect(await read(sources, H)).toMatchObject({
@@ -607,9 +611,12 @@ describe('fetchExchangeHour', () => {
   })
 
   test('a 200 that breaks the schema throws SourceSchemaError and remembers nothing', async () => {
-    reply(LAST, 200, JSON.stringify({ next_change_id: LAST, market: [] }))
-    const error = await failure(read(sourcesOf(), LAST))
-    expect(error).toBeInstanceOf(SourceSchemaError)
+    const sources = sourcesOf()
+    reply(LAST, 200, JSON.stringify({ next_change_id: LAST, market: [] }), 2)
+    expect(await failure(read(sources, LAST))).toBeInstanceOf(SourceSchemaError)
+    expect(await failure(read(sources, LAST), 5000)).toBeInstanceOf(
+      SourceSchemaError,
+    )
   })
 
   test('ggg.ts exports nothing that takes a range of hours', async () => {
@@ -648,6 +655,13 @@ describe('ggg usage policy', () => {
     const error = await failure(read(sourcesOf(), LAST))
     expect(error).toBeInstanceOf(SourceResponseError)
     expect((error as SourceResponseError).body).toHaveLength(1024)
+    const logger = createLogger(
+      { level: 'info', nodeEnv: 'production', secrets: {} },
+      out.stream,
+    )
+    logger.error({ err: error }, 'ggg read failed')
+    const failed = out.lines().find(line => line.msg === 'ggg read failed')
+    expect(failed?.err).toMatchObject({ status: 404 })
     expect(out.text()).not.toContain('needle-')
   })
 
@@ -658,7 +672,7 @@ describe('ggg usage policy', () => {
     expect(dispatched.map(each => each.path)).toEqual([pathOf(H)])
   })
 
-  test('an hour read again before 1 h is a hit; at 1 h it is fetched again with no conditional header', async () => {
+  test('an hour with no etag or last-modified read again before 1 h is a hit; at 1 h it is fetched again with no conditional header', async () => {
     const sources = sourcesOf()
     published(LAST, TWO_LEAGUES, 2)
     expect(await read(sources, LAST)).toMatchObject({ cache: 'miss' })
@@ -744,5 +758,13 @@ describe('a full-size hour', () => {
     const pairs = new Set(raw.markets.map(m => m.market_pair.join('|')))
     expect(pairs.size).toBe(1900)
     expect(exchangeHourResponse.parse(raw).markets).toHaveLength(1900)
+  })
+
+  test('a seed with short item names still builds 1,900 distinct markets of at least 1.5 MB', () => {
+    const short = Buffer.from(hourBody([rawMarket('Standard', ['a', 'b'])]))
+    const body = fullSizeHour(short)
+    expect(body.byteLength).toBeGreaterThanOrEqual(1_500_000)
+    const hour = exchangeHourResponse.parse(JSON.parse(body.toString('utf8')))
+    expect(new Set(hour.markets.map(m => m.pair.join('|'))).size).toBe(1900)
   })
 })

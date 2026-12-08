@@ -57,9 +57,9 @@ const PER_SIDE = [
   'highest_ratio',
 ] as const
 
-function renamed(market: RawMarket, copy: number): RawMarket {
-  if (copy === 0) return market
-  const rename = (item: string) => `${item}#${String(copy)}`
+function renamed(market: RawMarket, copy: number, pad: string): RawMarket {
+  if (copy === 0 && pad === '') return market
+  const rename = (item: string) => `${item}#${String(copy)}${pad}`
   const pair: [string, string] = [
     rename(market.market_pair[0]),
     rename(market.market_pair[1]),
@@ -80,19 +80,40 @@ function renamed(market: RawMarket, copy: number): RawMarket {
   return result
 }
 
+function built(hour: Hour, markets: number, pad: string): Buffer {
+  const result: RawMarket[] = []
+  for (let copy = 0; result.length < markets; copy += 1) {
+    for (const market of hour.markets.slice(0, markets - result.length)) {
+      result.push(renamed(market, copy, pad))
+    }
+  }
+  return Buffer.from(JSON.stringify({ ...hour, markets: result }))
+}
+
+const ITEM_NAMES_PER_MARKET = 14
+
 /**
  * A full-size hour built from a recorded or inline hour body: its markets
  * repeated in order up to `markets`, every copy after the first with `#n`
- * on both items so every pair stays distinct.
+ * on both items so every pair stays distinct. Item names are padded until
+ * the body holds at least `minBytes`, whatever the seed's item lengths.
  */
-export function fullSizeHour(seed: Buffer, markets = 1900): Buffer {
+export function fullSizeHour(
+  seed: Buffer,
+  markets = 1900,
+  minBytes = 1_500_000,
+): Buffer {
   const hour = JSON.parse(seed.toString('utf8')) as Hour
   if (hour.markets.length === 0) throw new Error('the seed hour has no market')
-  const built: RawMarket[] = []
-  for (let copy = 0; built.length < markets; copy += 1) {
-    for (const market of hour.markets.slice(0, markets - built.length)) {
-      built.push(renamed(market, copy))
-    }
+  const plain = built(hour, markets, '')
+  if (plain.byteLength >= minBytes) return plain
+  const short = minBytes - plain.byteLength
+  for (
+    let pad = Math.ceil(short / (markets * ITEM_NAMES_PER_MARKET));
+    ;
+    pad += 1
+  ) {
+    const body = built(hour, markets, '~'.repeat(pad))
+    if (body.byteLength >= minBytes) return body
   }
-  return Buffer.from(JSON.stringify({ ...hour, markets: built }))
 }
