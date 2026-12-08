@@ -73,7 +73,9 @@ export async function syncSchedules(
   logger.info({ scheduled: [...wantedNames], unscheduled }, 'schedules synced')
 }
 
-async function startBoss(boss: PgBoss): Promise<void> {
+export async function startBoss(
+  boss: Pick<PgBoss, 'start' | 'stop'>,
+): Promise<void> {
   try {
     await boss.start()
   } catch (error) {

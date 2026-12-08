@@ -394,6 +394,7 @@ Adapter tests replay real responses recorded once. See
 | `pnpm db:reset`          | Deletes and recreates the local database (see below)                                    |
 | `pnpm worker`            | Starts the job worker (`packages/jobs`)                                                 |
 | `pnpm patch-note:add`    | Stores a PoE2 patch note from a file, with no request (`packages/jobs`, "Patch notes")  |
+| `pnpm job`               | Lists jobs, starts one on demand, shows a run (`packages/jobs`)                         |
 | `pnpm fixtures:record`   | Re-records the source fixtures with real requests (`packages/sources`)                  |
 | `pnpm backfill`          | Saves the history of the named leagues into the local raw store (see below)             |
 | `pnpm trade2:import`     | Imports the trade site's static data, optionally `--game-version` (`packages/jobs`)     |

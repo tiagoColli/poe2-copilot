@@ -174,3 +174,87 @@ describe('createJobList: run log fields', () => {
     expect(jobs.get('patch-notes-paste')).toBeUndefined()
   })
 })
+
+describe('createJobList: on demand', () => {
+  const video = defineJob({
+    name: 'video',
+    description: 'summarize one video',
+    data: z.object({ id: z.string(), lang: z.string().default('en') }),
+    source: 'youtube',
+    dataset: 'summary',
+    chat: true,
+    runKey: data => data.id,
+    handler: () => null,
+  })
+  const feed = defineJob({
+    name: 'feed',
+    description: 'read the feed',
+    data: z.object({}),
+    cron: '0 * * * *',
+    handler: () => null,
+  })
+  const purge = defineJob({
+    name: 'purge',
+    description: 'purge old events',
+    data: z.object({}),
+    runLog: false,
+    handler: () => null,
+  })
+
+  test('info gives every job params as JSON Schema', () => {
+    const info = createJobList([video, feed, purge]).info()
+
+    expect(info.map(job => job.name)).toEqual(['video', 'feed', 'purge'])
+    expect(info[0]).toMatchObject({
+      name: 'video',
+      description: 'summarize one video',
+      cron: null,
+      source: 'youtube',
+      dataset: 'summary',
+      chat: true,
+      onDemand: true,
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string' }, lang: { type: 'string' } },
+        required: ['id'],
+      },
+    })
+    expect(info[1]).toMatchObject({
+      cron: '0 * * * *',
+      source: null,
+      dataset: null,
+      chat: false,
+      onDemand: true,
+    })
+  })
+
+  test('a job whose params cannot be shown as JSON Schema is refused, naming the job', () => {
+    const job = defineJob({
+      name: 'dated',
+      description: 'x',
+      data: z.object({ when: z.date() }),
+      handler: () => null,
+    })
+    expect(() => createJobList([job])).toThrow(
+      /^job "dated" params cannot be shown as JSON Schema: /,
+    )
+  })
+
+  test('a chat job that writes no run log is refused', () => {
+    const job = defineJob({ ...purge, chat: true })
+    expect(() => createJobList([job])).toThrow(
+      'job "purge" has runLog false, so it cannot be a chat job',
+    )
+  })
+
+  test('a job that writes no run log is not on demand', () => {
+    const [info] = createJobList([purge]).info()
+    expect(info).toMatchObject({ chat: false, onDemand: false })
+  })
+
+  test('info is the same frozen list on every call', () => {
+    const list = createJobList([video])
+    expect(list.info()).toBe(list.info())
+    expect(Object.isFrozen(list.info())).toBe(true)
+  })
+})

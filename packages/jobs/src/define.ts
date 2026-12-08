@@ -53,6 +53,10 @@ export type Job<S extends z.ZodObject = z.ZodObject> = {
   dataset?: string
   /** `false` writes no run for this job; `ctx.run` then throws on use. */
   runLog?: false
+  /** `true` lets the chat tools list and start this job. */
+  chat?: true
+  /** What one run works on (a video id, a URL hash): starts with another key are other runs. */
+  runKey?(data: z.output<S>): string
   handler(data: z.output<S>, ctx: JobContext): unknown
 }
 
