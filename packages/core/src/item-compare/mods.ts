@@ -1,6 +1,6 @@
 import type { ItemMod, ParsedItem } from '../item-text/types.ts'
 import { modKey } from './key.ts'
-import { round2 } from './round.ts'
+import { finite, round2 } from './round.ts'
 import type { ModPair, ModPart, ModTotal, Unrevealed } from './types.ts'
 
 export function totalMods(item: ParsedItem): {
@@ -39,9 +39,7 @@ function partsOf(mod: ItemMod): ModPart[] {
     source: mod.source,
     text: line.text,
     template: line.template,
-    values: line.values.map(value =>
-      Number.isFinite(value.value) ? value.value : 0,
-    ),
+    values: line.values.map(value => finite(value.value)),
     gameTier: mod.header?.tier ?? null,
   }))
 }

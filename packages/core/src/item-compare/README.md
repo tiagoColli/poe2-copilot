@@ -30,7 +30,7 @@ if (first.ok && second.ok) {
 
 ## Properties
 
-A property is paired by its name (`Armour`, `Evasion Rating`, `Attacks per Second`, `Physical Damage`). The game writes the elements of a weapon as `Fire Damage: 47-92 (fire)` for one element and `Elemental Damage: 27-36 (fire), 9-13 (cold)` for several, so damage of an element is paired per tag (`fire`, `cold`, `lightning`) whichever way it is written. A damage value is a range with its average; any other value is a number. Two rows with one key on one item are added; a row whose value cannot be read is `null`. A property with no name (a charm's `Lasts 3.40 (augmented) Seconds`) is keyed by its text with each number as `#`, `(augmented)` dropped and the word after a number made singular, so `Lasts 1 Second` and `Lasts 3.40 (augmented) Seconds` are one key, `Lasts # Second`.
+A property is paired by its name (`Armour`, `Evasion Rating`, `Attacks per Second`, `Physical Damage`). The game writes the elements of a weapon as `Fire Damage: 47-92 (fire)` for one element and `Elemental Damage: 27-36 (fire), 9-13 (cold)` for several, so damage of an element is paired per tag (`fire`, `cold`, `lightning`) whichever way it is written. A damage value is a range with its average; any other value is a number. Two rows with one key on one item are added; a row whose value cannot be read is `null`. A property with no name (a charm's `Lasts 3.40 (augmented) Seconds`) is keyed by its text with each number as `#`, `(augmented)` dropped and a trailing `s` dropped from the word right after a number (both items get the same rule, so `5 Chaos` is `# Chao` on each), so `Lasts 1 Second` and `Lasts 3.40 (augmented) Seconds` are one key, `Lasts # Second`.
 
 ## Totals
 

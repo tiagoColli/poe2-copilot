@@ -1,6 +1,6 @@
 import type { ItemProperty, ParsedItem } from '../item-text/types.ts'
 import { modKey } from './key.ts'
-import { round2 } from './round.ts'
+import { finite, round2 } from './round.ts'
 import type { DamageRange, PropertyPair, PropertyValue } from './types.ts'
 
 const ELEMENT_TAGS = new Set(['fire', 'cold', 'lightning'])
@@ -12,7 +12,7 @@ const ELEMENT_DAMAGE_NAMES = new Set([
 ])
 
 const AUGMENTED = / \(augmented\)/g
-const NUMBER = /\d[\d,]*(?:\.\d+)?/g
+const NUMBER = /\d+(?:,\d{3})*(?:\.\d+)?/g
 const PLURAL_AFTER_NUMBER = /# (\w+?)s\b/g
 
 function textKey(text: string): string {
@@ -50,14 +50,16 @@ function rowsOf(property: ItemProperty): PropertyValue[] {
       key: part.tag ?? '',
       name,
       texts: [property.text],
-      value: damageRange(part.min, part.max),
+      value: damageRange(finite(part.min), finite(part.max)),
     }))
   }
   const [only, ...rest] = property.parts
   const isDamage = property.name?.endsWith(' Damage') === true
   let value: PropertyValue['value'] = null
   if (only !== undefined && rest.length === 0) {
-    value = isDamage ? damageRange(only.min, only.max) : only.min
+    value = isDamage
+      ? damageRange(finite(only.min), finite(only.max))
+      : finite(only.min)
   }
   return [
     {

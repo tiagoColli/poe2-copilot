@@ -142,16 +142,48 @@ describe('itemPropertyValues', () => {
     expect(found[0]?.value).toEqual({ min: 0.1, max: 0.2, average: 0.15 })
   })
 
-  test('a property with no name is keyed by its text with numbers as #, augmented dropped and the word after a number singular', () => {
+  test('a property with no name is keyed by its text with numbers as #, augmented dropped and a trailing s after a number dropped', () => {
+    expect(
+      rows('0.5.5/charm-no-quality.advanced').map(candidate => candidate.key),
+    ).toEqual([
+      'Lasts # Second',
+      'Consumes # of # Charge on use',
+      'Currently has # Charge',
+      '#% increased Rarity of Items found',
+    ])
     expect(
       rows('ee2/charm-quality.advanced').map(candidate => candidate.key),
-    ).toEqual(
-      expect.arrayContaining([
-        'Lasts # Second',
-        'Consumes # of # Charge on use',
-        'Your speed is unaffected by Slows',
-      ]),
-    )
+    ).toEqual([
+      'Quality',
+      'Lasts # Second',
+      'Consumes # of # Charge on use',
+      'Currently has # Charge',
+      'Your speed is unaffected by Slows',
+    ])
+    const keyOf = (text: string) =>
+      itemPropertyValues(
+        withProperties([{ text, augmented: false, parts: [] }]),
+      )[0]?.key
+    expect(keyOf('Lasts 5, 6 Seconds')).toBe('Lasts #, # Second')
+    expect(keyOf('Holds 1,043 Charges')).toBe('Holds # Charge')
+    expect(keyOf('+12% to something')).toBe('#% to something')
+  })
+
+  test('a property number that is not finite is read as 0', () => {
+    const huge: ItemProperty = {
+      text: 'Lasts 1e999 Seconds',
+      augmented: false,
+      parts: [{ min: Number.POSITIVE_INFINITY, max: Number.POSITIVE_INFINITY }],
+    }
+    const damage: ItemProperty = {
+      text: 'Physical Damage: 1-1e999',
+      name: 'Physical Damage',
+      augmented: false,
+      parts: [{ min: 1, max: Number.POSITIVE_INFINITY }],
+    }
+    expect(
+      itemPropertyValues(withProperties([huge, damage])).map(row => row.value),
+    ).toEqual([0, { min: 1, max: 0, average: 0.5 }])
   })
 
   test('the input is not mutated', () => {
