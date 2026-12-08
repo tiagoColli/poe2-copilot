@@ -1,6 +1,7 @@
 import {
   createHttpClient,
   createLogger,
+  defaultSources,
   HttpStatusError,
   type HttpClient,
 } from '@poe2/core'
@@ -777,6 +778,10 @@ describe('ggg registration', () => {
     expect(index.adapters).toContain(ggg)
     expect(index.ggg).toBe(ggg)
     expect(index.fetchExchangeHour).toBe(fetchExchangeHour)
+  })
+
+  test('defaultSources no longer has ggg', () => {
+    expect(Object.keys(defaultSources)).not.toContain('ggg')
   })
 
   test('the raw store registry accepts ggg currency-exchange', () => {
