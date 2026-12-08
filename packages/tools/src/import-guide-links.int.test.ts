@@ -1,3 +1,4 @@
+import diagnosticsChannel from 'node:diagnostics_channel'
 import net from 'node:net'
 import { createLogger, loadDatabaseConfig, loadEnvFile } from '@poe2/core'
 import { parseGuideLinkList } from '@poe2/core'
@@ -134,7 +135,7 @@ describe('import_guide_links', () => {
     })
   })
 
-  test('T6 the tool calls no source and opens no socket', async () => {
+  test('T6 the tool calls no source, makes no HTTP request and opens no socket', async () => {
     await withRollback(db, async tx => {
       await setGameVersion(tx, '0.5.5', new Date('2026-09-01'), silent)
       const calls: string[] = []
@@ -153,12 +154,20 @@ describe('import_guide_links', () => {
         },
       }
       const connect = vi.spyOn(net.Socket.prototype, 'connect')
+      const fetch = vi.spyOn(globalThis, 'fetch')
+      const requests: unknown[] = []
+      const onRequest = (message: unknown) => requests.push(message)
+      diagnosticsChannel.subscribe('undici:request:create', onRequest)
       try {
         const result = await call(tx, list, { sources: spy })
         expect(result.kind).toBe('ok')
         expect(calls).toEqual([])
         expect(connect).not.toHaveBeenCalled()
+        expect(fetch).not.toHaveBeenCalled()
+        expect(requests).toEqual([])
       } finally {
+        diagnosticsChannel.unsubscribe('undici:request:create', onRequest)
+        fetch.mockRestore()
         connect.mockRestore()
       }
     })

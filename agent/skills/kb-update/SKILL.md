@@ -33,6 +33,6 @@ Show the `at` time `ping` returns, as "checked at" followed by that time.
 
 ## Steps
 
-1. When the user gives guide links, send them with `import_guide_links`: the URL and only what the user typed or confirmed (title, author, class or ascendancy, skill, guide type, version, our rank, relevance, risk and a note in our words). Never open or fetch the guide's site, and never copy its text. Each field is one line. Say the links are stored as not reviewed, with the counts the tool returns.
+1. When the user gives guide links, send them with `import_guide_links`: the URL and only what the user typed or confirmed (title, author, class or ascendancy, skill, guide type, version, our rank, relevance, risk and a note in our words). Never open or fetch the guide's site, and never copy its text. Each field is one line. Say the links are stored as not reviewed, with the counts the tool returns; a link already reviewed is skipped and stays as it was. At most 50 links a call.
 2. For anything else, call `ping` with message `kb-update`, reply "kb-update is not built yet for that." and show `at` as "checked at" followed by that time.
 3. If a call fails, say the `poe2` server can't be reached, or give the tool's error. Never answer from memory.

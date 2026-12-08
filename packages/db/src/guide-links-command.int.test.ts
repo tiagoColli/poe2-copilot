@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import diagnosticsChannel from 'node:diagnostics_channel'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import { tmpdir } from 'node:os'
@@ -107,7 +108,9 @@ function portOf(first: unknown): string {
 }
 
 function logged(lines: string[]) {
-  return lines.map(line => JSON.parse(line) as Record<string, unknown>)
+  return lines
+    .filter(line => line !== '')
+    .map(line => JSON.parse(line) as Record<string, unknown>)
 }
 
 async function run(argv: string[], env: Record<string, string> = {}) {
@@ -166,18 +169,43 @@ describe('guide-links:import', () => {
     expect(await stored()).toHaveLength(2)
   })
 
-  test("M11 the import opens no socket but the database's", async () => {
+  test("M11 the import makes no HTTP request and opens no socket but the database's", async () => {
     const connect = vi.spyOn(net.Socket.prototype, 'connect')
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    const requests: unknown[] = []
+    const onRequest = (message: unknown) => requests.push(message)
+    diagnosticsChannel.subscribe('undici:request:create', onRequest)
     try {
       const { code } = await run(['list.json'])
       expect(code).toBe(0)
       const ports = connect.mock.calls.map(call => portOf(call[0]))
       expect(ports.length).toBeGreaterThan(0)
       expect(new Set(ports)).toEqual(new Set([target.port || '5432']))
+      expect(fetch).not.toHaveBeenCalled()
+      expect(requests).toEqual([])
     } finally {
+      diagnosticsChannel.unsubscribe('undici:request:create', onRequest)
+      fetch.mockRestore()
       connect.mockRestore()
     }
   })
+
+  test.each([[[]], [['--check']]])(
+    'M15 an unknown version fails with exit 1, naming the link and the version, and writes nothing (%j)',
+    async flags => {
+      writeFileSync(
+        join(dir(), 'unknown.json'),
+        JSON.stringify({
+          links: [list.links[0], { ...list.links[1], gameVersion: '0.5.3' }],
+        }),
+      )
+      const { code, errors } = await run(['unknown.json', ...flags])
+      expect(code).toBe(1)
+      expect(errors.join('\n')).toContain('links[1]')
+      expect(errors.join('\n')).toContain('0.5.3')
+      expect(await stored()).toEqual([])
+    },
+  )
 
   test('M14 --check prints the counts it would write and writes nothing', async () => {
     const checked = await run(['list.json', '--check'])
