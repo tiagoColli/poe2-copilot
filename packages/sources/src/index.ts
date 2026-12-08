@@ -73,3 +73,8 @@ export {
   type Sources,
 } from './sources.ts'
 export { trade2 } from './trade2.ts'
+export {
+  trade2Data,
+  trade2DataDatasets,
+  type Trade2DataDataset,
+} from './trade2-data.ts'

@@ -388,6 +388,48 @@ all GET; the bulk routes (`PriceHistory`, `SnapshotPairs`) are never called.
 - a full walk of the 17 currency categories is 34 seconds of rate limit, over
   the default 30 second wait: a caller that walks them sets `maxWaitMs`.
 
+## trade2-data
+
+The `trade2-data` adapter reads the static data the PoE2 trade site ships, on
+the same origin as `trade2` (`https://www.pathofexile.com`). It has four
+endpoints, listed in `trade2DataDatasets`, each `/api/trade2/data/<name>`:
+`stats`, `items`, `static` and `filters`. Each is registered with the raw
+store.
+
+- **Not `localOnly`.** The data is public and only read, and the shared
+  database is filled from any process that can reach the trade site, so a
+  hosted process may fetch it. `trade2` (the league list) stays local only.
+- **Not cached (`cacheTtlMs: 0`).** An import reads all four bodies of one
+  game version; a cached body next to fresh ones would mix two versions.
+- At most 1 request every 5 seconds, as `trade2`.
+- Every body is `{ result: Group[] }`. A group has an `id` and a list of
+  entries (`entries`, for `filters` `filters`); the schemas check only the
+  fields an import reads and keep the rest. `result` must hold a group and
+  at least one group must hold an entry, or the body fails with
+  `no entries`. A single group may be empty: `static` has an empty `Misc`
+  group, and its `label` may be `null`.
+
+### Re-recording the trade2-data fixtures
+
+```
+pnpm fixtures:record:trade2
+```
+
+This makes 4 requests and keeps a slice of each body in
+`fixtures/trade2-data/`. The trims in `src/trade2-data-fixtures.ts` pick by
+rule, not by id, so a new game version cannot make them fail on a vanished
+entry:
+
+- `stats`: the first 10 entries of each group, plus every entry of the first
+  2 stat ids that appear more than once (one id can have two texts);
+- `items`: the first 10 of each group, plus the first 2 unique items and the
+  first entry with a `disc`;
+- `static`: the first 5 of each group, plus the group's first `sep` row;
+  empty groups stay;
+- `filters`: kept whole (about 13 KB).
+
+`src/trade2-data-replay.test.ts` replays the four files.
+
 ## Backfill adapters
 
 `@poe2/sources/backfill` holds the adapters of the one-off history backfill
