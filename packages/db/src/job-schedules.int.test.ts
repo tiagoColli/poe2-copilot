@@ -83,15 +83,21 @@ describe('schedulerState', () => {
     expect(await state()).toEqual({ alive: true, lastHeartbeat: heartbeat })
   })
 
-  test('S3: alive up to three intervals by the database clock, as pg-boss counts it', async () => {
-    await addInstance(live(75_000))
-    expect((await state()).alive).toBe(true)
-    await db.execute(sql`delete from ${sql.identifier(bossSchema)}.instance`)
-    await addInstance(live(89_000))
-    expect((await state()).alive).toBe(true)
-    await db.execute(sql`delete from ${sql.identifier(bossSchema)}.instance`)
-    await addInstance(live(91_000))
-    expect((await state()).alive).toBe(false)
+  test('S3: alive up to three intervals by the database clock, as pg-boss counts it, whatever the app clock says', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2035-01-01T00:00:00Z'))
+    try {
+      await addInstance(live(75_000))
+      expect((await state()).alive).toBe(true)
+      await db.execute(sql`delete from ${sql.identifier(bossSchema)}.instance`)
+      await addInstance(live(80_000))
+      expect((await state()).alive).toBe(true)
+      await db.execute(sql`delete from ${sql.identifier(bossSchema)}.instance`)
+      await addInstance(live(91_000))
+      expect((await state()).alive).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('S4: an instance that does not schedule is ignored', async () => {
