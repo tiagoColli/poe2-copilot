@@ -9,6 +9,7 @@ import { capture, type Capture } from '@poe2/core/testing'
 import { MockAgent } from 'undici'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
+import { adapters, type SourceName } from './adapters.ts'
 import { sourceSettings } from './define.ts'
 import { SourceResponseError, SourceSchemaError } from './errors.ts'
 import { fetchSource } from './fetch.ts'
@@ -20,6 +21,8 @@ import {
   isNotPublished,
   lastCompleteHour,
 } from './ggg.ts'
+import * as index from './index.ts'
+import { rawRegistry } from './raw-datasets.ts'
 import { createSources, type Sources } from './sources.ts'
 import {
   DIVINE,
@@ -766,5 +769,32 @@ describe('a full-size hour', () => {
     expect(body.byteLength).toBeGreaterThanOrEqual(1_500_000)
     const hour = exchangeHourResponse.parse(JSON.parse(body.toString('utf8')))
     expect(new Set(hour.markets.map(m => m.pair.join('|'))).size).toBe(1900)
+  })
+})
+
+describe('ggg registration', () => {
+  test('the adapters list that @poe2/sources exports holds ggg, and index.ggg is the adapter', () => {
+    expect(index.adapters).toContain(ggg)
+    expect(index.ggg).toBe(ggg)
+    expect(index.fetchExchangeHour).toBe(fetchExchangeHour)
+  })
+
+  test('the raw store registry accepts ggg currency-exchange', () => {
+    expect(() => {
+      rawRegistry.check('ggg', 'currency-exchange')
+    }).not.toThrow()
+  })
+
+  test('the server’s Sources over every adapter can be passed to fetchExchangeHour', async () => {
+    const client = createHttpClient<SourceName>({
+      config: { HTTP_CONTACT: CONTACT, HTTP_MAX_WAIT_MS: 30000 },
+      logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
+      sources: sourceSettings(adapters),
+      dispatcher: agent,
+    })
+    const sources: Sources<SourceName> = createSources(client)
+    published(LAST)
+    expect(await read(sources, LAST)).toMatchObject({ status: 'published' })
+    await client.close()
   })
 })

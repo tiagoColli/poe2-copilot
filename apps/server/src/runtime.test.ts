@@ -207,10 +207,10 @@ describe('createRuntime', () => {
     })
     expect(source.seen).toEqual([])
     const unknown: unknown = await built.http
-      .getCached('ggg', elsewhere)
+      .getCached('not-a-source', elsewhere)
       .catch((error: unknown) => error)
     expect(unknown).toBeInstanceOf(HttpRequestError)
-    expect((unknown as Error).message).toBe('ggg: unknown HTTP source')
+    expect((unknown as Error).message).toBe('not-a-source: unknown HTTP source')
   })
 
   test('a pool error goes to the logger without the database URL', async () => {
