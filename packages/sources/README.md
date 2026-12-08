@@ -365,10 +365,46 @@ The `trade2` adapter reads the Path of Exile 2 trade site's data API on
 - it is `localOnly`: a hosted process refuses it with `SourceRefusedError`
   before any request is made, and a hosted client is built without it;
 - calls are sent at least 5 seconds apart and cached for 5 minutes;
-- one endpoint, `leagues`: `{ result: [{ id, realm, text }] }` with 1 to 200
+- a 429 is never retried, GET or POST: the call ends with
+  `RateLimitWaitError` (`reason: '429'`, `neededMs` the limiter's wait from
+  `Retry-After`, 60 s without it, or a longer `-State` restriction). The next
+  call sleeps out a block that fits its wait budget, or fails at once with
+  `reason: 'wait'` and sends nothing;
+- `leagues`: `{ result: [{ id, realm, text }] }` with 1 to 200
   entries. PoE2 leagues have `realm: "poe2"`; `id` is the league name, 1 to
   100 characters with no control character. Anything else is a
-  `SourceSchemaError`.
+  `SourceSchemaError`;
+- `search`, a POST to `/api/trade2/search/poe2/{league}` (the league
+  URL-encoded), params `{ league, body }`. The body must hold
+  `query.status.option` (`available`, `securable`, `online`, `onlineleague`
+  or `any`) and may hold a `sort` object; every other key is sent as given.
+  Response `{ id, result, total }`: `id` is the query id (the query gzipped
+  and base64url-encoded: letters, digits, `-`, `_`, up to 4096 characters),
+  `result` up to 100 result hashes (letters and digits), `total` an integer
+  of 0 or more. A POST is never cached;
+- `fetch`, a GET of `/api/trade2/fetch/{hashes}?query={queryId}`, params
+  `{ queryId, hashes }` with 1 to 10 hashes. Response `{ result }`, one entry
+  per hash, `null` for a delisted one. Each entry needs `id`, a `listing`
+  (`method`, an ISO `indexed`, `price` `{ amount, currency }` or none,
+  `account` `{ name, online }` with `online` `null`, `false` or an object)
+  and an `item` whose every `*Mods` key but `pseudoMods` is a list of
+  `{ description, domain, hash? }`. Ids that could change the URL's shape are
+  refused before any request.
+
+`toListing(result)` turns a fetched entry into a `Listing`: `price` without its
+`type`; seller status `offline` for `online` `null` or `false`, `afk` for
+`{ status: 'afk' }`, else `online`; `fee` only when it is a number; `mods` in
+the item's key order, each with `source` (the `domain` when it is a known mod
+source, else `'other'`), `domain`, `statId` (the hash without `stat.`, `null`
+without a hash) and `text` (`[A|B]` written as `B`, `[A]` as `A`).
+
+Record the trade2 fixtures alone with `pnpm fixtures:record -- --source
+trade2` (leagues, then a search for rare rings, then a fetch of its first 3
+results). The search runs on the first temporary `poe2` league of the list,
+or `Standard` when none is listed; `TRADE2_RECORD_LEAGUE` moves a temporary
+league to the front first. The fetch fixture keeps no whisper, stash or
+character name, and seller names are replaced by `Seller1#0001`… This is not
+`pnpm fixtures:record:trade2`, which records the `trade2-data` adapter.
 
 ## ggg
 
