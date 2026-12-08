@@ -86,6 +86,8 @@ async function post<N extends string>(
   }
 }
 
+const ERROR_BODY_BYTES = 1024
+
 const NOT_JSON: SourceIssue[] = [
   { path: [], message: 'body is not valid JSON' },
 ]
@@ -225,6 +227,7 @@ export async function fetchSourceRaw<
       endpoint,
       url: scrubbed,
       status: response.statusCode,
+      body: response.body.subarray(0, ERROR_BODY_BYTES).toString('utf8'),
     })
   }
   const contentType = firstHeader(response.headers, 'content-type')

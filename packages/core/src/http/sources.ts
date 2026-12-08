@@ -16,7 +16,6 @@ function rule(hits: number, periodS: number): RuleTuple {
 const FIVE_MINUTES = 300_000
 
 export const defaultSources = {
-  ggg: { rules: [rule(1, 5)], cacheTtlMs: FIVE_MINUTES },
   trade2: { rules: [rule(1, 5)] },
   poe2db: { rules: [rule(1, 5)], cacheTtlMs: FIVE_MINUTES },
 } as const satisfies Record<string, SourceSettings>

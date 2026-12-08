@@ -1,8 +1,11 @@
+import { createLogger } from '@poe2/core'
+import { capture } from '@poe2/core/testing'
 import { describe, expect, test } from 'vitest'
 import {
   formatIssuePath,
   SourceError,
   SourceResponseError,
+  errorText,
   SourceSchemaError,
 } from './errors.ts'
 
@@ -36,6 +39,56 @@ describe('SourceResponseError', () => {
       status: 404,
       message: 'demo list: HTTP 404 for https://s.test/list?id=[REDACTED]',
     })
+  })
+})
+
+describe('SourceResponseError body', () => {
+  const BODY = '{"secret-ish":"body text"}'
+
+  test('the body is readable but not an own enumerable key, so JSON leaves it out', () => {
+    const error = new SourceResponseError({
+      ...FIELDS,
+      status: 404,
+      body: BODY,
+    })
+    expect(error.body).toBe(BODY)
+    expect(Object.keys(error)).not.toContain('body')
+    expect(JSON.stringify(error)).not.toContain('body text')
+  })
+
+  test('an error logged with err keeps its status and leaves the body out', () => {
+    const out = capture()
+    const logger = createLogger(
+      { level: 'info', nodeEnv: 'production', secrets: {} },
+      out.stream,
+    )
+    const error = new SourceResponseError({
+      ...FIELDS,
+      status: 404,
+      body: BODY,
+    })
+    logger.error({ err: error }, 'source failed')
+    const [line] = out.lines()
+    expect(line?.err).toMatchObject({ status: 404 })
+    expect(out.text()).not.toContain('body text')
+    expect(out.text()).not.toContain('"body"')
+  })
+
+  test('the message and errorText are the same with or without a body', () => {
+    const plain = new SourceResponseError({ ...FIELDS, status: 404 })
+    const withBody = new SourceResponseError({
+      ...FIELDS,
+      status: 404,
+      body: BODY,
+    })
+    expect(withBody.message).toBe(plain.message)
+    expect(errorText(withBody)).toBe(errorText(plain))
+    expect(errorText(withBody)).not.toContain('body text')
+  })
+
+  test('no body given leaves body undefined', () => {
+    const error = new SourceResponseError({ ...FIELDS, status: 500 })
+    expect(error.body).toBeUndefined()
   })
 })
 

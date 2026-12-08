@@ -476,6 +476,61 @@ describe('what is not stored', () => {
   })
 })
 
+describe('a 200 over the entry cap', () => {
+  function oversizeLines() {
+    return out
+      .lines()
+      .filter(
+        line => line.msg === 'http cache entry over the size cap, not stored',
+      )
+  }
+
+  test('a 200 over maxEntryBytes is returned, not stored, and logged once at warn', async () => {
+    client = makeClient({ maxEntryBytes: 100 })
+    reply('/a', 200, { body: 'x'.repeat(101) })
+    const result = await ok(client.getCached('fast', U, { endpoint: 'list' }))
+    expect(result).toMatchObject({ statusCode: 200, cache: 'miss' })
+    expect(result.body.byteLength).toBe(101)
+    expect(puts()).toEqual([])
+    expect(await stored('/a')).toBeUndefined()
+    expect(oversizeLines()).toEqual([
+      expect.objectContaining({
+        level: 40,
+        source: 'fast',
+        endpoint: 'list',
+        url: U,
+        cache: 'miss',
+        bytes: 101,
+        maxEntryBytes: 100,
+      }),
+    ])
+  })
+
+  test('a 200 of exactly maxEntryBytes is stored with no warning', async () => {
+    client = makeClient({ maxEntryBytes: 100 })
+    reply('/a', 200, { body: 'x'.repeat(100) })
+    await ok(client.getCached('fast', U))
+    expect(puts()).toHaveLength(1)
+    expect(oversizeLines()).toEqual([])
+  })
+
+  test('a 404 over the cap is not stored and not logged as oversize', async () => {
+    client = makeClient({ maxEntryBytes: 100 })
+    reply('/a', 404, { body: 'x'.repeat(101) })
+    await ok(client.getCached('fast', U))
+    expect(puts()).toEqual([])
+    expect(oversizeLines()).toEqual([])
+  })
+
+  test('a small no-store 200 is not stored and not logged as oversize', async () => {
+    client = makeClient({ maxEntryBytes: 100 })
+    reply('/a', 200, { headers: { 'cache-control': 'no-store' } })
+    await ok(client.getCached('fast', U))
+    expect(puts()).toEqual([])
+    expect(oversizeLines()).toEqual([])
+  })
+})
+
 describe('TTL settings and bypass', () => {
   test('a source without a TTL bypasses the store', async () => {
     reply('/a', 200)

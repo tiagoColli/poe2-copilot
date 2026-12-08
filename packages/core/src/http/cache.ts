@@ -194,6 +194,17 @@ async function missed(
   if (fresh !== undefined) {
     await guard(deps, fields, 'put', () => store.put(key, fresh), undefined)
   }
+  if (response.statusCode === 200 && body.byteLength > deps.maxEntryBytes) {
+    deps.logger.warn(
+      {
+        ...fields,
+        cache: 'miss',
+        bytes: body.byteLength,
+        maxEntryBytes: deps.maxEntryBytes,
+      },
+      'http cache entry over the size cap, not stored',
+    )
+  }
   return {
     statusCode: response.statusCode,
     headers: response.headers,
