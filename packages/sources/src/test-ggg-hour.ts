@@ -1,7 +1,7 @@
 export const DIVINE = 'Metadata/Items/Currency/CurrencyModValues'
 export const EXALTED = 'Metadata/Items/Currency/CurrencyAddModToRare'
 
-/** Hour 2026-12-04T23:00Z, the probed divine/exalted market. */
+/** Hour 2026-12-04T16:00Z, the probed divine/exalted market. */
 export const PROBED_HOUR = 1796400000
 
 export type RawMarket = {

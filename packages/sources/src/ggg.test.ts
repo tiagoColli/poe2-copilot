@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { exchangeHourResponse } from './ggg.ts'
+import { z } from 'zod'
+import { SourceResponseError } from './errors.ts'
+import {
+  currentHour,
+  exchangeHourResponse,
+  isNotPublished,
+  lastCompleteHour,
+} from './ggg.ts'
 import {
   DIVINE,
   EXALTED,
@@ -133,5 +140,112 @@ describe('currency exchange hour schema', () => {
     expect(issuePaths(rawHour([rawMarket(), broken]))).toEqual([
       ['markets', 1, 'market_pair'],
     ])
+  })
+})
+
+const H = 1796684400
+const at = (iso: string) => new Date(iso)
+
+describe('hours', () => {
+  test.each([
+    ['2026-12-07T23:30:00.000Z', H - 3600],
+    ['2026-12-07T23:00:00.000Z', H - 7200],
+    ['2026-12-07T23:00:59.999Z', H - 7200],
+    ['2026-12-07T23:01:00.000Z', H - 3600],
+    ['2026-12-07T22:59:59.999Z', H - 7200],
+  ])(
+    'lastCompleteHour is the hour that ended last, one minute late, never the current hour (%s)',
+    (iso, expected) => {
+      const hour = lastCompleteHour(at(iso))
+      expect(hour).toBe(expected)
+      expect(hour).toBeLessThan(currentHour(at(iso)))
+      expect(hour % 3600).toBe(0)
+    },
+  )
+
+  test.each(['2026-12-07T23:59:59.999Z', '2026-12-07T23:00:00.000Z'])(
+    'currentHour is the hour that holds the time (%s)',
+    iso => {
+      expect(currentHour(at(iso))).toBe(H)
+    },
+  )
+
+  test('hours are counted in UTC whatever the offset the time was written with', () => {
+    const local = at('2026-12-07T20:30:00-03:00')
+    expect(currentHour(local)).toBe(H)
+    expect(lastCompleteHour(local)).toBe(H - 3600)
+  })
+})
+
+function gggError(
+  body: string | undefined,
+  { status = 404, source = 'ggg' }: { status?: number; source?: string } = {},
+) {
+  return new SourceResponseError({
+    source,
+    endpoint: source === 'ggg' ? 'currency-exchange' : 'exchange-overview',
+    url: `https://web.poecdn.com/api/currency-exchange/poe2/${String(H)}`,
+    status,
+    ...(body === undefined ? {} : { body }),
+  })
+}
+
+const NOT_PUBLISHED = JSON.stringify({ next_change_id: H, markets: [] })
+
+describe('isNotPublished', () => {
+  test('a ggg 404 whose body has the asked hour and no markets is not published', () => {
+    expect(isNotPublished(gggError(NOT_PUBLISHED), H)).toBe(true)
+  })
+
+  test('an unknown key in that body still reads as not published', () => {
+    const body = JSON.stringify({ next_change_id: H, markets: [], extra: 1 })
+    expect(isNotPublished(gggError(body), H)).toBe(true)
+  })
+
+  test.each([
+    ['the current hour, asked for a future one', NOT_PUBLISHED, H + 3600],
+    [
+      'the off-the-hour error',
+      '{"error":{"code":1,"message":"Period must be on the hour"}}',
+      H,
+    ],
+    [
+      'markets that are not empty',
+      JSON.stringify({ next_change_id: H, markets: [{}] }),
+      H,
+    ],
+    [
+      'a string id',
+      JSON.stringify({ next_change_id: String(H), markets: [] }),
+      H,
+    ],
+    ['an HTML page', '<html>not found</html>', H],
+    ['an empty body', '', H],
+    ['no body', undefined, H],
+  ])(
+    'isNotPublished is false for every other 404 body: %s',
+    (_name, body, hour) => {
+      expect(isNotPublished(gggError(body), hour)).toBe(false)
+    },
+  )
+
+  test('a ggg 500 with the not-published body is false', () => {
+    expect(isNotPublished(gggError(NOT_PUBLISHED, { status: 500 }), H)).toBe(
+      false,
+    )
+  })
+
+  test('a poe-ninja 404 with the not-published body is false', () => {
+    expect(
+      isNotPublished(gggError(NOT_PUBLISHED, { source: 'poe-ninja' }), H),
+    ).toBe(false)
+  })
+
+  test.each([
+    ['a ZodError', new z.ZodError([])],
+    ['a plain Error', new Error(NOT_PUBLISHED)],
+    ['undefined', undefined],
+  ])('%s is false', (_name, error) => {
+    expect(isNotPublished(error, H)).toBe(false)
   })
 })

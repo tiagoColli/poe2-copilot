@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SourceResponseError } from './errors.ts'
 
 export type GggExchangeSide = {
   item: string
@@ -100,3 +101,41 @@ export const exchangeHourResponse = z
       markets: raw.markets.map(typedMarket),
     }
   })
+
+const HOUR_MS = 3_600_000
+const PUBLISH_GRACE_MS = 60_000
+
+/** The id (Unix seconds) of the hour `now` falls in. */
+export function currentHour(now: Date): number {
+  return Math.floor(now.getTime() / HOUR_MS) * 3600
+}
+
+/** The last hour that has ended, one minute late so its digest is published: never the current hour. */
+export function lastCompleteHour(now: Date): number {
+  return currentHour(new Date(now.getTime() - PUBLISH_GRACE_MS)) - 3600
+}
+
+function notPublishedBody(hour: number) {
+  return z.object({
+    next_change_id: z.literal(hour),
+    markets: z.array(z.unknown()).length(0),
+  })
+}
+
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+/** True only for GGG's own "this hour is not published yet" 404 for `hour`. */
+export function isNotPublished(error: unknown, hour: number): boolean {
+  if (!(error instanceof SourceResponseError)) return false
+  if (error.source !== 'ggg' || error.endpoint !== 'currency-exchange') {
+    return false
+  }
+  if (error.status !== 404 || error.body === undefined) return false
+  return notPublishedBody(hour).safeParse(parsedJson(error.body)).success
+}
