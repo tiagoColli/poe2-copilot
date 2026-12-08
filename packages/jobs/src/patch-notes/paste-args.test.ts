@@ -194,6 +194,17 @@ describe('parsePasteArgs', () => {
     )
   })
 
+  test('P11: a bad URL is refused before a missing file is looked for', async () => {
+    expect(
+      await refusal(
+        argv({
+          url: 'http://www.pathofexile.com/forum/view-thread/1',
+          file: 'gone.html',
+        }),
+      ),
+    ).toBe('--url must start with https://')
+  })
+
   test('A15: an empty file is refused', async () => {
     expect(await refusal(argv({ file: 'empty.html' }))).toMatch(
       /^--file is empty/,

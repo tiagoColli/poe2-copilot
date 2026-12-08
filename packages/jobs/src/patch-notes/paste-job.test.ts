@@ -21,6 +21,18 @@ describe('patch-notes-paste run key', () => {
     expect(key()).toBe(key({}))
   })
 
+  test.each<[keyof PasteData, PasteData[keyof PasteData]]>([
+    ['rawHash', 'b'.repeat(64)],
+    ['format', 'markdown'],
+    ['threadId', 4016603],
+    ['host', 'www.pathofexile2.com'],
+    ['date', '2026-11-18T23:23:33.000Z'],
+    ['dateOnly', true],
+    ['replace', true],
+  ])('K1: changing %s alone gives another key', (field, value) => {
+    expect(key({ [field]: value })).not.toBe(key())
+  })
+
   test('K2: the same body under another title is another key', () => {
     expect(key({ title: '0.5.5i Patch Notes' })).not.toBe(key())
   })

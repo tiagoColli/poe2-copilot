@@ -67,4 +67,14 @@ describe('set-league-start job', () => {
     expect(key('2026-12-11')).toBe(key('2026-12-11T00:00:00Z'))
     expect(key('2026-12-11')).not.toBe(key('2026-12-12'))
   })
+
+  test('J8: a league of 101 characters, empty or blank is invalid, and so is a date without a zone', () => {
+    const parse = (league: string, startsAt = '2026-12-11') =>
+      setLeagueStartJob.data.safeParse({ league, startsAt })
+    expect(parse('x'.repeat(100)).success).toBe(true)
+    expect(parse('x'.repeat(101)).success).toBe(false)
+    expect(parse('').success).toBe(false)
+    expect(parse('  ').success).toBe(false)
+    expect(parse('Rites', '2026-12-11T19:00:00').success).toBe(false)
+  })
 })

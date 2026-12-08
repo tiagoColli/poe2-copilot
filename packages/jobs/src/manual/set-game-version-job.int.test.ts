@@ -73,9 +73,12 @@ describe('set-game-version job', () => {
 
   test('J3: a label that is not a release fails with ReferenceDataError, and the job does not retry', async () => {
     await withRollback(db, async tx => {
-      await expect(
-        run(tx, { label: '0.5.3 Restart', releasedAt: '2026-12-11' }).result,
-      ).rejects.toBeInstanceOf(ReferenceDataError)
+      const result = run(tx, {
+        label: '0.5.3 Restart',
+        releasedAt: '2026-12-11',
+      }).result
+      await expect(result).rejects.toBeInstanceOf(ReferenceDataError)
+      await expect(result).rejects.toThrow(/"0\.5\.3 Restart" is a \w+$/)
     })
     expect(setGameVersionJob.retry).toEqual({ retryLimit: 0 })
   })
