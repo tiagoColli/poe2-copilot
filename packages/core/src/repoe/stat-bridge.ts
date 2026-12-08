@@ -1,5 +1,6 @@
 import {
   applyHandlers,
+  formatNumber,
   stripMarkup,
   translationIndex,
   type ModStat,
@@ -50,6 +51,8 @@ export type TradeGroupCounts = {
   listed: number
   hash: number
   text: number
+  /** `matched / ids`, from 0 to 1. */
+  rate: number
 }
 
 export type StatBridgeReport = {
@@ -186,6 +189,7 @@ export function buildStatBridge(input: StatBridgeInput): StatBridge {
       listed: 0,
       hash: 0,
       text: 0,
+      rate: 0,
     })
     counts.ids += 1
     const side = {
@@ -249,6 +253,9 @@ export function buildStatBridge(input: StatBridgeInput): StatBridge {
       compareText(a.repoeStatIds ?? '', b.repoeStatIds ?? ''),
   )
 
+  for (const counts of Object.values(trade)) {
+    counts.rate = counts.matched / counts.ids
+  }
   const matched = [...universe].filter(statIds => linked.has(statIds)).length
   const byDomain: StatBridgeReport['repoe']['byDomain'] = {}
   for (const [domain, set] of [...byDomainRows].sort(([a], [b]) =>
@@ -295,8 +302,10 @@ const VALUE_TOLERANCE = 1e-9
  * of the trade text in order (`Adds # to #` takes two). Ranges are shown in
  * the units of the variant whose template equals the trade text, so a
  * `reduced` line, which trade2 writes as a negative `increased`, compares
- * with the raw negative value. `fit` is null when no variant equals the
- * text, a handler is unknown, or no value could be checked.
+ * with the raw negative value, and bounds are rounded as the game shows
+ * them. `fit` is null when no variant equals the text, a handler is
+ * unknown, or no value could be checked (a value that is not a finite
+ * number is not checked).
  */
 export function modValueFit(input: ModValueFitInput): ModValueFit {
   const { translation, tradeTexts, modStats, values, handlers } = input
@@ -315,18 +324,21 @@ export function modValueFit(input: ModValueFitInput): ModValueFit {
     const stat = modStats.find(each => each.id === statId)
     if (statId === undefined || stat === undefined) continue
     const missing = new Set<string>()
-    const { range } = applyHandlers(
+    const handled = applyHandlers(
       [stat.min, stat.max],
       variant.index_handlers[index] ?? [],
       handlers,
       missing,
     )
     if (missing.size > 0) return { fit: null, ranges: [] }
-    const min = Math.min(...range)
-    const max = Math.max(...range)
+    const [min, max] = handled.range
+      .map(bound =>
+        Number(formatNumber(bound, handled.precision, handled.fixed)),
+      )
+      .sort((a, b) => a - b) as [number, number]
     ranges.push({ statId, min, max })
     const value = values[position]
-    if (value === undefined) continue
+    if (value === undefined || !Number.isFinite(value)) continue
     checked = true
     if (value < min - VALUE_TOLERANCE || value > max + VALUE_TOLERANCE) {
       fit = false

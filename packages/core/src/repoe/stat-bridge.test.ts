@@ -326,6 +326,29 @@ describe('buildStatBridge on real 0.5.5 cases', () => {
     ])
   })
 
+  test('an id whose two texts fit two different rows is ambiguous', () => {
+    const input = realInput()
+    const { rows } = buildStatBridge({
+      ...input,
+      tradeStats: [
+        ...input.tradeStats,
+        {
+          statId: 'explicit.stat_3',
+          text: '#% increased Trap Damage',
+          group: 'explicit',
+        },
+        {
+          statId: 'explicit.stat_3',
+          text: '# to all Attributes per Level',
+          group: 'explicit',
+        },
+      ].filter(stat => stat.statId !== 'explicit.stat_2333085568'),
+    })
+    expect(rowsFor(rows, 'explicit.stat_3')).toMatchObject([
+      { repoeStatIds: null, reason: 'ambiguous-text' },
+    ])
+  })
+
   test('a RePoE stat used by a mod with no trade id is listed unmatched with its template', () => {
     expect(
       bridge.rows.filter(row => row.repoeStatIds === 'trap_damage_+%'),
@@ -370,6 +393,7 @@ describe('buildStatBridge on real 0.5.5 cases', () => {
         text: linked.filter(id =>
           bridge.rows.some(r => r.tradeStatId === id && r.method === 'text'),
         ).length,
+        rate: linked.length / inGroup.length,
       })
     }
     expect(bridge.report.trade['sanctum']).toMatchObject({
@@ -380,6 +404,7 @@ describe('buildStatBridge on real 0.5.5 cases', () => {
     expect(bridge.report.trade['pseudo']).toMatchObject({
       matched: 0,
       unmatched: 1,
+      rate: 0,
     })
     expect(bridge.report.repoe).toEqual({
       rows: 6,
@@ -520,6 +545,120 @@ describe('modValueFit', () => {
       ranges: [{ statId: leech, min: 5, max: 5.9 }],
     })
     expect(fit(leech, 'LifeLeech1', text, [550]).fit).toBe(false)
+  })
+
+  test('the variant is the one whose template equals the trade text, not the first', () => {
+    const requirements = translation('local_attribute_requirements_+%')
+    const reducedFirst = {
+      ...requirements,
+      English: [...requirements.English].reverse(),
+    }
+    const reduced = modValueFit({
+      translation: reducedFirst,
+      tradeTexts: ['#% increased Attribute Requirements'],
+      modStats: [{ id: 'local_attribute_requirements_+%', min: -20, max: -10 }],
+      values: [-15],
+      handlers: cases.handlers,
+    })
+    expect(reduced).toEqual({
+      fit: true,
+      ranges: [
+        { statId: 'local_attribute_requirements_+%', min: -20, max: -10 },
+      ],
+    })
+    expect(
+      modValueFit({
+        translation: requirements,
+        tradeTexts: ['#% reduced Attribute Requirements'],
+        modStats: [
+          { id: 'local_attribute_requirements_+%', min: -20, max: -10 },
+        ],
+        values: [15],
+        handlers: cases.handlers,
+      }),
+    ).toEqual({
+      fit: true,
+      ranges: [{ statId: 'local_attribute_requirements_+%', min: 10, max: 20 }],
+    })
+  })
+
+  test('placeholders follow the variant string, not the order of the stat ids', () => {
+    const swapped: StatTranslation = {
+      ids: ['damage_maximum', 'damage_minimum'],
+      English: [
+        {
+          condition: [{}, {}],
+          format: ['#', '#'],
+          index_handlers: [[], []],
+          string: 'Adds {1} to {0} Damage',
+        },
+      ],
+    }
+    const stats = [
+      { id: 'damage_minimum', min: 1, max: 2 },
+      { id: 'damage_maximum', min: 10, max: 12 },
+    ]
+    const result = modValueFit({
+      translation: swapped,
+      tradeTexts: ['Adds # to # Damage'],
+      modStats: stats,
+      values: [2, 11],
+      handlers: {},
+    })
+    expect(result).toEqual({
+      fit: true,
+      ranges: [
+        { statId: 'damage_minimum', min: 1, max: 2 },
+        { statId: 'damage_maximum', min: 10, max: 12 },
+      ],
+    })
+  })
+
+  test('a handler with a precision compares with the range as the game shows it', () => {
+    const regen: StatTranslation = {
+      ids: ['regen_per_minute'],
+      English: [
+        {
+          condition: [{}],
+          format: ['#'],
+          index_handlers: [['per_minute_one_decimal']],
+          string: '{0} Regeneration per second',
+        },
+      ],
+    }
+    const handlers = {
+      per_minute_one_decimal: { type: 'int', divisor: 60, precision: 1 },
+    }
+    const fitOf = (value: number) =>
+      modValueFit({
+        translation: regen,
+        tradeTexts: ['# Regeneration per second'],
+        modStats: [{ id: 'regen_per_minute', min: 92, max: 94 }],
+        values: [value],
+        handlers,
+      })
+    expect(fitOf(1.5)).toEqual({
+      fit: true,
+      ranges: [{ statId: 'regen_per_minute', min: 1.5, max: 1.6 }],
+    })
+    expect(fitOf(1.6).fit).toBe(true)
+    expect(fitOf(1.7).fit).toBe(false)
+  })
+
+  test('a value that is not a finite number is not checked', () => {
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(
+        fit(
+          'base_maximum_life',
+          'IncreasedLife1',
+          ['# to maximum Life'],
+          [value],
+        ),
+      ).toEqual({
+        fit: null,
+        ranges: [{ statId: 'base_maximum_life', min: 10, max: 19 }],
+      })
+    }
   })
 
   test('no variant equals the trade text: fit is null', () => {

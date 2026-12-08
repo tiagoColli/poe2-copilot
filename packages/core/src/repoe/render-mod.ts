@@ -93,7 +93,7 @@ export function applyHandlers(
   return { range: [lo, hi], precision, fixed }
 }
 
-function formatNumber(
+export function formatNumber(
   value: number,
   precision: number | undefined,
   fixed: boolean,
