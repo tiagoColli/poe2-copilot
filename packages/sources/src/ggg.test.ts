@@ -1,0 +1,137 @@
+import { describe, expect, test } from 'vitest'
+import { exchangeHourResponse } from './ggg.ts'
+import {
+  DIVINE,
+  EXALTED,
+  PROBED_HOUR,
+  rawHour,
+  rawMarket,
+} from './test-ggg-hour.ts'
+
+function issuePaths(body: unknown): PropertyKey[][] {
+  const result = exchangeHourResponse.safeParse(body)
+  if (result.success) throw new Error('expected the body to be refused')
+  return result.error.issues.map(issue => issue.path)
+}
+
+describe('currency exchange hour schema', () => {
+  test('a market becomes league, pair and two sides in market_pair order with volume, stocks and ratios', () => {
+    const hour = exchangeHourResponse.parse(rawHour([rawMarket()]))
+    expect(hour.markets).toEqual([
+      {
+        league: 'Standard',
+        pair: [DIVINE, EXALTED],
+        sides: [
+          {
+            item: DIVINE,
+            volumeTraded: 204,
+            lowestStock: 3,
+            highestStock: 95,
+            lowestRatio: 1,
+            highestRatio: 1,
+          },
+          {
+            item: EXALTED,
+            volumeTraded: 78739,
+            lowestStock: 1200,
+            highestStock: 41000,
+            lowestRatio: 460,
+            highestRatio: 351,
+          },
+        ],
+      },
+    ])
+    expect(Object.keys(hour.markets[0] ?? {}).sort()).toEqual([
+      'league',
+      'pair',
+      'sides',
+    ])
+  })
+
+  test('next_change_id comes back as nextChangeId, even when it is not hour + 3600', () => {
+    const hour = exchangeHourResponse.parse(
+      rawHour([rawMarket()], PROBED_HOUR + 7200),
+    )
+    expect(hour.nextChangeId).toBe(PROBED_HOUR + 7200)
+  })
+
+  test('an hour with no markets parses to an empty list', () => {
+    expect(exchangeHourResponse.parse(rawHour([]))).toEqual({
+      nextChangeId: PROBED_HOUR + 3600,
+      markets: [],
+    })
+  })
+
+  test('sides follow market_pair, whatever the order of the record keys', () => {
+    const market = rawMarket()
+    market.lowest_ratio = { [EXALTED]: 460, [DIVINE]: 1 }
+    market.volume_traded = { [EXALTED]: 78739, [DIVINE]: 204 }
+    const [parsed] = exchangeHourResponse.parse(rawHour([market])).markets
+    expect(parsed?.sides.map(each => each.item)).toEqual([DIVINE, EXALTED])
+    expect(parsed?.sides.map(each => each.lowestRatio)).toEqual([1, 460])
+    expect(parsed?.sides.map(each => each.volumeTraded)).toEqual([204, 78739])
+  })
+
+  test('a per-side record missing a pair item is refused at its field', () => {
+    const market = rawMarket()
+    market.lowest_ratio = { [DIVINE]: 1 }
+    expect(issuePaths(rawHour([market]))).toEqual([
+      ['markets', 0, 'lowest_ratio'],
+    ])
+  })
+
+  test('a per-side record with a third item is refused at its field', () => {
+    const market = rawMarket()
+    market.volume_traded = { ...market.volume_traded, other: 3 }
+    expect(issuePaths(rawHour([market]))).toEqual([
+      ['markets', 0, 'volume_traded'],
+    ])
+  })
+
+  test('a pair that names the same item twice is refused at market_pair', () => {
+    const market = rawMarket('Standard', [DIVINE, DIVINE])
+    expect(issuePaths(rawHour([market]))).toEqual([
+      ['markets', 0, 'market_pair'],
+    ])
+  })
+
+  test('a pair of three items is refused', () => {
+    const market = { ...rawMarket(), market_pair: [DIVINE, EXALTED, 'x'] }
+    expect(issuePaths(rawHour([market]))[0]?.slice(0, 3)).toEqual([
+      'markets',
+      0,
+      'market_pair',
+    ])
+  })
+
+  test.each([1.5, -1, '460'])('a ratio of %j is refused', value => {
+    const market = rawMarket()
+    market.highest_ratio = { [DIVINE]: 1, [EXALTED]: value as number }
+    expect(issuePaths(rawHour([market]))[0]?.slice(0, 3)).toEqual([
+      'markets',
+      0,
+      'highest_ratio',
+    ])
+  })
+
+  test.each([
+    ['missing', { markets: [] }],
+    ['a string', { next_change_id: String(PROBED_HOUR), markets: [] }],
+  ])('a next_change_id that is %s is refused', (_name, body) => {
+    expect(issuePaths(body)).toEqual([['next_change_id']])
+  })
+
+  test('an unknown key on a market is dropped, and so is market_id', () => {
+    const market = { ...rawMarket(), new_field: 'x' }
+    const [parsed] = exchangeHourResponse.parse(rawHour([market])).markets
+    expect(parsed).not.toHaveProperty('new_field')
+    expect(parsed).not.toHaveProperty('market_id')
+  })
+
+  test('a broken second market is reported at markets[1]', () => {
+    const broken = rawMarket('Standard', [EXALTED, EXALTED])
+    expect(issuePaths(rawHour([rawMarket(), broken]))).toEqual([
+      ['markets', 1, 'market_pair'],
+    ])
+  })
+})
