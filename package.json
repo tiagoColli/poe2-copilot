@@ -21,6 +21,7 @@
     "league:set-start": "pnpm --filter @poe2/db league",
     "guide-links:import": "pnpm --filter @poe2/db guide-links",
     "worker": "pnpm --filter @poe2/server worker",
+    "admin": "pnpm --filter @poe2/admin-server start",
     "job": "pnpm --filter @poe2/jobs job",
     "fixtures:record": "pnpm --filter @poe2/sources fixtures:record",
     "fixtures:record:repoe": "pnpm --filter @poe2/sources fixtures:record:repoe",

@@ -234,6 +234,43 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  apps/admin:
+    dependencies:
+      '@modelcontextprotocol/node':
+        specifier: ^2.1.2
+        version: 2.1.2(@modelcontextprotocol/server@2.4.0)
+      '@poe2/admin':
+        specifier: workspace:*
+        version: link:../../packages/admin
+      '@poe2/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@poe2/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@poe2/jobs':
+        specifier: workspace:*
+        version: link:../../packages/jobs
+      '@poe2/sources':
+        specifier: workspace:*
+        version: link:../../packages/sources
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      drizzle-orm:
+        specifier: ~0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg-boss:
+        specifier: ~12.40.1
+        version: 12.40.1(@opentelemetry/api@1.10.0)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   apps/server:
     dependencies:
       '@modelcontextprotocol/node':

@@ -28,6 +28,13 @@ export const configSchema = z.object({
     .transform(Number)
     .pipe(z.number().int().max(65535))
     .default(8787),
+  /** Port of the admin API, always on 127.0.0.1. */
+  ADMIN_PORT: z
+    .string()
+    .regex(/^\d{1,5}$/)
+    .transform(Number)
+    .pipe(z.number().int().max(65535))
+    .default(8788),
   HTTP_CONTACT: z.union([
     z.email(),
     z.url({ protocol: /^https$/, hostname: z.regexes.domain }),
@@ -66,6 +73,18 @@ export type DatabaseConfig = z.infer<typeof databaseConfigSchema>
 export const rawStoreConfigSchema = configSchema.pick({ RAW_STORE_PATH: true })
 
 export type RawStoreConfig = z.infer<typeof rawStoreConfigSchema>
+
+/** What the admin API needs: no HTTP_CONTACT, since it makes no request to any site. */
+export const adminConfigSchema = configSchema.pick({
+  NODE_ENV: true,
+  LOG_LEVEL: true,
+  DATABASE_URL: true,
+  TEST_DATABASE_URL: true,
+  RAW_STORE_PATH: true,
+  ADMIN_PORT: true,
+})
+
+export type AdminConfig = z.infer<typeof adminConfigSchema>
 
 /** Every key listed here is redacted from logs, both as a field and by value. */
 export const secretKeys = [

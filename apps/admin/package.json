@@ -1,0 +1,26 @@
+{
+  "name": "@poe2/admin-server",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/start.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@poe2/admin": "workspace:*",
+    "@poe2/core": "workspace:*",
+    "@poe2/db": "workspace:*",
+    "@poe2/jobs": "workspace:*",
+    "@poe2/sources": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-orm": "~0.45.4",
+    "pg": "^8.23.1",
+    "pg-boss": "~12.40.1",
+    "zod": "^4.6.7"
+  }
+}
