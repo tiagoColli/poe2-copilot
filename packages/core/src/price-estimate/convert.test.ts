@@ -11,6 +11,7 @@ function priced(amount: number, currency: string): Listing {
     seller: { account: 'A#1', status: 'online' },
     indexedAt: new Date('2026-12-07T11:00:00Z'),
     method: 'psapi',
+    mods: [],
   }
 }
 

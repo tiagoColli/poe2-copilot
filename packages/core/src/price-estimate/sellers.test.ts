@@ -13,6 +13,7 @@ function entry(
       seller: { account, status: 'online' },
       indexedAt: new Date('2026-12-07T11:00:00Z'),
       method: 'psapi',
+      mods: [],
     },
     value,
   } satisfies PricedListing

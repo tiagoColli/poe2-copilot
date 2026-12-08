@@ -65,6 +65,27 @@ function entryShapeCheck(entry: RecordEntry): void {
   }
 }
 
+/**
+ * Picks the entries to record from the CLI arguments: all of them, or with
+ * `--source <name>` those of one adapter. A lone `--` (how pnpm forwards
+ * arguments) is ignored.
+ */
+export function selectEntries(
+  entries: readonly RecordEntry[],
+  args: readonly string[],
+): readonly RecordEntry[] {
+  const rest = args[0] === '--' ? args.slice(1) : args
+  if (rest.length === 0) return entries
+  const [flag, name, ...extra] = rest
+  if (flag !== '--source') throw new Error(`unknown argument ${flag ?? ''}`)
+  if (name === undefined || name.startsWith('--') || extra.length > 0) {
+    throw new Error('--source needs one source name')
+  }
+  const chosen = entries.filter(entry => entry.adapter.name === name)
+  if (chosen.length === 0) throw new Error(`unknown source ${name}`)
+  return chosen
+}
+
 function checkEntries(entries: readonly RecordEntry[]): void {
   if (entries.length === 0) throw new Error('the record list is empty')
   for (const { file } of entries) {

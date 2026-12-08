@@ -24,6 +24,7 @@ export function listing(
     seller: { account, status: 'online' },
     indexedAt: new Date(NOW.getTime() - ageHours * HOUR_MS),
     method: 'psapi',
+    mods: [],
   }
 }
 

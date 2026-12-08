@@ -28,7 +28,8 @@ import {
 } from './fixtures.ts'
 import { fetchSource } from './fetch.ts'
 import { errorText } from './errors.ts'
-import { runRecord } from './record.ts'
+import { recordList } from './fixtures.ts'
+import { runRecord, selectEntries } from './record.ts'
 import { replayClient } from './test-replay.ts'
 
 const CONTACT = 'leak-check@example.com'
@@ -1126,5 +1127,51 @@ describe('a declared 404 entry', () => {
     expect(errors).toEqual([
       's missing (s/missing.json) declares status 404 and a trim',
     ])
+  })
+})
+
+describe('selectEntries', () => {
+  const names = (list: readonly RecordEntry[]) =>
+    list.map(entry => `${entry.adapter.name} ${entry.endpoint}`)
+
+  test('RF1: no arguments keep every entry', () => {
+    expect(selectEntries(recordList, [])).toBe(recordList)
+  })
+
+  test.each([
+    ['RF2', ['--source', 'trade2']],
+    ['RF3', ['--', '--source', 'trade2']],
+  ])('%s: --source keeps one source’s entries in list order', (_name, args) => {
+    const chosen = selectEntries(recordList, args)
+    expect(chosen.length).toBeGreaterThanOrEqual(1)
+    expect(chosen.every(entry => entry.adapter.name === 'trade2')).toBe(true)
+    expect(names(chosen)).toEqual(
+      names(recordList.filter(entry => entry.adapter.name === 'trade2')),
+    )
+  })
+
+  test('RF4: an unknown source throws', () => {
+    expect(() => selectEntries(recordList, ['--source', 'nope'])).toThrow(
+      'unknown source nope',
+    )
+  })
+
+  test.each([
+    ['RF5 no value', ['--source']],
+    ['RF5 a flag as value', ['--source', '--x']],
+    ['RF6 unknown flag', ['--other']],
+    ['two values', ['--source', 'trade2', 'extra']],
+  ])('%s throws', (_name, args) => {
+    expect(() => selectEntries(recordList, args)).toThrow()
+  })
+
+  test('RF7: a source with chained entries keeps every chain', () => {
+    const chosen = selectEntries(recordList, ['--source', 'poe-ninja'])
+    expect(chosen).toHaveLength(4)
+    chosen.forEach((entry, at) => {
+      if (entry.after === undefined) return
+      const needed = entry.after.endpoint
+      expect(chosen.slice(0, at).some(e => e.endpoint === needed)).toBe(true)
+    })
   })
 })
