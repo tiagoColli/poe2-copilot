@@ -16,6 +16,8 @@ export type ItemLinks = {
     scout: string[]
     /** GGG paths no poe2scout item claims (a conflicting path counts as unclaimed). */
     ggg: string[]
+    /** poe2scout apiIds that come with no GGG path. */
+    path: string[]
   }
   /** A path two apiIds claim, or an apiId with two paths: linked to nothing. */
   conflicts: {
@@ -59,6 +61,9 @@ export function linkItems(input: {
     baseItemTypeId === null
       ? []
       : [[apiId, baseItemTypeId] as [string, string]],
+  )
+  const unpathed = identified.flatMap(({ apiId, baseItemTypeId }) =>
+    baseItemTypeId === null ? [apiId] : [],
   )
   const pathsById = group(withPath)
   const idsByPath = group(withPath.map(([id, path]) => [path, id]))
@@ -104,6 +109,7 @@ export function linkItems(input: {
       ninja: sorted([...ninjaIds].filter(id => !scoutIds.has(id))),
       scout: sorted([...scoutIds].filter(id => !ninjaIds.has(id))),
       ggg: sorted([...gggPaths].filter(path => !claimed.has(path))),
+      path: sorted(new Set(unpathed.filter(id => !pathsById.has(id)))),
     },
     conflicts: {
       paths: conflictPaths.map(path => ({

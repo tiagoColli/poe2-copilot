@@ -42,7 +42,7 @@ describe('linkItems', () => {
       path: DIVINE_PATH,
       sources: { 'poe-ninja': true, poe2scout: true, ggg: true },
     })
-    expect(links.unmatched).toEqual({ ninja: [], scout: [], ggg: [] })
+    expect(links.unmatched).toEqual({ ninja: [], scout: [], ggg: [], path: [] })
   })
 
   test('takes the path from the poe2scout input, not from a table: another baseItemTypeId gives another link', () => {
@@ -87,7 +87,7 @@ describe('linkItems', () => {
     expect(links.unmatched.ggg).toEqual([UNLISTED_PATH])
   })
 
-  test('gives an apiId with no path a null path, without a conflict', () => {
+  test('gives an apiId with no path a null path, lists it in unmatched.path, without a conflict', () => {
     const links = linkItems({
       ninja: [],
       scout: [scoutItem('bear-talisman', null)],
@@ -97,7 +97,18 @@ describe('linkItems', () => {
       path: null,
       sources: { ggg: false },
     })
+    expect(links.unmatched.path).toEqual(['bear-talisman'])
     expect(links.conflicts).toEqual({ paths: [], ids: [] })
+  })
+
+  test('keeps an apiId out of unmatched.path when another of its items gives a path', () => {
+    const links = linkItems({
+      ninja: [],
+      scout: [scoutItem('alch', null), scoutItem('alch', 'P')],
+      gggPaths: [],
+    })
+    expect(links.items.get('alch')).toMatchObject({ path: 'P' })
+    expect(links.unmatched.path).toEqual([])
   })
 
   test('links a path claimed by two apiIds to neither and lists the conflict', () => {
@@ -204,6 +215,12 @@ describe('linkItems on the pinned recordings', () => {
     for (const path of gggPaths) {
       expect(linked.has(path) || unmatched.ggg.includes(path), path).toBe(true)
     }
+    const unpathed = pins.scoutItems.data.flatMap(
+      ({ apiId, baseItemTypeId }) =>
+        apiId !== null && baseItemTypeId === null ? [apiId] : [],
+    )
+    expect(unpathed.length).toBeGreaterThan(0)
+    expect(unmatched.path).toEqual([...new Set(unpathed)].sort())
     expect(items.get('divine')).toMatchObject({
       path: DIVINE_PATH,
       sources: { 'poe-ninja': true, poe2scout: true, ggg: true },
@@ -218,6 +235,11 @@ describe('linkItems on the pinned recordings', () => {
     expect(
       unmatched.ninja.filter(id => keptIds.has(id) || fragmentIds.has(id)),
     ).toEqual(['ravens-reflection'])
+    expect(unmatched.scout.filter(id => keptIds.has(id))).toEqual([
+      'bear-talisman',
+      'primate-talisman',
+      'stag-talisman',
+    ])
     expect(unmatched.ggg.filter(path => keptPaths.has(path))).toEqual([
       UNLISTED_PATH,
     ])

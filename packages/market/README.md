@@ -62,7 +62,8 @@ null`); with neither it is `unpriced`. The divine item is priced from its
   `baseItemTypeId`, read from the input, never from a table. `sources` says
   which source lists it. `unmatched` names what one source has and another
   lacks: poe.ninja ids poe2scout does not list, poe2scout ids poe.ninja does
-  not list, GGG paths no poe2scout item claims. A path claimed by two ids, or
+  not list, GGG paths no poe2scout item claims, poe2scout ids that come with
+  no GGG path. A path claimed by two ids, or
   an id with two paths, is linked to nothing and listed in `conflicts`.
   poe2scout items with no `apiId` (uniques) are counted in
   `skippedWithoutId`. Every list is sorted.
