@@ -449,6 +449,13 @@ describe('trimExchangeHour', () => {
         `${each.league}:${each.market_id.split('|')[0]?.replace('Metadata/Items/A', '') ?? ''}`,
     )
 
+  test('the ggg hour record entry is trimmed with trimExchangeHour', () => {
+    const entry = recordList.find(
+      each => each.file === 'ggg/currency-exchange-hour.json',
+    )
+    expect(entry?.trim).toBe(trimExchangeHour)
+  })
+
   test('trimExchangeHour keeps 3 markets of each of the first 2 public leagues', () => {
     const body = hour(
       ...[1, 2, 3, 4, 5].map(n => market('A', n)),

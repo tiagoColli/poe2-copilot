@@ -379,7 +379,8 @@ The `ggg` adapter reads GGG's hourly currency exchange digest on
   Unix seconds, a positive multiple of 3600. URL
   `/api/currency-exchange/poe2/{hour}`;
 - calls are sent at least 5 seconds apart; an hour is cached for 1 hour and
-  never revalidated (the digest does not change). A digest over the cache's
+  never revalidated: GGG sends no `etag` or `last-modified` for a complete
+  hour, so the cache has nothing to revalidate with. A digest over the cache's
   entry cap is still returned, not stored, and logged at `warn`;
 - `currentHour(now)` is the hour `now` falls in; `lastCompleteHour(now)` is
   the last hour that ended, one minute late (GGG publishes about 30 s after
@@ -407,8 +408,9 @@ if (result.status === 'not-published') {
   divine/exalted lowest `{1, 460}`, highest `{1, 351}`.
 - `not-published`: `{ hour, retryAt }`. GGG answers an hour it has not
   published yet with 404 and `{"next_change_id": <hour>, "markets": []}`.
-  The same hour on the same `Sources` is answered from memory until
-  `retryAt` (60 s), with no request. The adapter never asks another hour:
+  A later call for the same hour on the same `Sources` is answered from
+  memory until `retryAt` (60 s), with no request; calls already in flight
+  each send their own. The adapter never asks another hour:
   the caller steps back.
 - An hour that has not started, or is off the hour, throws a `ZodError`
   before any request. Every other 404 or status is rethrown as it came.

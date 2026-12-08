@@ -895,6 +895,16 @@ describe('ggg recorded fixtures', () => {
     )
   })
 
+  test('the recorded hour carries no etag or last-modified, so the cache cannot revalidate it', async () => {
+    const [stored] = JSON.parse(
+      await readFile(fixturePath(RECORDED_HOUR), 'utf8'),
+    ) as { snapshot: { responses: { headers: Record<string, unknown> }[] } }[]
+    const headers = stored?.snapshot.responses[0]?.headers
+    expect(headers).toBeDefined()
+    expect(headers).not.toHaveProperty('etag')
+    expect(headers).not.toHaveProperty('last-modified')
+  })
+
   test('the recorded hour is the last complete hour when it was recorded', () => {
     expect(hour.hour).toBe(lastCompleteHour(hour.recordedAt))
   })
