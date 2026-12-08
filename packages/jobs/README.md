@@ -317,10 +317,18 @@ pnpm job run refresh-leagues --data '{"force":true}'
 pnpm job status <run id>
 ```
 
+`--data` is one JSON argument, so quote it the way your shell needs:
+
+```
+pnpm job run refresh-leagues --data '{"force":true}'      # macOS, Linux
+pnpm job run refresh-leagues --data "{\"force\":true}"    # Windows cmd.exe
+pnpm job run refresh-leagues --data '{\"force\":true}'    # Windows PowerShell
+```
+
 `pnpm job run` checks the params against the job's schema, refuses a key the
 schema does not name and a string or key holding a NUL byte or a lone
 surrogate (Postgres cannot store either), writes a `queued` run (trigger `cli`, started by
-`$USER`) and sends the pg-boss job in one transaction, then prints the run
+`USER`, or `USERNAME` on Windows) and sends the pg-boss job in one transaction, then prints the run
 id at once. The worker that takes the job runs it; until then
 `pnpm job status` says no worker has taken it yet. A queued run whose
 pg-boss job is gone (failed before any worker opened it, or deleted) shows as

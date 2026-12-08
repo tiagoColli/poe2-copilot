@@ -4,6 +4,7 @@ import { defineJob } from './define.ts'
 import {
   parseJobArgs,
   runJobCommand,
+  startedBy,
   UsageError,
   usage,
 } from './job-command.ts'
@@ -123,5 +124,21 @@ describe('runJobCommand without a database', () => {
 
     expect(await code).toBe(1)
     expect(err).toEqual(['DATABASE_URL is required to run or read a job'])
+  })
+})
+
+describe('startedBy', () => {
+  test.each([
+    [{ USER: 'tiago' }, 'tiago'],
+    [{ USERNAME: 'tiago' }, 'tiago'],
+    [{ USER: 'mac', USERNAME: 'win' }, 'mac'],
+    [{ USER: '', USERNAME: 'win' }, 'win'],
+    [{}, null],
+  ])('A9 %j starts as %j (USERNAME is the Windows user)', (env, by) => {
+    expect(startedBy(env)).toBe(by)
+  })
+
+  test('A10 the usage shows --data without POSIX quotes', () => {
+    expect(usage).toContain('pnpm job run <name> [--data <json>]')
   })
 })

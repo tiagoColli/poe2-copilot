@@ -17,13 +17,19 @@ import type { JobInfo, JobList } from './list.ts'
 
 export const usage =
   'usage: pnpm job list\n' +
-  "       pnpm job run <name> [--data '<json>']\n" +
+  '       pnpm job run <name> [--data <json>]\n' +
   '       pnpm job status <run id>'
 
 export const QUEUED_HINT =
   'no worker has taken it yet: start `pnpm worker`, or use `ENV_FILE=.env.shared` for the hosted worker'
 
 const CONNECT_TIMEOUT_MS = 5000
+
+export function startedBy(
+  env: Record<string, string | undefined>,
+): string | null {
+  return env.USER || env.USERNAME || null
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -219,7 +225,7 @@ export async function runJobCommand(
         stdout(formatStatus(found))
         return 0
       }
-      const result = await control.start(args.name, args.data, env.USER ?? null)
+      const result = await control.start(args.name, args.data, startedBy(env))
       if ('refused' in result) {
         const issues = (result.issues ?? []).map(
           issue =>
