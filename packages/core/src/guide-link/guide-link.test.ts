@@ -306,6 +306,10 @@ describe('parseGuideLinkList', () => {
     ['a right-to-left override', '\u202e'],
     ['a zero-width space', '\u200b'],
     ['a lone surrogate', '\ud800'],
+    ['a zero-width joiner', '\u200d'],
+    ['a zero-width non-joiner', '\u200c'],
+    ['a byte order mark', '\ufeff'],
+    ['a soft hyphen', '\u00ad'],
   ])('G23 %s in a string is refused, even at its end', (_name, char) => {
     for (const field of ['title', 'note', 'author']) {
       for (const value of [`a${char}b`, `ab${char}`]) {
@@ -321,6 +325,18 @@ describe('parseGuideLinkList', () => {
   test('G23 the JSON schema carries no pattern: the one-line check stays in the parser', () => {
     const schema = z.toJSONSchema(guideLinkListSchema, { io: 'input' })
     expect(JSON.stringify(schema)).not.toContain('"pattern"')
+  })
+
+  test('G25 a url whose encoded form is over the cap is refused, naming the cap', () => {
+    const typed = `${URL_A}/${'\u00fc'.repeat(400)}`
+    expect(typed.length).toBeLessThan(GUIDE_LINK_CAPS.url)
+    expect(new URL(typed).href.length).toBeGreaterThan(GUIDE_LINK_CAPS.url)
+    const [problem] = problems(parse([{ ...minimal, url: typed }]))
+    expect(problem?.path).toEqual(['links', 0, 'url'])
+    expect(problem?.message).toContain('2048')
+    const fits = `${URL_A}/${'\u00fc'.repeat(300)}`
+    expect(new URL(fits).href.length).toBeLessThanOrEqual(GUIDE_LINK_CAPS.url)
+    expect(parse([{ ...minimal, url: fits }]).ok).toBe(true)
   })
 
   test('G24 a host of 254 characters is refused, 253 accepted', () => {

@@ -425,6 +425,50 @@ describe('importGuideLinks', () => {
     })
   })
 
+  test('I18 keepReviewed still updates links not yet reviewed, and stale ones', async () => {
+    await withRollback(db, async tx => {
+      await versions(tx)
+      await importGuideLinks(tx, three, { status: 'unreviewed', now: T1 })
+      await tx
+        .update(docs)
+        .set({ status: 'stale' })
+        .where(eq(docs.sourceKey, 'https://guides.example.com/poe2/build-3'))
+      const result = await importGuideLinks(
+        tx,
+        { links: [link(2, { risk: 'high' }), link(3, { title: 'Build 3b' })] },
+        { status: 'unreviewed', now: T2, keepReviewed: true },
+      )
+      expect(result).toMatchObject({ updated: 2, skipped: 0 })
+      const after = await rows(tx)
+      expect(after[1]).toMatchObject({
+        status: 'unreviewed',
+        meta: { risk: 'high' },
+        fetchedAt: T1,
+      })
+      expect(after[2]).toMatchObject({
+        status: 'unreviewed',
+        title: 'Build 3b',
+      })
+    })
+  })
+
+  test('I19 keepReviewed still refuses the whole list when a reviewed link names an unknown version', async () => {
+    await withRollback(db, async tx => {
+      await versions(tx)
+      await importGuideLinks(tx, three, { status: 'reviewed', now: T1 })
+      const before = await rows(tx)
+      const error = await importGuideLinks(
+        tx,
+        { links: [link(4), link(1, { gameVersion: '0.5.3' })] },
+        { status: 'unreviewed', now: T2, keepReviewed: true },
+      ).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(GuideLinkImportError)
+      expect((error as Error).message).toContain('links[1]')
+      expect((error as Error).message).toContain('0.5.3')
+      expect(await rows(tx)).toEqual(before)
+    })
+  })
+
   test('I14 the import reads and touches only its own source', async () => {
     await withRollback(db, async tx => {
       await versions(tx)

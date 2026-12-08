@@ -7,6 +7,8 @@ import {
 import { and, eq, inArray } from 'drizzle-orm'
 import type { Db } from './client.ts'
 import { DocStoreError, upsertDoc, type DocStatus } from './docs.ts'
+import { findGameVersion } from './game-versions.ts'
+import { ReferenceDataError } from './reference-error.ts'
 import { docs } from './schema/docs.ts'
 
 export const GUIDE_LINK_SOURCE = 'guide-links'
@@ -79,6 +81,16 @@ async function storedLinks(
   return new Map(rows.map(({ sourceKey, ...row }) => [sourceKey, row]))
 }
 
+async function checkVersion(tx: Db, version: string | undefined) {
+  if (version === undefined) return
+  try {
+    await findGameVersion(tx, version)
+  } catch (error) {
+    if (!(error instanceof ReferenceDataError)) throw error
+    throw new DocStoreError(error.message, { cause: error })
+  }
+}
+
 async function writeLink(
   tx: Db,
   link: GuideLink,
@@ -142,7 +154,9 @@ export async function importGuideLinks(
       const before = stored.get(key)
       let outcome: GuideLinkOutcome = 'skipped'
       try {
-        if (!keepReviewed || before?.status !== 'reviewed') {
+        if (keepReviewed && before?.status === 'reviewed') {
+          await checkVersion(tx, link.gameVersion)
+        } else {
           outcome = await writeLink(tx, link, key, before, { status, now })
         }
       } catch (error) {

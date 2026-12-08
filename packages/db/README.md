@@ -441,7 +441,11 @@ with its outcome).
   given (`class`, `ascendancy`, `skill`, `guideType`, `rank`, `relevance`,
   `risk`, `note`); an absent field is left out, never `null`. Every string is
   one line, trimmed and capped (`GUIDE_LINK_CAPS`: note 280, title 200, URL
-  2,048 with a host of at most 253), so a link's `meta` stays under 2,000
+  2,048 once percent-encoded, with a host of at most 253). One line means no
+  control, format or invisible character: line and paragraph separators,
+  bidi overrides, zero-width characters (the joiner too, so emoji sequences
+  built with it are refused), byte order marks, soft hyphens and lone
+  surrogates are refused, so a link's `meta` stays under 2,000
   characters. `guideType` is one of `GUIDE_TYPES`; `relevance` and `risk` are
   `high`, `medium` or `low`.
 - `fetched_at` is the date the link was first added: a later import keeps it.
@@ -452,7 +456,7 @@ with its outcome).
   link still `unreviewed` is promoted to `reviewed`; a `stale` one stays
   stale. With `unreviewed`, an unchanged reviewed link stays reviewed.
 - `keepReviewed` (the `import_guide_links` tool): a link already marked
-  `reviewed` is left as it is and counted `skipped`, so a chat cannot
+  `reviewed` is left as it is and counted `skipped` (its version is still checked), so a chat cannot
   overwrite reviewed metadata; only a reviewed list file replaces it.
 
 ### Searching documents

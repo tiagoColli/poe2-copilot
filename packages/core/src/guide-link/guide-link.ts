@@ -56,6 +56,11 @@ const urlField = line(GUIDE_LINK_CAPS.url).superRefine((value, ctx) => {
       code: 'custom',
       message: 'must not carry a user name or password',
     })
+  } else if (url.href.length - url.hash.length > GUIDE_LINK_CAPS.url) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `the URL must be at most ${String(GUIDE_LINK_CAPS.url)} characters once encoded`,
+    })
   } else if (url.hostname.length > MAX_HOSTNAME) {
     ctx.addIssue({
       code: 'custom',
