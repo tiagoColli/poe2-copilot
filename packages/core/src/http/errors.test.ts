@@ -32,6 +32,20 @@ describe('HTTP client errors', () => {
     ).toContain('policy default')
   })
 
+  test('E1–E3: a 429 reason says the source was rate limited and gives only the wait', () => {
+    const e1 = new RateLimitWaitError('trade2', 'p', 2000, 30000, '429')
+    expect(e1.reason).toBe('429')
+    expect(e1.message).toContain('rate limited (HTTP 429')
+    expect(e1.message).toContain('2000 ms')
+    expect(e1.message).not.toContain('allowed')
+    const e2 = new RateLimitWaitError('trade2', 'p', 2000, 30000)
+    expect(e2.reason).toBe('wait')
+    expect(e2.message).toContain('more than the 30000 ms allowed')
+    expect(
+      new RateLimitWaitError('trade2', undefined, 1, 2, '429').message,
+    ).toContain('policy default')
+  })
+
   test('HttpAuthError carries source, status and url', () => {
     const error = new HttpAuthError('ggg', 401, 'https://h.test/p')
     expect(error).toBeInstanceOf(HttpClientError)

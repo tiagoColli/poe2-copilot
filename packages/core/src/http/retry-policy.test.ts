@@ -77,6 +77,22 @@ describe('retry callback', () => {
     expect(sleeps).toEqual([])
   })
 
+  test('R1: a GET 429 on a call flagged retryOn429 false ends the call', async () => {
+    const err = statusError(429)
+    const { result, sleeps } = await decide(err, {
+      call: ctx({ retryOn429: false }),
+    })
+    expect(result).toBe(err)
+    expect(sleeps).toEqual([])
+  })
+
+  test('R9: a call flagged retryOn429 true retries a GET 429', async () => {
+    const { result } = await decide(statusError(429), {
+      call: ctx({ retryOn429: true }),
+    })
+    expect(result).toBeNull()
+  })
+
   test('never retries a POST', async () => {
     const err = statusError(429)
     const { result } = await decide(err, { method: 'POST' })

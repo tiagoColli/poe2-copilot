@@ -24,6 +24,7 @@ const sources = {
   fast: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }] },
   ninja: { rules: [{ hits: 1, periodS: 2, restrictS: 0 }] },
   tight: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }], maxWaitMs: 2000 },
+  stop: { rules: [{ hits: 100, periodS: 1, restrictS: 0 }], retryOn429: false },
   pair: { rules: [{ hits: 2, periodS: 8, restrictS: 0 }] },
   pinned: {
     rules: [{ hits: 1, periodS: 2, restrictS: 0 }],
@@ -484,6 +485,112 @@ describe('429 and Retry-After', () => {
     reply('/a', 503)
     reply('/a', 200)
     const response = await ok(client.get('fast', `${ORIGIN}/a`), 500)
+    expect(response.statusCode).toBe(200)
+    expect(seen.map(s => s.at)).toEqual([0, 500])
+  })
+})
+
+describe('a source with retryOn429 false', () => {
+  const RULES = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-policy': 'p' }
+
+  function stopped(error: unknown) {
+    expect(error).toBeInstanceOf(RateLimitWaitError)
+    return error as RateLimitWaitError
+  }
+
+  test('R1: a GET 429 throws RateLimitWaitError with the Retry-After wait, sent once', async () => {
+    reply('/a', 429, { 'retry-after': '5' })
+    const error = stopped(await failure(client.get('stop', `${ORIGIN}/a`)))
+    expect(error).toMatchObject({
+      reason: '429',
+      neededMs: 5000,
+      source: 'stop',
+    })
+    expect(seen).toHaveLength(1)
+  })
+
+  test('R2: a POST 429 throws the same error', async () => {
+    reply('/a', 429, { 'retry-after': '5' }, { method: 'POST' })
+    const error = stopped(
+      await failure(
+        client.request('stop', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+      ),
+    )
+    expect(error).toMatchObject({ reason: '429', neededMs: 5000 })
+  })
+
+  test('R3: a 429 without Retry-After blocks 60 s', async () => {
+    reply('/a', 429)
+    const error = stopped(await failure(client.get('stop', `${ORIGIN}/a`)))
+    expect(error.neededMs).toBe(60000)
+    expect(seen).toHaveLength(1)
+  })
+
+  test('R4: the longer of Retry-After and the -State restriction wins, with the policy', async () => {
+    reply('/a', 429, {
+      ...RULES,
+      'retry-after': '30',
+      'x-rate-limit-ip': '5:6:120',
+      'x-rate-limit-ip-state': '6:6:120',
+    })
+    const error = stopped(await failure(client.get('stop', `${ORIGIN}/a`)))
+    expect(error).toMatchObject({ neededMs: 120000, policy: 'p' })
+  })
+
+  test('R4b: without X-Rate-Limit-Rules the rate-limit headers are ignored', async () => {
+    reply('/a', 429, {
+      'retry-after': '30',
+      'x-rate-limit-policy': 'p',
+      'x-rate-limit-ip': '5:6:120',
+      'x-rate-limit-ip-state': '6:6:120',
+    })
+    const error = stopped(await failure(client.get('stop', `${ORIGIN}/a`)))
+    expect(error.neededMs).toBe(30000)
+    expect(error.policy).toBeUndefined()
+  })
+
+  test('R5: a wait over the max wait is reported at once, with no sleep', async () => {
+    reply('/a', 429, { 'retry-after': '120' })
+    const error = stopped(await failure(client.get('stop', `${ORIGIN}/a`)))
+    expect(error).toMatchObject({ neededMs: 120000, maxWaitMs: 30000 })
+    expect(Date.now()).toBe(0)
+  })
+
+  test('R6: the next GET after a short block sleeps it out, then sends', async () => {
+    reply('/a', 429, { 'retry-after': '5' })
+    reply('/b', 200)
+    await failure(client.get('stop', `${ORIGIN}/a`))
+    await ok(client.get('stop', `${ORIGIN}/b`), 5000)
+    expect(seen.map(s => s.at)).toEqual([0, 5000])
+  })
+
+  test('R7: the next GET after a longer block fails with reason wait and sends nothing', async () => {
+    reply('/a', 429, { 'retry-after': '60' })
+    await failure(client.get('stop', `${ORIGIN}/a`))
+    const error = stopped(await failure(client.get('stop', `${ORIGIN}/b`)))
+    expect(error.reason).toBe('wait')
+    expect(seen).toHaveLength(1)
+  })
+
+  test('R8: a source without the setting still retries a GET 429', async () => {
+    reply('/a', 429, { 'retry-after': '1' })
+    reply('/a', 200)
+    const response = await ok(client.get('fast', `${ORIGIN}/a`), 1000)
+    expect(response.statusCode).toBe(200)
+  })
+
+  test('R9: a source without the setting gives HttpStatusError for a POST 429', async () => {
+    reply('/a', 429, { 'retry-after': '1' }, { method: 'POST' })
+    const error = await failure(
+      client.request('fast', `${ORIGIN}/a`, { method: 'POST', body: '{}' }),
+    )
+    expect(error).toBeInstanceOf(HttpStatusError)
+  })
+
+  test('R10: a 503 is still retried with backoff', async () => {
+    reply('/a', 503)
+    reply('/a', 200)
+    const response = await ok(client.get('stop', `${ORIGIN}/a`), 500)
     expect(response.statusCode).toBe(200)
     expect(seen.map(s => s.at)).toEqual([0, 500])
   })

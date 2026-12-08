@@ -23,6 +23,8 @@ export type CallContext = {
   maxWaitMs: number
   waitedMs: number
   attempt: number
+  /** `false`: a 429 is not retried. Unset or `true`: a safe method retries. */
+  retryOn429?: boolean
   signal?: AbortSignal
   log: (level: LogLevel, fields: Record<string, unknown>) => void
 }

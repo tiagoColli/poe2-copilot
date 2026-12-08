@@ -1,4 +1,9 @@
-import { createHttpClient, createLogger, type HttpClient } from '@poe2/core'
+import {
+  createHttpClient,
+  createLogger,
+  RateLimitWaitError,
+  type HttpClient,
+} from '@poe2/core'
 import { MockAgent } from 'undici'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { adapters } from './adapters.ts'
@@ -19,6 +24,7 @@ describe('trade2 adapter', () => {
       trade2: {
         origin: 'https://www.pathofexile.com',
         rules: [{ hits: 1, periodS: 5, restrictS: 0 }],
+        retryOn429: false,
         cacheTtlMs: 300_000,
       },
     })
@@ -100,6 +106,21 @@ describe('trade2 leagues through the real client', () => {
 
   afterEach(async () => {
     await agent.close()
+  })
+
+  test('a 429 on trade2 leagues is sent once and throws RateLimitWaitError', async () => {
+    agent
+      .get('https://www.pathofexile.com')
+      .intercept({ path: URL_PATH, method: 'GET' })
+      .reply(429, '', { headers: { 'retry-after': '5' } })
+    const error = await fetchSource(http, trade2, 'leagues', {}).catch(
+      (e: unknown) => e,
+    )
+    expect(error).toBeInstanceOf(RateLimitWaitError)
+    expect(error).toMatchObject({ reason: '429' })
+    expect((error as RateLimitWaitError).neededMs).toBeGreaterThan(3000)
+    expect((error as RateLimitWaitError).neededMs).toBeLessThanOrEqual(5000)
+    agent.assertNoPendingInterceptors()
   })
 
   test.each([
