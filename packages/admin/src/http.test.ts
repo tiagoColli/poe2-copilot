@@ -1,28 +1,74 @@
-import { createServer, type Server } from 'node:http'
+import {
+  createServer,
+  request,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createLogger } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
 import { PasteInputError, PasteRefusedError } from '@poe2/jobs'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { handleAdmin, MAX_PATCH_NOTE_REQUEST_BYTES } from './http.ts'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+  type Mock,
+} from 'vitest'
+import type { FormEntry } from './forms.ts'
+import {
+  handleAdmin,
+  MAX_ADMIN_BODY_BYTES,
+  MAX_PATCH_NOTE_REQUEST_BYTES,
+} from './http.ts'
 import type { AdminRefusal } from './refusals.ts'
-import type { AdminService } from './service.ts'
+import type {
+  AdminHealth,
+  AdminJob,
+  AdminService,
+  AdminStart,
+} from './service.ts'
 
 const RUN_ID = '01a2538b-ef26-7c0e-aa6e-197ce31b44ba'
 const started = { runId: RUN_ID, jobId: 'j', started: true }
+const NOW = new Date('2026-12-07T12:00:00Z')
 
-function fakeService(): {
-  [K in keyof AdminService]: ReturnType<typeof vi.fn>
-} {
+const healthReply: AdminHealth = {
+  now: NOW,
+  database: 'localhost:5432/test',
+  scheduler: { alive: true, lastHeartbeat: NOW },
+  rawStore: { root: '/raw', files: 0, bytes: 0, alarmBytes: 1, over: false },
+  jobs: [],
+}
+const jobReply = {
+  name: 'set-game-version',
+  form: 'game-version',
+} as AdminJob
+const formReply: FormEntry = {
+  id: 'game-version',
+  title: 'Game version date',
+  job: 'set-game-version',
+  route: 'POST /api/admin/jobs/set-game-version/start',
+  input: {},
+}
+type RunStatus = NonNullable<Awaited<ReturnType<AdminService['run']>>>
+type RunRow = Awaited<ReturnType<AdminService['runs']>>[number]
+
+type FakeService = { [K in keyof AdminService]: Mock<AdminService[K]> }
+
+function fakeService(): FakeService {
   return {
-    health: vi.fn(() => Promise.resolve({ ok: 'health' })),
-    runs: vi.fn(() => Promise.resolve([])),
-    run: vi.fn(() => Promise.resolve(undefined)),
-    jobs: vi.fn(() => []),
-    start: vi.fn(() => Promise.resolve(started)),
-    forms: vi.fn(() => []),
-    addPatchNote: vi.fn(() =>
-      Promise.resolve({ ...started, rawHash: 'f'.repeat(64) }),
+    health: vi.fn<AdminService['health']>(() => Promise.resolve(healthReply)),
+    runs: vi.fn<AdminService['runs']>(() => Promise.resolve([])),
+    run: vi.fn<AdminService['run']>(() => Promise.resolve(undefined)),
+    jobs: vi.fn<AdminService['jobs']>(() => [jobReply]),
+    start: vi.fn<AdminService['start']>(() => Promise.resolve(started)),
+    forms: vi.fn<AdminService['forms']>(() => [formReply]),
+    addPatchNote: vi.fn<AdminService['addPatchNote']>(() =>
+      Promise.resolve<AdminStart>({ ...started, rawHash: 'f'.repeat(64) }),
     ),
   }
 }
@@ -38,7 +84,7 @@ beforeEach(async () => {
   logs = capture()
   fallthrough = false
   const handle = handleAdmin(
-    service as unknown as AdminService,
+    service,
     createLogger({ level: 'info', nodeEnv: 'test', secrets: {} }, logs.stream),
   )
   server = createServer((req, res) => {
@@ -77,7 +123,44 @@ describe('handleAdmin', () => {
   test("T1: GET /api/admin/health answers 200 with the service's health", async () => {
     const res = await fetch(`${base}/api/admin/health`)
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: 'health' })
+    expect(await res.json()).toEqual(JSON.parse(JSON.stringify(healthReply)))
+  })
+
+  test('GET runs passes the parsed filters to the service and answers its rows', async () => {
+    const row = { id: RUN_ID, job: 'noop' } as RunRow
+    service.runs.mockResolvedValueOnce([row])
+    const res = await fetch(
+      `${base}/api/admin/runs?job=noop&trigger=admin&limit=5&from=2026-12-01&to=2026-12-02`,
+    )
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual([row])
+    expect(service.runs).toHaveBeenCalledWith(
+      expect.objectContaining({
+        job: 'noop',
+        trigger: 'admin',
+        limit: 5,
+        from: new Date('2026-12-01T00:00:00Z'),
+        to: new Date('2026-12-02T00:00:00Z'),
+      }),
+    )
+  })
+
+  test('GET runs/:id answers the run the service found', async () => {
+    const found = { run: { id: RUN_ID }, events: [] } as unknown as RunStatus
+    service.run.mockResolvedValueOnce(found)
+    const res = await fetch(`${base}/api/admin/runs/${RUN_ID}`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual(found)
+    expect(service.run).toHaveBeenCalledWith(RUN_ID)
+  })
+
+  test('GET jobs and GET forms answer the service lists', async () => {
+    const jobsRes = await fetch(`${base}/api/admin/jobs`)
+    expect(jobsRes.status).toBe(200)
+    expect(await jobsRes.json()).toEqual([jobReply])
+    const formsRes = await fetch(`${base}/api/admin/forms`)
+    expect(formsRes.status).toBe(200)
+    expect(await formsRes.json()).toEqual([formReply])
   })
 
   test('T2: a wrong method is 405 with Allow', async () => {
@@ -106,12 +189,19 @@ describe('handleAdmin', () => {
     expect(await res.json()).toEqual({ error: 'invalid_json' })
   })
 
-  test.each(['[]', '{"params":3}'])(
-    'T6: body %s is 400 invalid_input',
-    async body => {
+  test.each([
+    ['[]', ''],
+    ['{"params":3}', 'params'],
+    ['{"param":{}}', ''],
+  ])(
+    'T6: body %s is 400 invalid_input with field issues',
+    async (body, field) => {
       const res = await post('/api/admin/jobs/x/start', body)
       expect(res.status).toBe(400)
-      expect(await res.json()).toMatchObject({ error: 'invalid_input' })
+      expect(await res.json()).toEqual({
+        error: 'invalid_input',
+        issues: [{ field, message: expect.any(String) as unknown }],
+      })
       expect(service.start).not.toHaveBeenCalled()
     },
   )
@@ -141,7 +231,7 @@ describe('handleAdmin', () => {
       expect(body).toMatchObject({ error: kind, message: `no: ${kind}` })
       if (kind === 'invalid_params') {
         expect(body).toMatchObject({
-          issues: [{ path: ['label'], message: 'Required' }],
+          issues: [{ field: 'label', message: 'Required' }],
         })
       }
     },
@@ -198,18 +288,72 @@ describe('handleAdmin', () => {
   })
 
   test('T12: control characters in a run are escaped by JSON', async () => {
-    service.run.mockResolvedValueOnce({ run: { error: 'x\u001b[31m' } })
+    service.run.mockResolvedValueOnce({
+      run: { error: 'x\u001b[31m' },
+    } as unknown as RunStatus)
     const res = await fetch(`${base}/api/admin/runs/${RUN_ID}`)
     expect(res.status).toBe(200)
     expect(await res.text()).toContain('\\u001b')
   })
 
-  test('T13: a start with an empty body gives the service no params', async () => {
+  test('T13: a start with an empty JSON body gives the service no params', async () => {
+    const res = await post('/api/admin/jobs/set-game-version/start', '')
+    expect(res.status).toBe(202)
+    expect(service.start).toHaveBeenCalledWith('set-game-version', undefined)
+  })
+
+  test('a POST with no Content-Type is 415, even with an empty body', async () => {
     const res = await fetch(`${base}/api/admin/jobs/set-game-version/start`, {
       method: 'POST',
     })
-    expect(res.status).toBe(202)
-    expect(service.start).toHaveBeenCalledWith('set-game-version', undefined)
+    expect(res.status).toBe(415)
+    expect(service.start).not.toHaveBeenCalled()
+  })
+
+  test('a declared Content-Length over the cap is 413 before the body is sent', async () => {
+    const status = await new Promise<number>((resolve, reject) => {
+      const req = request(`${base}/api/admin/jobs/x/start`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': String(MAX_ADMIN_BODY_BYTES + 1),
+        },
+      })
+      req.on('response', res => {
+        res.resume()
+        resolve(res.statusCode ?? 0)
+        req.destroy()
+      })
+      req.on('error', reject)
+      req.flushHeaders()
+    })
+    expect(status).toBe(413)
+    expect(service.start).not.toHaveBeenCalled()
+  }, 2000)
+
+  test('a method named like an object property is 405, not a handler', async () => {
+    const handle = handleAdmin(
+      service,
+      createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
+    )
+    const sent: { status?: number } = {}
+    const res = {
+      headersSent: false,
+      writeHead(status: number) {
+        sent.status = status
+        return this
+      },
+      end() {
+        return this
+      },
+    } as unknown as ServerResponse
+    const req = {
+      url: '/api/admin/health',
+      method: 'constructor',
+      headers: {},
+    } as unknown as IncomingMessage
+    await handle(req, res)
+    expect(sent.status).toBe(405)
   })
 
   test('T14: a start the service answers started false is 202 with the existing run', async () => {
@@ -229,10 +373,34 @@ describe('handleAdmin', () => {
       error: 'invalid_input',
       issues: [{ field: 'title', message: 'is required' }],
     })
+    const wrongFormat = await post(
+      '/api/admin/forms/patch-note',
+      JSON.stringify({ ...JSON.parse(note('x')), format: 'pdf' }),
+    )
+    expect(wrongFormat.status).toBe(400)
+    expect(await wrongFormat.json()).toEqual({
+      error: 'invalid_input',
+      issues: [{ field: 'format', message: expect.any(String) as unknown }],
+    })
     service.addPatchNote.mockRejectedValueOnce(new PasteRefusedError('x'))
     const refused = await post('/api/admin/forms/patch-note', note('x'))
     expect(refused.status).toBe(409)
     expect(await refused.json()).toMatchObject({ error: 'paste_refused' })
+  })
+
+  test('a refused patch-note start keeps the stored raw hash', async () => {
+    service.addPatchNote.mockResolvedValueOnce({
+      refused: 'queue_missing',
+      message: 'restart the worker',
+      rawHash: 'f'.repeat(64),
+    })
+    const res = await post('/api/admin/forms/patch-note', note('x'))
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({
+      error: 'queue_missing',
+      message: 'restart the worker',
+      rawHash: 'f'.repeat(64),
+    })
   })
 
   test('GET runs with a bad query is 400 with the issues', async () => {

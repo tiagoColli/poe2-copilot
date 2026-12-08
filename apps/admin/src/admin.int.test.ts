@@ -96,7 +96,7 @@ const env = (overrides: Record<string, string> = {}) => ({
 
 async function admin(
   overrides: Record<string, string> = {},
-): Promise<{ port: number; logs: Capture }> {
+): Promise<{ port: number; host: string; logs: Capture }> {
   const logs = capture()
   const errors: string[] = []
   const result = await startAdmin({
@@ -109,7 +109,7 @@ async function admin(
   if (result.code !== 0)
     throw new Error(`admin did not start: ${errors.join('\n')}`)
   opened.push(result)
-  return { port: result.port, logs }
+  return { port: result.port, host: result.host, logs }
 }
 
 type Reply = { status: number; body: string }
@@ -272,8 +272,20 @@ describe('admin server', () => {
     ).toBe(404)
   })
 
+  test('E3: a request that expects 100-continue goes through the same Host check', async () => {
+    const { port } = await admin()
+    const expectContinue = (host: string) =>
+      call(port, 'POST', '/api/admin/jobs/nope/start', {
+        body: '{}',
+        headers: { Expect: '100-continue', Host: host },
+      })
+    expect((await expectContinue('evil.com')).status).toBe(403)
+    expect((await expectContinue(`127.0.0.1:${String(port)}`)).status).toBe(404)
+  })
+
   test('E4: the admin server listens on 127.0.0.1 even with HOSTED=true', async () => {
-    const { port, logs } = await admin({ HOSTED: 'true' })
+    const { port, host, logs } = await admin({ HOSTED: 'true' })
+    expect(host).toBe('127.0.0.1')
     expect(logs.lines()).toContainEqual(
       expect.objectContaining({
         msg: 'admin started',

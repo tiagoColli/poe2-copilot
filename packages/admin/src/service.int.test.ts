@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,9 +7,11 @@ import {
   createDb,
   createRawStore,
   docs,
+  ingestEvents,
   ingestRuns,
   installJobSchema,
   migrateDatabase,
+  rawObjects,
   type DbHandle,
 } from '@poe2/db'
 import { createScratchDatabase, type ScratchDatabase } from '@poe2/db/testing'
@@ -188,6 +190,11 @@ function newThread(): number {
   return id
 }
 
+async function storedRaw(body: string) {
+  const hash = createHash('sha256').update(body, 'utf8').digest('hex')
+  return db.select().from(rawObjects).where(eq(rawObjects.hash, hash))
+}
+
 async function feedNote(threadId: number) {
   await db.insert(docs).values({
     kind: 'patch_note',
@@ -214,8 +221,12 @@ describe('admin service', () => {
     for (const job of jobs.list()) {
       expect(health.jobs.some(found => found.job === job.name)).toBe(true)
     }
-    expect(health.rawStore).toMatchObject({ root: rawRoot })
-    expect(health.rawStore.files).toEqual(expect.any(Number))
+    expect(health.rawStore).toMatchObject({
+      root: rawRoot,
+      files: 0,
+      bytes: 0,
+      over: false,
+    })
     expect(health.scheduler.alive).toBe(false)
     expect(health.database).toBe('localhost:5432/test')
   })
@@ -322,9 +333,14 @@ describe('admin service', () => {
     const thread = newThread()
     await feedNote(thread)
     const svc = service()
-    await expect(svc.addPatchNote(patchNote(thread))).rejects.toBeInstanceOf(
+    const request = {
+      ...patchNote(thread),
+      body: `<p>v7 ${String(thread)}</p>`,
+    }
+    await expect(svc.addPatchNote(request)).rejects.toBeInstanceOf(
       PasteRefusedError,
     )
+    expect(await storedRaw(request.body)).toEqual([])
     const runs = await db
       .select()
       .from(ingestRuns)
@@ -357,14 +373,51 @@ describe('admin service', () => {
   test('V9: with no queue registered the start is queue_missing and the raw object stays', async () => {
     await admin.deleteQueue('patch-notes-paste')
     try {
-      const result = await service().addPatchNote(patchNote(newThread()))
-      expect(result).toMatchObject({ refused: 'queue_missing' })
+      const thread = newThread()
+      const request = {
+        ...patchNote(thread),
+        body: `<p>v9 ${String(thread)}</p>`,
+      }
+      const result = await service().addPatchNote(request)
+      const [stored] = await storedRaw(request.body)
+      expect(stored).toBeDefined()
+      expect(result).toMatchObject({
+        refused: 'queue_missing',
+        rawHash: stored?.hash,
+      })
     } finally {
       await admin.createQueue('patch-notes-paste')
     }
   })
 
-  test('V10: run(id) returns the run with counts, events and children', async () => {
+  test('V10: run(id) returns the run with its counts and its newest 500 events', async () => {
+    const id = randomUUID()
+    await insertRun({ id, fetched: 7, upserted: 5, skipped: 1, deleted: 1 })
+    const start = Date.parse('2026-12-01T00:00:00Z')
+    await db.insert(ingestEvents).values(
+      Array.from({ length: 501 }, (_, i) => ({
+        runId: id,
+        time: new Date(start + i * 1000),
+        level: 'info' as const,
+        step: 'fetch',
+        message: `event ${String(i)}`,
+      })),
+    )
+    const view = await service().run(id)
+    expect(view?.run).toMatchObject({
+      id,
+      fetched: 7,
+      upserted: 5,
+      skipped: 1,
+      deleted: 1,
+    })
+    expect(view?.events).toHaveLength(500)
+    expect(view?.events[0]).toMatchObject({ message: 'event 1' })
+    expect(view?.events.at(-1)).toMatchObject({ message: 'event 500' })
+    expect(view?.eventCount).toBe(501)
+  })
+
+  test('V10: a queued run waits for the worker and has no children', async () => {
     const svc = service()
     const started = await svc.start('set-game-version', {
       label: '0.5.0',

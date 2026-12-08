@@ -43,7 +43,7 @@ export type AdminHealth = {
 
 export type AdminJob = JobInfo & { form: string | null }
 
-export type AdminStart = (StartResult & { rawHash?: string }) | AdminRefusal
+export type AdminStart = (StartResult | AdminRefusal) & { rawHash?: string }
 
 export type AdminService = {
   health(): Promise<AdminHealth>
@@ -93,7 +93,7 @@ export function createAdminService({
       const [runs, schedules, scheduler, usage] = await Promise.all([
         runHealth(db, { now: at }),
         registeredSchedules(db, { bossSchema }),
-        schedulerState(db, { bossSchema, now: at }),
+        schedulerState(db, { bossSchema }),
         rawStoreUsage(db),
       ])
       return {
@@ -145,7 +145,7 @@ export function createAdminService({
         pasteJobData(checked, rawHash),
         by,
       )
-      return 'refused' in started ? started : { ...started, rawHash }
+      return { ...started, rawHash }
     },
   }
 }

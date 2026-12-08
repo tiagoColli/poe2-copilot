@@ -23,6 +23,8 @@ import {
   parseConfig,
   resolveRawStoreRoot,
   scrubEnvSecrets,
+  scrubSecrets,
+  type Logger,
 } from '@poe2/core'
 import { createDb, createRawStore, JOB_SCHEMA, type DbHandle } from '@poe2/db'
 import {
@@ -38,10 +40,15 @@ import {
   localhostHostValidation,
   localhostOriginValidation,
 } from '@modelcontextprotocol/node'
+import { closeAll, closeWithin } from './closing.ts'
 
 /** The admin API is local only: it never binds another address. */
 export const ADMIN_HOST = '127.0.0.1'
 const CONNECT_TIMEOUT_MS = 5000
+const STATEMENT_TIMEOUT_MS = 15_000
+const DB_CLOSE_TIMEOUT_MS = 5000
+
+type AdminDb = Pick<DbHandle, 'db' | 'pool' | 'close'>
 
 export type StartAdminOptions = {
   env: Record<string, string | undefined>
@@ -50,18 +57,36 @@ export type StartAdminOptions = {
   stderr?: (message: string) => void
   jobs?: JobList
   bossSchema?: string
-  openDb?: (url: string) => Pick<DbHandle, 'db' | 'pool' | 'close'>
+  openDb?: (url: string, logger: Logger) => AdminDb
   createControl?: (options: JobControlOptions) => JobControl
+  dbCloseTimeoutMs?: number
 }
 
 export type StartAdminResult =
-  { code: 1 } | { code: 0; port: number; close: () => Promise<void> }
+  | { code: 1 }
+  | { code: 0; port: number; host: string; close: () => Promise<void> }
 
 /** `host:port/name` of a postgres URL, with no user or password. */
 export function databaseName(url: string): string {
   const parsed = URL.parse(url)
   if (parsed === null) return 'unknown'
   return `${parsed.host}${decodeURIComponent(parsed.pathname)}`
+}
+
+/** The admin's pool: bounded queries, and pool errors logged without the URL's secrets. */
+export function openAdminDb(url: string, logger: Logger): DbHandle {
+  const scrub = scrubSecrets([url])
+  return createDb(url, {
+    connectTimeoutMs: CONNECT_TIMEOUT_MS,
+    statementTimeoutMs: STATEMENT_TIMEOUT_MS,
+    onError: error => {
+      const message = error.message || error.name
+      logger.error(
+        { errorName: error.name, error: scrub ? scrub(message) : message },
+        'database pool error',
+      )
+    },
+  })
 }
 
 function listen(server: Server, port: number): Promise<void> {
@@ -100,21 +125,30 @@ function stackOf(error: unknown): string {
   return error instanceof Error ? (error.stack ?? error.message) : String(error)
 }
 
-function createAdminServer(
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res
+    .writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
+    .end(JSON.stringify(body))
+}
+
+export function createAdminServer(
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<boolean>,
+  logger: Logger,
 ): Server {
   const validHost = localhostHostValidation()
   const validOrigin = localhostOriginValidation()
   const admitted = (req: IncomingMessage, res: ServerResponse) =>
     validHost(req, res) && validOrigin(req, res)
   const serve = (req: IncomingMessage, res: ServerResponse) => {
-    void handle(req, res).then(handled => {
-      if (!handled) {
-        res
-          .writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' })
-          .end(JSON.stringify({ error: 'not_found' }))
-      }
-    })
+    handle(req, res)
+      .then(handled => {
+        if (!handled) sendJson(res, 404, { error: 'not_found' })
+      })
+      .catch((err: unknown) => {
+        logger.error({ err }, 'admin request failed')
+        if (res.headersSent) res.destroy()
+        else sendJson(res, 500, { error: 'internal' })
+      })
   }
   const server = createServer((req, res) => {
     if (admitted(req, res)) serve(req, res)
@@ -138,15 +172,21 @@ export async function startAdmin({
   stderr = console.error,
   jobs = shippedJobs,
   bossSchema = JOB_SCHEMA,
-  openDb = url => createDb(url, { connectTimeoutMs: CONNECT_TIMEOUT_MS }),
+  openDb = openAdminDb,
   createControl = createJobControl,
+  dbCloseTimeoutMs = DB_CLOSE_TIMEOUT_MS,
 }: StartAdminOptions): Promise<StartAdminResult> {
-  let handle: Pick<DbHandle, 'db' | 'pool' | 'close'> | undefined
+  let handle: AdminDb | undefined
   let control: JobControl | undefined
-  const cleanup = async () => {
-    await control?.close()
-    await handle?.close()
-  }
+  let logger: Logger | undefined
+  const cleanup = () =>
+    closeAll([
+      () => control?.close() ?? Promise.resolve(),
+      () =>
+        handle === undefined
+          ? Promise.resolve()
+          : closeWithin(handle.close, dbCloseTimeoutMs, logger),
+    ])
   try {
     loadEnvFile(env, root ?? null)
     const config = parseConfig(adminConfigSchema, env)
@@ -155,11 +195,11 @@ export async function startAdmin({
     }
     const database = databaseName(config.DATABASE_URL)
     const settings = loggerSettings(config)
-    const logger = createLogger(settings, destination)
+    logger = createLogger(settings, destination)
     const rawRoot = resolveRawStoreRoot(config.RAW_STORE_PATH, {
       repoRoot: root,
     })
-    handle = openDb(config.DATABASE_URL)
+    handle = openDb(config.DATABASE_URL, logger)
     let ready: boolean
     try {
       const { rows } = await handle.pool.query<{ ready: boolean }>(
@@ -174,7 +214,7 @@ export async function startAdmin({
           `cannot reach the database at ${database}: ${messageOf(error)}`,
         ),
       )
-      await cleanup()
+      await cleanup().catch(() => undefined)
       return { code: 1 }
     }
     if (!ready) {
@@ -207,29 +247,24 @@ export async function startAdmin({
       by: startedBy(env),
       nextRun: createSchedulePreview(),
     })
-    const server = createAdminServer(handleAdmin(service, logger))
+    const server = createAdminServer(handleAdmin(service, logger), logger)
     try {
       await listen(server, config.ADMIN_PORT)
     } catch (error) {
       if (!isAddressInUse(error)) throw error
       stderr(`ADMIN_PORT ${String(config.ADMIN_PORT)} is already in use`)
-      await cleanup()
+      await cleanup().catch(() => undefined)
       return { code: 1 }
     }
-    const { port } = server.address() as AddressInfo
-    const opened = { control, handle }
+    const { port, address: host } = server.address() as AddressInfo
     let closing: Promise<void> | undefined
     const close = () =>
-      (closing ??= (async () => {
-        await closeServer(server)
-        await opened.control.close()
-        await opened.handle.close()
-      })())
+      (closing ??= closeAll([() => closeServer(server), cleanup]))
     logger.info(
-      { url: `http://${ADMIN_HOST}:${String(port)}`, database, rawRoot },
+      { url: `http://${host}:${String(port)}`, database, rawRoot },
       'admin started',
     )
-    return { code: 0, port, close }
+    return { code: 0, port, host, close }
   } catch (error) {
     await cleanup().catch(() => undefined)
     stderr(

@@ -52,22 +52,29 @@ async function readBody(
   return size > limit ? undefined : Buffer.concat(chunks)
 }
 
+function tooLarge(limit: number): Reply {
+  return { status: 413, body: { error: 'payload_too_large', limit } }
+}
+
+/**
+ * A JSON body, required to say `application/json` even when empty: a request
+ * that says nothing could come from another origin without a preflight.
+ */
 async function readJson(
   req: IncomingMessage,
   limit: number,
 ): Promise<{ input: unknown } | Reply> {
   const type = req.headers['content-type']
-  if (type !== undefined && !isJsonType(type)) {
+  if (type === undefined || !isJsonType(type)) {
     return { status: 415, body: { error: 'unsupported_media_type' } }
+  }
+  if (Number(req.headers['content-length']) > limit) {
+    req.resume()
+    return tooLarge(limit)
   }
   const body = await readBody(req, limit)
-  if (body === undefined) {
-    return { status: 413, body: { error: 'payload_too_large', limit } }
-  }
+  if (body === undefined) return tooLarge(limit)
   if (body.length === 0) return { input: {} }
-  if (type === undefined) {
-    return { status: 415, body: { error: 'unsupported_media_type' } }
-  }
   try {
     return { input: JSON.parse(body.toString('utf8')) as unknown }
   } catch {
@@ -75,33 +82,32 @@ async function readJson(
   }
 }
 
+type ZodIssue = { path: readonly PropertyKey[]; message: string }
+
+function fieldIssues(issues: readonly ZodIssue[]) {
+  return issues.map(issue => ({
+    field: issue.path.map(String).join('.'),
+    message: issue.message,
+  }))
+}
+
 function invalidInput(error: z.ZodError): Reply {
   return {
     status: 400,
-    body: {
-      error: 'invalid_input',
-      issues: error.issues.map(issue => ({
-        path: issue.path.map(String),
-        message: issue.message,
-      })),
-    },
+    body: { error: 'invalid_input', issues: fieldIssues(error.issues) },
   }
 }
 
-function refused(refusal: AdminRefusal): Reply {
+function refused(refusal: AdminRefusal & { rawHash?: string }): Reply {
   return {
     status: refusalStatus(refusal.refused),
     body: {
       error: refusal.refused,
       message: refusal.message,
+      ...(refusal.rawHash === undefined ? {} : { rawHash: refusal.rawHash }),
       ...(refusal.issues === undefined
         ? {}
-        : {
-            issues: refusal.issues.map(issue => ({
-              path: issue.path.map(String),
-              message: issue.message,
-            })),
-          }),
+        : { issues: fieldIssues(refusal.issues) }),
     },
   }
 }
@@ -171,10 +177,7 @@ function routes(service: AdminService): Route[] {
           const parsed = patchNoteRequest.safeParse(read.input)
           if (!parsed.success) return invalidInput(parsed.error)
           if (Buffer.byteLength(parsed.data.body, 'utf8') > MAX_PASTE_BYTES) {
-            return {
-              status: 413,
-              body: { error: 'payload_too_large', limit: MAX_PASTE_BYTES },
-            }
+            return tooLarge(MAX_PASTE_BYTES)
           }
           try {
             const result = await service.addPatchNote(parsed.data)
@@ -260,7 +263,11 @@ export function handleAdmin(
         sendJson(res, { status: 404, body: { error: 'not_found' } })
         return true
       }
-      const handler = found.route.methods[req.method ?? 'GET']
+      const method = req.method ?? 'GET'
+      const { methods } = found.route
+      const handler = Object.hasOwn(methods, method)
+        ? methods[method]
+        : undefined
       if (handler === undefined) {
         sendJson(res, {
           status: 405,
