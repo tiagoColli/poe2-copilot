@@ -69,6 +69,23 @@ function canonicalVersion(label: string | undefined): string | undefined {
   }
 }
 
+function siteOf(meta: Record<string, unknown>): string | null {
+  return typeof meta['site'] === 'string' ? meta['site'] : null
+}
+
+function guideLinkFields(hit: DocHit) {
+  const site = siteOf(hit.meta)
+  return {
+    meta: hit.meta,
+    site,
+    addedAt: hit.fetchedAt.toISOString(),
+    use:
+      site === null
+        ? 'A guide to read; we hold none of its text.'
+        : `A guide to read on ${site}; we hold none of its text.`,
+  }
+}
+
 function toResult(hit: DocHit) {
   const note = statusNote(hit.kind, hit.status)
   return {
@@ -85,14 +102,14 @@ function toResult(hit: DocHit) {
     source: hit.source,
     fetchedAt: hit.fetchedAt.toISOString(),
     ...(note !== undefined && { statusNote: note }),
-    ...(hit.kind === 'guide_link' && { meta: hit.meta }),
+    ...(hit.kind === 'guide_link' && guideLinkFields(hit)),
   }
 }
 
 export const kbSearch = defineTool({
   name: 'kb_search',
   description:
-    'Searches the knowledge base (patch notes, notes, video summaries and guide links) by the words of the question. Any word matches, a phrase goes in double quotes, and word forms match only through stemming: no synonyms. Each result says where it comes from, its game version, whether that is the current one, and whether it was reviewed. Returns an empty list when nothing matches.',
+    'Searches the knowledge base (patch notes, notes, video summaries and guide links) by the words of the question. Any word matches, a phrase goes in double quotes, and word forms match only through stemming: no synonyms. Each result says where it comes from, its game version, whether that is the current one, and whether it was reviewed. A guide link is a guide to read: offer its link, never present it as our own knowledge. Returns an empty list when nothing matches.',
   input,
   handler: async (params, ctx) => {
     const db = requireDb(ctx)

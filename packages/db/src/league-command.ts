@@ -15,7 +15,8 @@ export const usage =
   '  <name> is the exact league name, e.g. "Forbidden Rites"\n' +
   '  <date> is YYYY-MM-DD (00:00 UTC) or an ISO timestamp with Z or an offset, e.g. 2026-09-04T20:00:00Z'
 
-function databaseOf(url: string | undefined): string {
+/** The database host and name of a URL, never its user or password. */
+export function databaseOf(url: string | undefined): string {
   const parsed = url === undefined ? null : URL.parse(url)
   return parsed === null ? 'unknown' : `${parsed.host}${parsed.pathname}`
 }

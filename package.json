@@ -19,6 +19,7 @@
     "game-version:set": "pnpm --filter @poe2/db game-version",
     "patch-note:add": "pnpm --filter @poe2/jobs patch-note:add",
     "league:set-start": "pnpm --filter @poe2/db league",
+    "guide-links:import": "pnpm --filter @poe2/db guide-links",
     "worker": "pnpm --filter @poe2/server worker",
     "job": "pnpm --filter @poe2/jobs job",
     "fixtures:record": "pnpm --filter @poe2/sources fixtures:record",

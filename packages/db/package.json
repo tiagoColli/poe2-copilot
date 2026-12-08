@@ -11,6 +11,7 @@
   "scripts": {
     "generate": "drizzle-kit generate",
     "game-version": "node src/game-version-cli.ts",
+    "guide-links": "node src/guide-links-cli.ts",
     "league": "node src/league-cli.ts",
     "migrate": "node src/migrate-cli.ts",
     "migrate:shared": "node src/migrate-shared-cli.ts"

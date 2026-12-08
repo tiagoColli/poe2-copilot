@@ -109,6 +109,12 @@ describe('statusNote', () => {
 describe('no vectors', () => {
   const packageJsons = ['../package.json', '../../db/package.json']
 
+  test('R4 the description says a guide link is a guide to read, never our own knowledge', () => {
+    expect(kbSearch.description).toContain(
+      'A guide link is a guide to read: offer its link, never present it as our own knowledge.',
+    )
+  })
+
   test('the tools and db packages depend on no vector or embedding library', () => {
     for (const path of packageJsons) {
       const manifest = JSON.parse(

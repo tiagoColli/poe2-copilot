@@ -277,6 +277,7 @@ describe('job tools', () => {
       'league_state',
       'economy_leagues',
       'kb_search',
+      'import_guide_links',
       'list_jobs',
       'run_job',
       'job_run_status',

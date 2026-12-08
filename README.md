@@ -192,7 +192,11 @@ error, a database error included, is still "Tool failed" with a request id.
   `fetchedAt`. `versionAge` is `current` for the newest game version we know,
   `older` for any before it and `unknown` for a document with no version.
   `statusNote` appears on a `stale` result and on an `unreviewed` one that is
-  not a patch note, and `meta` on a `guide_link`. Only the first 20 distinct
+  not a patch note. A `guide_link` also has `meta` (what we said about it:
+  class, ascendancy, skill, guide type, rank, relevance, risk, note), `site`
+  (its host, or `null`), `addedAt` (when the link was first added) and `use`
+  (`A guide to read on <site>; we hold none of its text.`): the agent offers
+  the link and never presents it as our own knowledge. Only the first 20 distinct
   words or phrases of a query are searched. A question nothing matches returns an
   empty list. An empty or over-long query, a `limit` outside 1–20 and a kind
   that does not exist are refused with the reason; so is a `gameVersion` that is
@@ -207,6 +211,19 @@ error, a database error included, is still "Tool failed" with a request id.
   our cache keeps an answer for 5 minutes, and within that window `fetchedAt`
   does not change. For the current league and its league day, use
   `league_state`.
+- The `import_guide_links` tool adds or updates guide links: a URL and what
+  the user said about it, never the guide's text. It needs `DATABASE_URL`.
+  Input: `{ links }`, 1–500 links, each with `url` (`https`, no user name or
+  password), `title` and `guideType` (`build`, `tier list`, `league start`,
+  `leveling`, `beginner`, `crafting`, `endgame`, `economy`, `mechanics`), and
+  optional `author`, `class`, `ascendancy`, `skill`, `gameVersion` (a stored
+  version), `rank`, `relevance` and `risk` (`high`, `medium`, `low`) and
+  `note` (280 characters). Every field is one line and capped; any other key
+  (a `summary`, a `status`) is refused, not dropped, and so are two links that
+  are the same link. It answers `{ inserted, updated, unchanged, status }`;
+  links added from chat are always stored `unreviewed`. It never fetches the
+  guide's site. How links are stored is in
+  [`packages/db/README.md`](packages/db/README.md#guide-links).
 - `list_jobs` lists the chat jobs with their params as JSON Schema;
   `run_job { job, params? }` starts one and answers `{ runId, started }` at
   once (`started: false` when the same job and input is already queued or
@@ -402,24 +419,47 @@ Adapter tests replay real responses recorded once. See
 
 ## Commands
 
-| Command                  | What it does                                                                            |
-| ------------------------ | --------------------------------------------------------------------------------------- |
-| `pnpm lint`              | ESLint, then Prettier check                                                             |
-| `pnpm typecheck`         | `tsc -b` over every package                                                             |
-| `pnpm test`              | Vitest unit tests across every package; no Docker needed                                |
-| `pnpm test:integration`  | `*.int.test.ts` files; needs the local database running                                 |
-| `pnpm db:generate`       | Writes a migration for schema changes (`packages/db`)                                   |
-| `pnpm db:migrate`        | Applies pending migrations to `DATABASE_URL`                                            |
-| `pnpm db:migrate:shared` | Applies pending migrations to the shared database, from a clean, up-to-date `main` only |
-| `pnpm db:reset`          | Deletes and recreates the local database (see below)                                    |
-| `pnpm worker`            | Starts the job worker (`packages/jobs`)                                                 |
-| `pnpm patch-note:add`    | Stores a PoE2 patch note from a file, with no request (`packages/jobs`, "Patch notes")  |
-| `pnpm job`               | Lists jobs, starts one on demand, shows a run (`packages/jobs`)                         |
-| `pnpm fixtures:record`   | Re-records the source fixtures with real requests (`packages/sources`)                  |
-| `pnpm backfill`          | Saves the history of the named leagues into the local raw store (see below)             |
-| `pnpm trade2:import`     | Imports the trade site's static data, optionally `--game-version` (`packages/jobs`)     |
-| `pnpm league:set-start`  | Sets a league's start date by hand (see Leagues)                                        |
-| `pnpm format`            | Prettier write                                                                          |
+| Command                   | What it does                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `pnpm lint`               | ESLint, then Prettier check                                                             |
+| `pnpm typecheck`          | `tsc -b` over every package                                                             |
+| `pnpm test`               | Vitest unit tests across every package; no Docker needed                                |
+| `pnpm test:integration`   | `*.int.test.ts` files; needs the local database running                                 |
+| `pnpm db:generate`        | Writes a migration for schema changes (`packages/db`)                                   |
+| `pnpm db:migrate`         | Applies pending migrations to `DATABASE_URL`                                            |
+| `pnpm db:migrate:shared`  | Applies pending migrations to the shared database, from a clean, up-to-date `main` only |
+| `pnpm db:reset`           | Deletes and recreates the local database (see below)                                    |
+| `pnpm worker`             | Starts the job worker (`packages/jobs`)                                                 |
+| `pnpm patch-note:add`     | Stores a PoE2 patch note from a file, with no request (`packages/jobs`, "Patch notes")  |
+| `pnpm job`                | Lists jobs, starts one on demand, shows a run (`packages/jobs`)                         |
+| `pnpm fixtures:record`    | Re-records the source fixtures with real requests (`packages/sources`)                  |
+| `pnpm backfill`           | Saves the history of the named leagues into the local raw store (see below)             |
+| `pnpm trade2:import`      | Imports the trade site's static data, optionally `--game-version` (`packages/jobs`)     |
+| `pnpm league:set-start`   | Sets a league's start date by hand (see Leagues)                                        |
+| `pnpm guide-links:import` | Stores a reviewed guide-link list file, with no request (see Guide links)               |
+| `pnpm format`             | Prettier write                                                                          |
+
+## Guide links
+
+A guide link is a URL to a guide we may read but never store or fetch, with
+what a person wrote about it. A list is a JSON file in the format of the
+`import_guide_links` tool's input (`{ "links": [...] }`), reviewed in a KB pull
+request before it is imported:
+
+```sh
+pnpm guide-links:import ../poe2-copilot-kb/notes/sources/creators/guide-links-0.5.5.json --reviewed
+pnpm guide-links:import <file> --check            # counts only, writes nothing
+```
+
+A relative path is read from the folder `pnpm` was run in. The file is at most
+1 MiB. A list with any problem is refused whole, one line per problem
+(`links[3].note: …`), and nothing is written. `--reviewed` stores new and
+changed links as reviewed and promotes unchanged unreviewed ones; without it
+they are stored unreviewed. `--check` runs the import in a transaction that is
+rolled back and logs `guide links checked` with the counts. The log line names
+the database (host and name). Nothing is deleted: a link left out of a later
+list stays. No request is made: `maxroll.gg` and `mobalytics.gg` are refused by
+the HTTP client for every source (see HTTP client).
 
 ## Local database
 
