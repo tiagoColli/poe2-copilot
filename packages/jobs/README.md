@@ -135,6 +135,10 @@ the run before the handler, with an `invalid _run metadata` event.
 `purge-run-events` (daily, 03:30 UTC) deletes events older than 30 days. Runs
 are kept.
 
+`purge-http-cache` (daily, 03:45 UTC) deletes expired `http_cache` rows; a row
+is otherwise deleted only when its own URL is read again. It keeps its run log,
+so it can be started on demand (`pnpm job run purge-http-cache`).
+
 The `retry` options are applied to the job's queue on every worker start. An
 option you remove goes back to its default.
 

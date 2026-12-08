@@ -305,6 +305,9 @@ const { body, fetchedAt } = await http.getCached('poe2db', url)
   has `createMemoryHttpCacheStore({ maxBytes })`, which keeps at most 64 MiB
   of bodies and headers in the process and drops the least recently used
   entries over that. Without a `cache` option, every call is `bypass`.
+- **Expired rows are purged daily.** A row is deleted when its own URL is
+  read after it expired, or by the `purge-http-cache` job (03:45 UTC), which
+  covers URLs nobody reads again.
 - **The server and the worker always have a store.** With `DATABASE_URL` it
   is Postgres; without it, the memory store, with the same TTLs. When the
   database cannot be used (down, not migrated, or slower than 500 ms) the
