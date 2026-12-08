@@ -64,9 +64,21 @@ describe('import_guide_links', () => {
     expect(description).toContain("never open or fetch the guide's site")
     expect(description).toContain('stored as not reviewed')
     expect(description).toContain('never guide text')
+    expect(description).toContain(
+      'Links already reviewed are left as they are and counted skipped',
+    )
   })
 
-  test('T8 the JSON schema builds: a links array of 1 to 500 strict links', () => {
+  test('T10 51 links are refused: a chat sends at most 50', async () => {
+    const links = Array.from({ length: 51 }, (_, i) => ({
+      ...link,
+      url: `${link.url}/${String(i)}`,
+    }))
+    const issues = issuesOf(await call({ links }))
+    expect(issues.map(issue => issue.path)).toEqual([['links']])
+  })
+
+  test('T8 the JSON schema builds: a links array of 1 to 50 strict links', () => {
     const schema = registry.get('import_guide_links')?.jsonSchema as {
       additionalProperties: boolean
       required: string[]
@@ -82,7 +94,7 @@ describe('import_guide_links', () => {
     expect(schema.required).toEqual(['links'])
     expect(schema.properties.links).toMatchObject({
       minItems: 1,
-      maxItems: 500,
+      maxItems: 50,
       items: { additionalProperties: false },
     })
     expect(schema.properties.links.items.required).toEqual([

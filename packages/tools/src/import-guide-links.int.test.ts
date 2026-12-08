@@ -1,6 +1,13 @@
 import net from 'node:net'
 import { createLogger, loadDatabaseConfig, loadEnvFile } from '@poe2/core'
-import { docs, GUIDE_LINK_SOURCE, setGameVersion, type Db } from '@poe2/db'
+import { parseGuideLinkList } from '@poe2/core'
+import {
+  docs,
+  GUIDE_LINK_SOURCE,
+  importGuideLinks,
+  setGameVersion,
+  type Db,
+} from '@poe2/db'
 import { createTestDb, withRollback } from '@poe2/db/testing'
 import { afterAll, describe, expect, test, vi } from 'vitest'
 import type { ToolContext } from './define.ts'
@@ -66,7 +73,13 @@ describe('import_guide_links', () => {
       const result = await call(tx, list)
       expect(result).toEqual({
         kind: 'ok',
-        value: { inserted: 2, updated: 0, unchanged: 0, status: 'unreviewed' },
+        value: {
+          inserted: 2,
+          updated: 0,
+          unchanged: 0,
+          skipped: 0,
+          status: 'unreviewed',
+        },
       })
       expect(await stored(tx)).toEqual([
         {
@@ -78,6 +91,34 @@ describe('import_guide_links', () => {
           status: 'unreviewed',
         },
       ])
+    })
+  })
+
+  test('T9 a link already reviewed is left as it is and counted skipped', async () => {
+    await withRollback(db, async tx => {
+      await setGameVersion(tx, '0.5.5', new Date('2026-09-01'), silent)
+      const parsed = parseGuideLinkList(list)
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems))
+      await importGuideLinks(tx, parsed.list, { status: 'reviewed' })
+      const result = await call(tx, {
+        links: [{ ...list.links[0], title: 'Changed in chat' }],
+      })
+      expect(result).toEqual({
+        kind: 'ok',
+        value: {
+          inserted: 0,
+          updated: 0,
+          unchanged: 0,
+          skipped: 1,
+          status: 'unreviewed',
+        },
+      })
+      const rows = await tx
+        .select({ key: docs.sourceKey, title: docs.title, status: docs.status })
+        .from(docs)
+      expect(
+        rows.find(row => row.key === 'https://guides.example.com/poe2/a'),
+      ).toMatchObject({ title: 'Guide A', status: 'reviewed' })
     })
   })
 
