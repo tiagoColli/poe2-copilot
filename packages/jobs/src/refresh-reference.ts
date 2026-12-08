@@ -16,6 +16,7 @@ import {
 import { defineJob, type JobContext } from './define.ts'
 import type { ChildRunLog } from './run-log.ts'
 import { repoeRows, repoeTables, type RepoeRows } from './repoe-rows.ts'
+import { runStatBridge, STAT_BRIDGE_DATASET } from './stat-bridge-run.ts'
 
 export const REFRESH_REFERENCE = 'refresh-reference'
 
@@ -119,6 +120,12 @@ async function refresh(ctx: JobContext): Promise<void> {
       failures.push({ dataset, error })
     }
   }
+  ctx.signal.throwIfAborted()
+  try {
+    await runStatBridge(ctx, label)
+  } catch (error) {
+    failures.push({ dataset: STAT_BRIDGE_DATASET, error })
+  }
   if (failures.length > 0) throw failureFor(failures)
 }
 
@@ -126,7 +133,8 @@ async function refresh(ctx: JobContext): Promise<void> {
  * Imports the RePoE PoE2 export into the `ref_*` tables, one child run per
  * dataset. A dataset whose file is the one the last successful import read
  * is left alone; a dataset that fails leaves its table as it was and the
- * others still import.
+ * others still import. The stat bridge is rebuilt after the datasets, in
+ * its own child run.
  */
 export const refreshReference = defineJob({
   name: REFRESH_REFERENCE,
