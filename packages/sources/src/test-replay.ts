@@ -16,6 +16,9 @@ import { fixturesDir } from './fixtures.ts'
 import { repoeDatasets } from './repoe.ts'
 import { trade2DataDatasets } from './trade2-data.ts'
 
+export { recordEntry, type RecordEntry } from './fixtures.ts'
+export { runRecord } from './record.ts'
+
 export type ReplayClient<S extends string> = {
   http: HttpClient<S>
   cacheStore: ReturnType<typeof createMemoryHttpCacheStore>
