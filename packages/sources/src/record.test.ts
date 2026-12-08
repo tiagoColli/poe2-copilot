@@ -13,14 +13,16 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import type { Clock } from '@poe2/core'
 import { snapshotFileProblems } from '@poe2/core/http-snapshots'
-import { capture } from '@poe2/core/testing'
+import { capture, type Capture } from '@poe2/core/testing'
 import { SnapshotAgent } from 'undici'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { defineEndpoint, defineSource } from './define.ts'
 import {
+  entryParams,
   recordEntry,
   recordEntryAfter,
+  recordEntryAt,
   trimOverview,
   type RecordEntry,
 } from './fixtures.ts'
@@ -43,6 +45,7 @@ let dir: string
 let now: number
 let sleeps: number[]
 let errors: string[]
+let out: Capture
 
 const clock: Clock = {
   now: () => now,
@@ -57,6 +60,7 @@ beforeEach(async () => {
   seen = []
   sleeps = []
   errors = []
+  out = capture()
   now = 1_000_000
   const hits = new Map<string, number>()
   server = createServer((req, res) => {
@@ -151,7 +155,7 @@ function run(
     dir,
     root: dir,
     clock,
-    destination: capture().stream,
+    destination: out.stream,
     stderr: message => errors.push(message),
   })
 }
@@ -920,6 +924,154 @@ describe('recording with a trim through the helpers', () => {
     expect(await run([entry])).toBe(0)
     expect(await savedBodies('s/list.json')).toEqual([
       '[{"id":"cut-scrubbed"}]',
+    ])
+  })
+})
+
+describe('entries built from the clock', () => {
+  const byHour = (at: Date) => ({ key: String(at.getUTCHours()) })
+
+  test('an entry built from the clock is requested with the run clock’s time', async () => {
+    now = Date.parse('2026-12-07T13:30:00Z')
+    const adapter = source('s', ['item'])
+    const entries = [recordEntryAt(adapter, 'item', byHour, 's/item.json')]
+    expect(await run(entries)).toBe(0)
+    expect(errors).toEqual([])
+    expect(seen.map(request => request.url)).toEqual(['/s/item?key=13'])
+    expect(await parsed('s/item.json')).toHaveLength(1)
+  })
+
+  test('entryParams builds a clock entry’s params from the time it is given', () => {
+    const entry = recordEntryAt(source('s', ['item']), 'item', byHour, 'x.json')
+    expect(
+      entryParams(entry, new Map(), new Date('2026-12-07T07:00:00Z')),
+    ).toEqual({ ok: true, params: { key: '7' } })
+  })
+
+  test('an entry with both paramsAt and after stops the run before any request', async () => {
+    const adapter = source('s', ['list', 'item'])
+    const entries = [
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+      {
+        ...recordEntryAt(adapter, 'item', byHour, 's/item.json'),
+        after: { endpoint: 'list', params: () => ({}) },
+      },
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen).toHaveLength(0)
+    expect(errors).toEqual([
+      's item (s/item.json) has more than one of params, after and paramsAt',
+    ])
+  })
+
+  test('a paramsAt that throws saves nothing for its entry and the next entries are still recorded', async () => {
+    const adapter = source('s', ['item', 'list'])
+    const entries = [
+      recordEntryAt(
+        adapter,
+        'item',
+        () => {
+          throw new Error('no hour yet')
+        },
+        's/item.json',
+      ),
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(errors).toEqual(['s item (s/item.json): not saved: no hour yet'])
+    expect(seen.map(request => request.url)).toEqual(['/s/list'])
+    expect(await exists('s/item.json')).toBe(false)
+    expect(await exists('s/list.json')).toBe(true)
+  })
+})
+
+describe('a declared 404 entry', () => {
+  const noParams = () => ({})
+  type Stored = { snapshot: { responses: { statusCode: number }[] } }[]
+
+  async function statusesOf(file: string): Promise<number[]> {
+    const stored = (await parsed(file)) as Stored
+    return stored.flatMap(({ snapshot }) =>
+      snapshot.responses.map(response => response.statusCode),
+    )
+  }
+
+  test('a declared 404 entry answered 404 is saved and the run exits 0', async () => {
+    const adapter = source('s', ['missing'])
+    const entries = [
+      recordEntryAt(adapter, 'missing', noParams, 's/missing.json', {
+        status: 404,
+      }),
+    ]
+    expect(await run(entries)).toBe(0)
+    expect(errors).toEqual([])
+    expect(await statusesOf('s/missing.json')).toEqual([404])
+    expect(snapshotFileProblems(await parsed('s/missing.json'))).toEqual([])
+    expect(out.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: 'fixture saved',
+        source: 's',
+        endpoint: 'missing',
+        file: 's/missing.json',
+      }),
+    )
+  })
+
+  test('a declared 404 entry answered 200 is not saved and names both statuses', async () => {
+    const adapter = source('s', ['item'])
+    const entries = [
+      recordEntryAt(adapter, 'item', noParams, 's/item.json', { status: 404 }),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(errors).toEqual([
+      's item (s/item.json): not saved: expected HTTP 404, got 200',
+    ])
+    expect(await exists('s/item.json')).toBe(false)
+  })
+
+  test('an entry without a status answered 404 is not saved', async () => {
+    const adapter = source('s', ['missing'])
+    const entries = [recordEntry(adapter, 'missing', {}, 's/missing.json')]
+    expect(await run(entries)).toBe(1)
+    expect(errors).toEqual([
+      's missing (s/missing.json): not saved: status 404',
+    ])
+    expect(await exists('s/missing.json')).toBe(false)
+  })
+
+  test('a declared 404 keeps no data, so an entry after it is not requested', async () => {
+    const adapter = source('s', ['missing', 'item'])
+    const entries = [
+      recordEntryAt(adapter, 'missing', noParams, 's/missing.json', {
+        status: 404,
+      }),
+      recordEntryAfter(
+        adapter,
+        'item',
+        'missing',
+        () => ({ key: 'x' }),
+        's/item.json',
+      ),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen.map(request => request.url)).toEqual(['/s/missing'])
+    expect(errors).toEqual(['s item (s/item.json): not saved: needs missing'])
+  })
+
+  test('an entry with a declared status and a trim stops the run before any request', async () => {
+    const adapter = source('s', ['missing'])
+    const entries: RecordEntry[] = [
+      {
+        ...recordEntryAt(adapter, 'missing', noParams, 's/missing.json', {
+          status: 404,
+        }),
+        trim: body => body,
+      },
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(seen).toHaveLength(0)
+    expect(errors).toEqual([
+      's missing (s/missing.json) declares status 404 and a trim',
     ])
   })
 })

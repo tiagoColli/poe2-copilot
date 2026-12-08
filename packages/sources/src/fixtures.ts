@@ -17,6 +17,8 @@ export type RecordEntry = {
   params: unknown
   /** Builds `params` from the data an earlier entry of the same adapter recorded. */
   after?: RecordAfter
+  /** Builds `params` from the time the entry is recorded; a replay passes the file's recorded time. */
+  paramsAt?: (now: Date) => unknown
   /** Relative to the fixtures folder, always written with `/`. */
   file: string
   /** Rewrites each saved response body before the file is kept. */
@@ -26,6 +28,8 @@ export type RecordEntry = {
    * match the endpoint's schema; a throw saves nothing.
    */
   trim?: (body: Buffer) => Buffer
+  /** The entry is expected to answer 404: that response is the fixture, and no data is kept from it. */
+  status?: 404
 }
 
 export function recordEntry<
@@ -73,18 +77,44 @@ export function recordEntryAfter<
   }
 }
 
+export function recordEntryAt<
+  N extends string,
+  E extends SourceEndpoints,
+  K extends keyof E & string,
+>(
+  adapter: SourceAdapter<N, E>,
+  endpoint: K,
+  paramsAt: (now: Date) => z.input<E[K]['params']>,
+  file: string,
+  { scrub, trim, status }: Pick<RecordEntry, 'scrub' | 'trim' | 'status'> = {},
+): RecordEntry {
+  return {
+    adapter,
+    endpoint,
+    params: undefined,
+    paramsAt,
+    file,
+    ...(scrub ? { scrub } : {}),
+    ...(trim ? { trim } : {}),
+    ...(status === undefined ? {} : { status }),
+  }
+}
+
 export type EntryParams =
   { ok: true; params: unknown } | { ok: false; reason: string }
 
 /**
  * The params to request an entry with. `recorded` holds, by endpoint, the
- * data that earlier entries of the same adapter recorded.
+ * data that earlier entries of the same adapter recorded; `now` is the time
+ * the entry is recorded, or was recorded when it is replayed.
  */
 export function entryParams(
   entry: RecordEntry,
   recorded: ReadonlyMap<string, unknown>,
+  now: Date,
 ): EntryParams {
-  const { after } = entry
+  const { after, paramsAt } = entry
+  if (paramsAt !== undefined) return { ok: true, params: paramsAt(now) }
   if (after === undefined) return { ok: true, params: entry.params }
   if (!recorded.has(after.endpoint)) {
     return { ok: false, reason: `needs ${after.endpoint}` }

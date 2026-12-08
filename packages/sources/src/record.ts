@@ -18,7 +18,7 @@ import {
 } from '@poe2/core/http-snapshots'
 import { sourceSettings, type SourceAdapter } from './define.ts'
 import { errorText, SourceError } from './errors.ts'
-import { fetchSource, parseSourceBody } from './fetch.ts'
+import { fetchRaw, fetchSource, parseSourceBody } from './fetch.ts'
 import {
   entryParams,
   fixturePath,
@@ -50,6 +50,21 @@ function repeatedFiles(entries: readonly RecordEntry[]): string[] {
   ]
 }
 
+function entryShapeCheck(entry: RecordEntry): void {
+  const label = `${entry.adapter.name} ${entry.endpoint} (${entry.file})`
+  const sources = [entry.params, entry.after, entry.paramsAt].filter(
+    source => source !== undefined,
+  )
+  if (sources.length > 1) {
+    throw new Error(`${label} has more than one of params, after and paramsAt`)
+  }
+  if (entry.status !== undefined && entry.trim !== undefined) {
+    throw new Error(
+      `${label} declares status ${String(entry.status)} and a trim`,
+    )
+  }
+}
+
 function checkEntries(entries: readonly RecordEntry[]): void {
   if (entries.length === 0) throw new Error('the record list is empty')
   for (const { file } of entries) {
@@ -60,6 +75,7 @@ function checkEntries(entries: readonly RecordEntry[]): void {
   if (repeated.length > 0) {
     throw new Error(`two record entries write ${repeated.join(', ')}`)
   }
+  for (const entry of entries) entryShapeCheck(entry)
   entries.forEach((entry, at) => {
     if (entry.after === undefined) return
     const needed = entry.after.endpoint
@@ -144,12 +160,59 @@ function checkedTrim(
 
 type Recorded = { problem: string | undefined; data?: unknown }
 
-async function recordOne(
+function save(
+  recorder: SnapshotRecorder,
+  path: string,
+  scrub: ((body: Buffer) => Buffer) | undefined,
+  options: SaveOptions,
+): ReturnType<SnapshotRecorder['save']> {
+  return scrub === undefined
+    ? recorder.save(path, options)
+    : saveScrubbed(recorder, path, scrub, options)
+}
+
+async function recordStatus(
   { recorder, http }: Session,
+  entry: RecordEntry & { status: 404 },
+  params: unknown,
+  dir: string,
+): Promise<Recorded> {
+  const { adapter, endpoint, file, scrub, status } = entry
+  let got: number | undefined
+  let failure: unknown
+  try {
+    ;({ statusCode: got } = await fetchRaw(http, adapter, endpoint, params))
+  } catch (error) {
+    failure = error
+  }
+  const result = await save(recorder, fixturePath(file, dir), scrub, {
+    status,
+  })
+  if (result.saved) return { problem: undefined }
+  if (got !== undefined && got !== status) {
+    return {
+      problem: `not saved: expected HTTP ${String(status)}, got ${String(got)}`,
+    }
+  }
+  return {
+    problem:
+      failure === undefined
+        ? `not saved: ${result.reason}`
+        : `not saved: ${result.reason}: ${errorText(failure)}`,
+  }
+}
+
+async function recordOne(
+  session: Session,
   entry: RecordEntry,
   params: unknown,
   dir: string,
 ): Promise<Recorded> {
+  const { status } = entry
+  if (status !== undefined) {
+    return recordStatus(session, { ...entry, status }, params, dir)
+  }
+  const { recorder, http } = session
   const { adapter, endpoint, file, scrub, trim } = entry
   let failure: unknown
   let data: unknown
@@ -158,13 +221,9 @@ async function recordOne(
   } catch (error) {
     failure = error
   }
-  const path = fixturePath(file, dir)
   const options: SaveOptions =
     trim === undefined ? {} : { transformBody: checkedTrim(entry, trim) }
-  const result =
-    scrub === undefined
-      ? await recorder.save(path, options)
-      : await saveScrubbed(recorder, path, scrub, options)
+  const result = await save(recorder, fixturePath(file, dir), scrub, options)
   if (!result.saved) {
     return {
       problem:
@@ -183,18 +242,24 @@ async function recordResolved(
   entry: RecordEntry,
   recorded: ReadonlyMap<string, unknown>,
   dir: string,
+  now: Date,
 ): Promise<Recorded> {
-  const resolved = entryParams(entry, recorded)
+  const resolved = entryParams(entry, recorded, now)
   if (!resolved.ok) return { problem: `not saved: ${resolved.reason}` }
   return recordOne(session, entry, resolved.params, dir)
 }
 
+type RecordRun = {
+  dir: string
+  open: (adapter: SourceAdapter) => Session
+  logger: Logger
+  report: (message: string) => void
+  now: () => number
+}
+
 async function recordAll(
   entries: readonly RecordEntry[],
-  dir: string,
-  open: (adapter: SourceAdapter) => Session,
-  logger: Logger,
-  report: (message: string) => void,
+  { dir, open, logger, report, now }: RecordRun,
 ): Promise<number> {
   const sessions = new Map<SourceAdapter, Session>()
   const recorded = new Map<SourceAdapter, Map<string, unknown>>()
@@ -206,14 +271,18 @@ async function recordAll(
       const data = recorded.get(entry.adapter) ?? new Map<string, unknown>()
       recorded.set(entry.adapter, data)
       const label = `${entry.adapter.name} ${entry.endpoint} (${entry.file})`
-      const result = await recordResolved(session, entry, data, dir).catch(
-        (error: unknown): Recorded => ({
-          problem: `not saved: ${errorText(error)}`,
-        }),
-      )
+      const result = await recordResolved(
+        session,
+        entry,
+        data,
+        dir,
+        new Date(now()),
+      ).catch((error: unknown): Recorded => ({
+        problem: `not saved: ${errorText(error)}`,
+      }))
       const { problem } = result
       if (problem === undefined) {
-        data.set(entry.endpoint, result.data)
+        if (entry.status === undefined) data.set(entry.endpoint, result.data)
         logger.info(
           {
             source: entry.adapter.name,
@@ -274,7 +343,15 @@ export async function runRecord({
       })
       return { recorder, http }
     }
-    return (await recordAll(entries, dir, open, logger, report)) === 0 ? 0 : 1
+    const now = clock === undefined ? Date.now : () => clock.now()
+    const problems = await recordAll(entries, {
+      dir,
+      open,
+      logger,
+      report,
+      now,
+    })
+    return problems === 0 ? 0 : 1
   } catch (error) {
     report(errorText(error))
     return 1
