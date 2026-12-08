@@ -926,6 +926,19 @@ describe('recording with a trim through the helpers', () => {
       '[{"id":"cut-scrubbed"}]',
     ])
   })
+
+  test('an entry built with recordEntryAt keeps its trim and scrub', async () => {
+    const adapter = source('s', ['list'])
+    const entry = recordEntryAt(adapter, 'list', () => ({}), 's/list.json', {
+      trim: trimToCut,
+      scrub: body =>
+        Buffer.from(body.toString().replace('cut', 'cut-scrubbed')),
+    })
+    expect(await run([entry])).toBe(0)
+    expect(await savedBodies('s/list.json')).toEqual([
+      '[{"id":"cut-scrubbed"}]',
+    ])
+  })
 })
 
 describe('entries built from the clock', () => {
@@ -1056,6 +1069,46 @@ describe('a declared 404 entry', () => {
     expect(await run(entries)).toBe(1)
     expect(seen.map(request => request.url)).toEqual(['/s/missing'])
     expect(errors).toEqual(['s item (s/item.json): not saved: needs missing'])
+  })
+
+  test('a declared 404 entry whose request fails is not saved, names the failure, and later entries are still recorded', async () => {
+    const adapter = source('s', ['missing', 'list'])
+    const entries = [
+      recordEntryAt(
+        adapter,
+        'missing',
+        () => ({ key: 5 }) as never,
+        's/missing.json',
+        {
+          status: 404,
+        },
+      ),
+      recordEntry(adapter, 'list', {}, 's/list.json'),
+    ]
+    expect(await run(entries)).toBe(1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain(
+      's missing (s/missing.json): not saved: recorded no request: invalid params (key:',
+    )
+    expect(seen.map(request => request.url)).toEqual(['/s/list'])
+    expect(await exists('s/missing.json')).toBe(false)
+    expect(await exists('s/list.json')).toBe(true)
+  })
+
+  test('a declared 404 entry with a scrub saves the scrubbed body', async () => {
+    const adapter = source('s', ['missing'])
+    const entries = [
+      recordEntryAt(adapter, 'missing', noParams, 's/missing.json', {
+        status: 404,
+        scrub: body => Buffer.from(body.toString().replace('x', 'scrubbed')),
+      }),
+    ]
+    expect(await run(entries)).toBe(0)
+    const [stored] = (await parsed('s/missing.json')) as {
+      snapshot: { responses: { body: string }[] }
+    }[]
+    const body = stored?.snapshot.responses[0]?.body ?? ''
+    expect(Buffer.from(body, 'base64').toString()).toBe('[{"id":"scrubbed"}]')
   })
 
   test('an entry with a declared status and a trim stops the run before any request', async () => {
