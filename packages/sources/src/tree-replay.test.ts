@@ -63,7 +63,7 @@ describe('the recorded tree fixtures', () => {
   test('the recorded files are the ones the record list writes', () => {
     expect(treeRecordEntries().map(entry => `fixtures/${entry.file}`)).toEqual(
       treeFixtureFiles().map(file =>
-        file.replace(/^.*\/fixtures\//, 'fixtures/'),
+        file.replaceAll('\\', '/').replace(/^.*\/fixtures\//, 'fixtures/'),
       ),
     )
   })
