@@ -4,6 +4,7 @@ import { noop } from './noop.ts'
 import { patchNotes } from './patch-notes/feed-job.ts'
 import { purgeRunEventsJob } from './purge-run-events.ts'
 import { refreshReference } from './refresh-reference.ts'
+import { refreshTree } from './refresh-tree.ts'
 import { trade2Reference } from './trade2-reference.ts'
 
 export {
@@ -12,6 +13,8 @@ export {
   type Job,
   type JobContext,
   type JobRuntime,
+  type JobSender,
+  type JobSendOptions,
   type ResolvedRetry,
   type RetryOptions,
 } from './define.ts'
@@ -35,6 +38,7 @@ export { patchNotesPaste } from './patch-notes/paste-job.ts'
 export { purgeRunEventsJob } from './purge-run-events.ts'
 export { cliRunMeta } from './run-meta.ts'
 export { refreshReference } from './refresh-reference.ts'
+export { refreshTree } from './refresh-tree.ts'
 export { trade2Reference } from './trade2-reference.ts'
 export { type RunLog } from './run-log.ts'
 export { runJobOnce, type RunJobOnceOptions } from './run.ts'
@@ -63,6 +67,7 @@ export const jobs = createJobList([
   noop,
   purgeRunEventsJob,
   refreshReference,
+  refreshTree,
   patchNotes,
   leaguesJob,
   trade2Reference,

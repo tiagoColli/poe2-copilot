@@ -239,9 +239,49 @@ describe('wrap: the context a handler gets', () => {
       'rawStore',
       'retryCount',
       'run',
+      'send',
       'signal',
       'sources',
     ])
+  })
+
+  test('a handler gets the runtime’s send', async () => {
+    const mine: JobContext['send'] = () => Promise.resolve('sent')
+    let seen: JobContext['send'] | undefined
+    await wrap(
+      probe((_data, ctx) => {
+        seen = ctx.send
+      }),
+      logger,
+      { ...runtime, send: mine },
+    )([pgJob()])
+    expect(seen).toBe(mine)
+  })
+
+  test('with no queue in the runtime, send rejects this process has no job queue', async () => {
+    let rejection: unknown
+    const other = probe(() => undefined)
+    await wrap(
+      probe(async (_data, ctx) => {
+        rejection = await ctx.send(other, {}).catch((error: unknown) => error)
+      }),
+      logger,
+      runtime,
+    )([pgJob()])
+    expect(rejection).toEqual(new Error('this process has no job queue'))
+  })
+
+  test('runJobOnce has no queue either', async () => {
+    let rejection: unknown
+    const other = probe(() => undefined)
+    await runJobOnce(
+      probe(async (_data, ctx) => {
+        rejection = await ctx.send(other, {}).catch((error: unknown) => error)
+      }),
+      runtime,
+      { logger },
+    )
+    expect(rejection).toEqual(new Error('this process has no job queue'))
   })
 
   test('a handler gets the runtime’s raw store', async () => {
