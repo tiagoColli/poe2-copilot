@@ -6,6 +6,7 @@ import {
 } from '@poe2/db/run-store-testing'
 import type { JobContext, JobRuntime } from './define.ts'
 import { createRunLog } from './run-log.ts'
+import { refuseSend } from './send.ts'
 
 const noHttp = () =>
   Promise.reject(new Error('this test context has no http client'))
@@ -97,6 +98,7 @@ export function testJobContext(
     sources,
     db,
     rawStore,
+    send: refuseSend,
     run: handle.log,
     ...overrides,
     runStore,

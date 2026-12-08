@@ -1,5 +1,5 @@
 {
-  "id": "d696dbf3-fe88-4d11-a473-5766d5fa9204",
+  "id": "09de5e7c-b1ae-4f47-9824-58bf10666c1a",
   "prevId": "7390d6fa-a879-4d1f-ac73-1a5690eb1c90",
   "version": "7",
   "dialect": "postgresql",
@@ -2280,6 +2280,121 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.ref_tree_edges": {
+      "name": "ref_tree_edges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "from_id": {
+          "name": "from_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_id": {
+          "name": "to_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ref_tree_edges_fromId_toId_unique": {
+          "name": "ref_tree_edges_fromId_toId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "from_id",
+            "to_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ref_tree_nodes": {
+      "name": "ref_tree_nodes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ref_tree_nodes_nodeId_unique": {
+          "name": "ref_tree_nodes_nodeId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "node_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.ref_uniques": {
       "name": "ref_uniques",
       "schema": "",
@@ -2339,132 +2454,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.stat_bridge": {
-      "name": "stat_bridge",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv7()"
-        },
-        "trade_stat_id": {
-          "name": "trade_stat_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trade_group": {
-          "name": "trade_group",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "repoe_stat_ids": {
-          "name": "repoe_stat_ids",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "method": {
-          "name": "method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trade_texts": {
-          "name": "trade_texts",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "repoe_text": {
-          "name": "repoe_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "stat_bridge_repoe_stat_ids_index": {
-          "name": "stat_bridge_repoe_stat_ids_index",
-          "columns": [
-            {
-              "expression": "repoe_stat_ids",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "stat_bridge_sides_unique": {
-          "name": "stat_bridge_sides_unique",
-          "nullsNotDistinct": true,
-          "columns": [
-            "trade_stat_id",
-            "repoe_stat_ids"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "stat_bridge_side_check": {
-          "name": "stat_bridge_side_check",
-          "value": "\"stat_bridge\".\"trade_stat_id\" is not null or \"stat_bridge\".\"repoe_stat_ids\" is not null"
-        },
-        "stat_bridge_group_check": {
-          "name": "stat_bridge_group_check",
-          "value": "(\"stat_bridge\".\"trade_stat_id\" is null) = (\"stat_bridge\".\"trade_group\" is null)"
-        },
-        "stat_bridge_method_check": {
-          "name": "stat_bridge_method_check",
-          "value": "(\"stat_bridge\".\"method\" is null) = (\"stat_bridge\".\"trade_stat_id\" is null or \"stat_bridge\".\"repoe_stat_ids\" is null)"
-        },
-        "stat_bridge_reason_check": {
-          "name": "stat_bridge_reason_check",
-          "value": "(\"stat_bridge\".\"reason\" is null) = (\"stat_bridge\".\"method\" is not null)"
-        },
-        "stat_bridge_method_value_check": {
-          "name": "stat_bridge_method_value_check",
-          "value": "\"stat_bridge\".\"method\" in ('listed', 'hash', 'text')"
-        },
-        "stat_bridge_reason_value_check": {
-          "name": "stat_bridge_reason_value_check",
-          "value": "\"stat_bridge\".\"reason\" in ('no-match', 'ambiguous-text')"
-        }
-      },
       "isRLSEnabled": false
     }
   },

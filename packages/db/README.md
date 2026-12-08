@@ -96,6 +96,13 @@ The trade site's static data (`trade2-data` source), one table per dataset:
 | `ref_trade_static`  | `static_id` (currency and the like; the `sep` rows are left out)          |
 | `ref_trade_filters` | `filter_id`                                                               |
 
+The passive tree (`tree-export` source, job `refresh-tree`):
+
+| Table            | Keys                                                               |
+| ---------------- | ------------------------------------------------------------------ |
+| `ref_tree_nodes` | `node_id` (the export's node key: the skill hash, or `root`)       |
+| `ref_tree_edges` | `from_id`, `to_id` (as strings; an edge to a missing node is kept) |
+
 ```ts
 import { importCurrent, refMods } from '@poe2/db'
 
@@ -143,6 +150,41 @@ differ from the entry (a rune stat is listed under `rune` but its `type` is
 `augment`). The types are `TradeRowData`, `TradeStatEntry`, `TradeItemEntry`,
 `TradeStaticEntry` and `TradeFilterEntry`; the importer builds its rows with
 them, so the writer and these readers cannot drift apart.
+
+### Passive tree
+
+```ts
+import {
+  treeNode,
+  treeNodesByName,
+  treeNeighbours,
+  treeDataVersion,
+} from '@poe2/db'
+
+const node = await treeNode(db, '18684')
+const notables = await treeNodesByName(db, 'Her Final Bite')
+```
+
+A node is a `TreeNode`: `{ nodeId, name, searchName, stats, kind, flags,
+ascendancyId, ascendancyName, record }`. `kind` is one of `TREE_NODE_KINDS`
+(`@poe2/core`), `flags` lists every `is…` flag that is `true`, `stats` are the
+lines as published (markup such as `[Rage]` kept), `searchName` is the name
+without markup, and `record` is the export's node untouched. A row missing a
+field reads as `''`, `[]`, `'normal'` or `null`.
+
+- **`treeNode(db, id)`**: the node, or `undefined`.
+- **`treeNodesByName(db, name)`**: nodes whose `searchName` equals the name
+  without markup, ignoring case. A partial or empty name matches nothing.
+- **`treeNeighbours(db, id)`**: the nodes at the other end of every edge of the
+  node, in either direction, once each; `undefined` for an unknown node. Ids
+  with no node are left out; a self loop lists the node itself.
+- Lists are in id order by bytes (`collate "C"`), so `"100"` comes before
+  `"20"`.
+- **`treeDataVersion(db)`**: `{ treeVersion, gameVersion, newestKnown, behind }`
+  from the label of the last successful `REFRESH_TREE` run and the
+  `game_versions` known now, so a tool can say "tree data is from 0.5.2".
+  `undefined` before the first success. The lag is worked out when read, never
+  stored.
 
 ### Mods on a base
 

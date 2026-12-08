@@ -1,14 +1,16 @@
 import { GameVersionLabelError, parseGameVersion } from '@poe2/core'
 import { ReferenceDataError } from '@poe2/db'
 import { SourceResponseError, SourceSchemaError } from '@poe2/sources'
-import { describe, expect, test } from 'vitest'
-import { FinalJobError } from './define.ts'
+import { describe, expect, test, vi } from 'vitest'
+import { FinalJobError, type JobContext } from './define.ts'
 import { jobs } from './index.ts'
 import {
   failureFor,
   refreshReference,
   type DatasetFailure,
 } from './refresh-reference.ts'
+import { refreshTree } from './refresh-tree.ts'
+import { testJobContext } from './test-context.ts'
 
 const fields = {
   source: 'repoe',
@@ -115,5 +117,64 @@ describe('the job’s failure', () => {
     expect(error.message).toBe(message)
     expect(error instanceof FinalJobError).toBe(kind === 'final')
     expect(error.cause).toBe(failures[0]?.error)
+  })
+})
+
+describe('refresh-reference sending the tree job', () => {
+  function context(send: JobContext['send']) {
+    const stop = () => Promise.reject(new Error('the import starts here'))
+    return testJobContext({
+      send,
+      sources: {
+        fetch: stop,
+        fetchRaw: stop,
+        parse: () => {
+          throw new Error('the import starts here')
+        },
+      },
+    })
+  }
+
+  async function started(ctx: ReturnType<typeof testJobContext>) {
+    const error = await Promise.resolve(refreshReference.handler({}, ctx)).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    )
+    const stored = await ctx.closeRun()
+    return {
+      error,
+      messages: stored.events.map(event => `${event.level} ${event.message}`),
+    }
+  }
+
+  test('sends refresh-tree before reading the RePoE index', async () => {
+    const send = vi.fn<JobContext['send']>(() => Promise.resolve('id-1'))
+    const { messages } = await started(context(send))
+    expect(send).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledWith(
+      refreshTree,
+      {},
+      {
+        run: { trigger: 'cron', by: 'refresh-reference' },
+        singletonKey: 'refresh-tree',
+        singletonSeconds: 3600,
+      },
+    )
+    expect(messages).toContain('info refresh-tree sent')
+  })
+
+  test('a dropped send is logged as already queued', async () => {
+    const { messages } = await started(context(() => Promise.resolve(null)))
+    expect(messages).toContain('info refresh-tree already queued')
+  })
+
+  test('a send that rejects is a warning and the import goes on', async () => {
+    const { error, messages } = await started(
+      context(() => Promise.reject(new Error('this process has no job queue'))),
+    )
+    expect(messages).toContain(
+      'warn refresh-tree not sent: this process has no job queue',
+    )
+    expect(String(error)).not.toContain('no job queue')
   })
 })

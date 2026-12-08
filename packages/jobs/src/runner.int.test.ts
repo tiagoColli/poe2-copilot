@@ -229,6 +229,48 @@ describe('running jobs', () => {
   })
 })
 
+describe('ctx.send', () => {
+  test('a job can send another job through ctx.send', async () => {
+    const child = job(`child-${suffix()}`)
+    const sent: (string | null)[] = []
+    const parent = defineJob({
+      name: `parent-${suffix()}`,
+      description: 'sends a child twice',
+      data: z.object({}),
+      handler: async (_data, ctx) => {
+        const options = {
+          run: { trigger: 'cron' as const, by: 'parent' },
+          singletonKey: 'child-once',
+          singletonSeconds: 3600,
+        }
+        sent.push(await ctx.send(child, {}, options))
+        sent.push(await ctx.send(child, {}, options))
+      },
+    })
+    const boss = await start(createJobList([parent, child]))
+    const id = await sendJob(boss, parent, {})
+    if (id === null) throw new Error('send returned no id')
+    await until(async () => {
+      await boss.drain(parent.name)
+      return (await findJob(boss, parent.name, id))?.state === 'completed'
+        ? true
+        : undefined
+    })
+    const [first, second] = sent
+    expect(first).toEqual(expect.any(String))
+    expect(second).toBeNull()
+    const [queued] = await boss.findJobs(child.name)
+    expect(queued?.data).toEqual({
+      _run: { trigger: 'cron', by: 'parent' },
+    })
+    const rows = await sql<{ n: number }>(
+      `select count(*)::int as n from "${schema}".job where name = $1`,
+      [child.name],
+    )
+    expect(rows[0]?.n).toBe(1)
+  })
+})
+
 describe('retries', () => {
   const { out, logger } = testLogger()
   const failing = job(`r2-${suffix()}`, {

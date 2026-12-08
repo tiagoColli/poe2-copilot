@@ -35,8 +35,27 @@ describe('parseGameVersion', () => {
     ['Patch Notes 0.5.5h.', '0.5.5', 'letter'],
     ['PoE2 version 0.5.5.10.', '0.5.5', 'build'],
   ])('reads %j as %s (%s)', (label, version, kind) => {
-    expect(parseGameVersion(label)).toEqual({ version, label, kind })
+    expect(parseGameVersion(label)).toMatchObject({ version, label, kind })
   })
+
+  test.each([
+    ['0.5.5.10', { build: 10 }],
+    ['0.5.5h Patch Notes', { letter: 'h' }],
+    ['1.0.0B', { letter: 'b' }],
+    ['1.0.0.1', { build: 1 }],
+    ['1.0.0.0', { build: 0 }],
+  ])('reads the build and letter of %j', (label, extra) => {
+    expect(parseGameVersion(label)).toMatchObject(extra)
+  })
+
+  test.each(['0.5.2', '1.0', '0.5.5 Hotfix 10'])(
+    'leaves build and letter out of %j',
+    label => {
+      const parsed = parseGameVersion(label)
+      expect(parsed).not.toHaveProperty('build')
+      expect(parsed).not.toHaveProperty('letter')
+    },
+  )
 
   test('keeps the label trimmed', () => {
     expect(parseGameVersion('  0.5.5 Patch Notes \n')).toEqual({

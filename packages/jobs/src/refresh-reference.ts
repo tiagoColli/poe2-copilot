@@ -14,11 +14,14 @@ import {
   type DatasetFailure,
 } from './dataset-runs.ts'
 import { defineJob, type JobContext } from './define.ts'
+import { refreshTree } from './refresh-tree.ts'
 import type { ChildRunLog } from './run-log.ts'
 import { repoeRows, repoeTables, type RepoeRows } from './repoe-rows.ts'
 import { runStatBridge, STAT_BRIDGE_DATASET } from './stat-bridge-run.ts'
 
 export const REFRESH_REFERENCE = 'refresh-reference'
+
+const TREE_SINGLETON_SECONDS = 3600
 
 export { isFinalFailure, type DatasetFailure }
 
@@ -97,7 +100,30 @@ async function importDataset(
   )
 }
 
+async function sendTree(ctx: JobContext): Promise<void> {
+  try {
+    const id = await ctx.send(
+      refreshTree,
+      {},
+      {
+        run: { trigger: 'cron', by: REFRESH_REFERENCE },
+        singletonKey: refreshTree.name,
+        singletonSeconds: TREE_SINGLETON_SECONDS,
+      },
+    )
+    if (id === null) {
+      await ctx.run.event('info', 'tree', 'refresh-tree already queued')
+    } else {
+      await ctx.run.event('info', 'tree', 'refresh-tree sent', { jobId: id })
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await ctx.run.event('warn', 'tree', `refresh-tree not sent: ${message}`)
+  }
+}
+
 async function refresh(ctx: JobContext): Promise<void> {
+  await sendTree(ctx)
   const lastHash = await lastSuccessHashes(ctx, {
     job: REFRESH_REFERENCE,
     source: repoe.name,

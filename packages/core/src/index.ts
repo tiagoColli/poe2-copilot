@@ -82,4 +82,16 @@ export {
   type UnmatchedReason,
 } from './repoe/stat-bridge.ts'
 export { rankTiers, type TierInput, type Tiered } from './repoe/tiers.ts'
+export { treeLag, treeLagMessage, type TreeLag } from './tree/lag.ts'
+export {
+  nodeFlags,
+  nodeKind,
+  TREE_NODE_KINDS,
+  type TreeNodeKind,
+} from './tree/node-kind.ts'
+export {
+  pickTreeTag,
+  type SkippedTreeTag,
+  type TreeTagResult,
+} from './tree/tag.ts'
 export { appVersion } from './version.ts'
