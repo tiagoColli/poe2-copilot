@@ -228,6 +228,16 @@ error, a database error included, is still "Tool failed" with a request id.
   is (`skipped`): only a reviewed list file replaces it. It never fetches the
   guide's site. How links are stored is in
   [`packages/db/README.md`](packages/db/README.md#guide-links).
+- `compare_items { first, second }` compares two items given as the text the
+  game copies (Ctrl+C or Ctrl+Alt+C), each 1–10,000 characters. It works
+  without `DATABASE_URL` and fetches nothing. It answers `{ first, second,
+sameClass, mods, properties }`: mods are paired by their text with the
+  numbers as `#`, a line from several sources is summed, and every difference is
+  second − first; each item carries totals (weapon DPS, elemental and chaos
+  resistance, life, mana, energy shield). A text that is not an item fails and
+  names which one (`first` or `second`). It does not say whether an item is an
+  upgrade for a character and it does not price items. The rules are in
+  [`packages/core/src/item-compare/README.md`](packages/core/src/item-compare/README.md).
 - `list_jobs` lists the chat jobs with their params as JSON Schema;
   `run_job { job, params? }` starts one and answers `{ runId, started }` at
   once (`started: false` when the same job and input is already queued or
