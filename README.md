@@ -440,6 +440,7 @@ Adapter tests replay real responses recorded once. See
 | `pnpm db:migrate:shared`  | Applies pending migrations to the shared database, from a clean, up-to-date `main` only |
 | `pnpm db:reset`           | Deletes and recreates the local database (see below)                                    |
 | `pnpm worker`             | Starts the job worker (`packages/jobs`)                                                 |
+| `pnpm admin`              | Starts the admin API on 127.0.0.1 (see Admin API)                                       |
 | `pnpm patch-note:add`     | Stores a PoE2 patch note from a file, with no request (`packages/jobs`, "Patch notes")  |
 | `pnpm job`                | Lists jobs, starts one on demand, shows a run (`packages/jobs`)                         |
 | `pnpm fixtures:record`    | Re-records the source fixtures with real requests (`packages/sources`)                  |
@@ -470,6 +471,15 @@ rolled back and logs `guide links checked` with the counts. The log line names
 the database (host and name). Nothing is deleted: a link left out of a later
 list stays. No request is made: `maxroll.gg` and `mobalytics.gg` are refused by
 the HTTP client for every source (see HTTP client).
+
+## Admin API
+
+`pnpm admin` serves job health, the run log, job starts and the manual-entry
+forms (patch note, league start, game version release date) on
+`127.0.0.1:8788` (`ADMIN_PORT`), over `DATABASE_URL`. It never binds another
+address and has no login. Start it from the same checkout as `pnpm worker`:
+the worker reads the patch-note bodies the admin stores in the raw store.
+Routes and examples: `packages/admin/README.md`.
 
 ## Local database
 
@@ -692,6 +702,8 @@ An MCP client sends the same header to `https://poe2-copilot-server.fly.dev/mcp`
 | `packages/tools`   | `@poe2/tools`, the tool registry                        |
 | `packages/jobs`    | `@poe2/jobs`, background jobs                           |
 | `packages/sources` | `@poe2/sources`, source adapters                        |
+| `packages/admin`   | `@poe2/admin`, the admin API                            |
+| `apps/admin`       | `@poe2/admin-server`, serves the admin API              |
 | `apps/server`      | `@poe2/server`, the tool server                         |
 | `docker/`          | local database init scripts                             |
 | `agent/`           | Claude Code plugin `poe2`: router and specialist skills |

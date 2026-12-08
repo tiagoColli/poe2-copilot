@@ -14,3 +14,17 @@ export {
 } from './forms.ts'
 export { refusalStatus, REFUSAL_STATUS, type AdminRefusal } from './refusals.ts'
 export { parseRunsQuery, type QueryIssue } from './runs-query.ts'
+export {
+  createAdminService,
+  type AdminHealth,
+  type AdminJob,
+  type AdminService,
+  type AdminServiceOptions,
+  type AdminStart,
+} from './service.ts'
+export {
+  ADMIN_PREFIX,
+  handleAdmin,
+  MAX_ADMIN_BODY_BYTES,
+  MAX_PATCH_NOTE_REQUEST_BYTES,
+} from './http.ts'

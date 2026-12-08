@@ -29,9 +29,9 @@ function view(overrides: Partial<RunView> = {}): RunView {
     fetched: 0,
     upserted: 0,
     skipped: 0,
-    failed: 0,
+    deleted: 0,
     ...overrides,
-  } as RunView
+  }
 }
 
 function health(overrides: Partial<RunHealth> & { job: string }): RunHealth {

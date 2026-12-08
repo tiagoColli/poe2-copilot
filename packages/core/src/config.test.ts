@@ -4,6 +4,7 @@ import { parseEnv } from 'node:util'
 import { describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import {
+  adminConfigSchema,
   ConfigError,
   configSchema,
   loadConfig,
@@ -73,6 +74,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       LOG_LEVEL: 'info',
       HTTP_PORT: 8787,
+      ADMIN_PORT: 8788,
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
@@ -94,6 +96,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'development',
       LOG_LEVEL: 'debug',
       HTTP_PORT: 8787,
+      ADMIN_PORT: 8788,
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 5000,
       JOBS_DISABLED_SCHEDULES: [],
@@ -132,6 +135,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       LOG_LEVEL: 'debug',
       HTTP_PORT: 8787,
+      ADMIN_PORT: 8788,
       HTTP_CONTACT: 'dev@example.com',
       HTTP_MAX_WAIT_MS: 30000,
       JOBS_DISABLED_SCHEDULES: [],
@@ -229,6 +233,29 @@ describe('HTTP_PORT', () => {
     )
     expect(error.message).toMatch(/^ {2}HTTP_PORT: /m)
     expect(error.message).not.toContain(value.trim())
+  })
+})
+
+describe('ADMIN_PORT', () => {
+  test('ADMIN_PORT defaults to 8788', () => {
+    expect(loadConfig(CONTACT).ADMIN_PORT).toBe(8788)
+  })
+
+  test.each(['65536', 'abc', '-1', '80.5'])(
+    'ADMIN_PORT out of range is refused: %j',
+    value => {
+      const error = configError(() =>
+        loadConfig({ ...CONTACT, ADMIN_PORT: value }),
+      )
+      expect(error.message).toMatch(/^ {2}ADMIN_PORT: /m)
+    },
+  )
+
+  test('adminConfigSchema does not require HTTP_CONTACT', () => {
+    expect(parseConfig(adminConfigSchema, {})).toMatchObject({
+      ADMIN_PORT: 8788,
+      RAW_STORE_PATH: 'data/raw',
+    })
   })
 })
 

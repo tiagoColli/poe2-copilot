@@ -2,6 +2,7 @@ export const name = 'core'
 
 export {
   ConfigError,
+  adminConfigSchema,
   configSchema,
   databaseConfigSchema,
   loadConfig,
