@@ -1,0 +1,26 @@
+[
+  {
+    "hash": "iGsWiSE_-o_KDidNUB0GSqwybWGPhNwKZ6vlvkSwhrM",
+    "snapshot": {
+      "request": {
+        "method": "GET",
+        "url": "https://web.poecdn.com/api/currency-exchange/poe2/1796688000",
+        "headers": {},
+        "body": ""
+      },
+      "responses": [
+        {
+          "statusCode": 404,
+          "headers": {
+            "content-type": "application/json",
+            "cache-control": "max-age=31536000"
+          },
+          "body": "eyJuZXh0X2NoYW5nZV9pZCI6MTc5NjY4ODAwMCwibWFya2V0cyI6W119",
+          "trailers": {}
+        }
+      ],
+      "callCount": 0,
+      "timestamp": "2026-12-08T00:43:01.834Z"
+    }
+  }
+]
