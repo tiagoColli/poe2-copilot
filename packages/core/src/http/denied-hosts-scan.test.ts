@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { DENIED_HOSTS } from './forbidden-url.ts'
+
+const posix = (path: string) => path.split(sep).join('/')
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 
@@ -38,7 +40,7 @@ describe('denied hosts', () => {
       const text = readFileSync(file, 'utf8')
       return DENIED_HOSTS.some(host => text.includes(host))
     })
-    expect(found.map(file => relative(root, file))).toEqual([
+    expect(found.map(file => posix(relative(root, file)))).toEqual([
       'packages/core/src/http/forbidden-url.ts',
     ])
   })
