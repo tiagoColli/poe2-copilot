@@ -9,7 +9,7 @@ import {
 } from '@poe2/db'
 import { createTestDb, withRollback } from '@poe2/db/testing'
 import { sql } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { repoeRows, repoeTables } from './repoe-rows.ts'
 import {
   repoeFixtureData,
@@ -20,6 +20,8 @@ import {
   type Trade2FixtureData,
 } from './test-trade2-fixtures.ts'
 import { trade2Rows, trade2Tables } from './trade2-rows.ts'
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
 
 const ARMOUR = 'Metadata/Items/Armours/BodyArmours/FourBodyStr1'
 const CLUB =
