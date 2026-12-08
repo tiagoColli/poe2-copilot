@@ -1,19 +1,50 @@
 import { describe, expect, test } from 'vitest'
 import { itemTotals } from './totals.ts'
-import { fixtureItem } from './test-items.ts'
+import {
+  explicitMod,
+  fixtureItem,
+  withMods,
+  withProperties,
+} from './test-items.ts'
 
 const totals = (name: string) => itemTotals(fixtureItem(name))
 
 describe('itemTotals', () => {
   test('weapon DPS: physical and elemental from damage properties × attacks per second', () => {
-    const bow = totals('ee2/bow-three-augments.advanced').dps
-    expect(bow?.physical).toBeCloseTo(521.97, 1)
-    expect(bow?.elemental).toBeCloseTo(88.27, 1)
-    const mace = totals('0.5.5/unique-mace.plain').dps
-    expect(mace).toEqual({ physical: 727, elemental: 276.5 })
-    const rare = totals('ee2/rare-item.advanced').dps
-    expect(rare?.physical).toBeCloseTo(58.2, 1)
-    expect(rare?.elemental).toBeCloseTo(103.2, 1)
+    expect(totals('ee2/bow-three-augments.advanced').dps).toEqual({
+      physical: 521.97,
+      elemental: 88.27,
+    })
+    expect(totals('0.5.5/unique-mace.plain').dps).toEqual({
+      physical: 727,
+      elemental: 276.5,
+    })
+    expect(totals('ee2/rare-item.advanced').dps).toEqual({
+      physical: 58.2,
+      elemental: 103.2,
+    })
+    expect(totals('0.5.5/unique-spear.advanced').dps).toEqual({
+      physical: 41.7,
+      elemental: 0,
+    })
+  })
+
+  test('a weapon with only elemental damage has physical DPS 0', () => {
+    const item = withProperties([
+      {
+        text: 'Fire Damage: 10-20 (fire)',
+        name: 'Fire Damage',
+        augmented: false,
+        parts: [{ min: 10, max: 20, tag: 'fire' }],
+      },
+      {
+        text: 'Attacks per Second: 1.50',
+        name: 'Attacks per Second',
+        augmented: false,
+        parts: [{ min: 1.5, max: 1.5 }],
+      },
+    ])
+    expect(itemTotals(item).dps).toEqual({ physical: 0, elemental: 22.5 })
   })
 
   test('damage without attacks per second has no DPS', () => {
@@ -42,6 +73,22 @@ describe('itemTotals', () => {
         chaos: 12,
       },
     )
+  })
+
+  test('a line of two resistances counts each one: two elements twice toward elemental, chaos apart', () => {
+    const item = withMods([
+      explicitMod(
+        '+10% to Cold and Lightning Resistances',
+        '+#% to Cold and Lightning Resistances',
+        [10],
+      ),
+      explicitMod(
+        '+7% to Chaos and Fire Resistances',
+        '+#% to Chaos and Fire Resistances',
+        [7],
+      ),
+    ])
+    expect(itemTotals(item).resistance).toEqual({ elemental: 27, chaos: 7 })
   })
 
   test('a rune line of all elemental resistances counts ×3 like any other source', () => {

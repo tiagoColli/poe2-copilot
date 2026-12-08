@@ -1,4 +1,5 @@
 import type { ItemProperty, ParsedItem } from '../item-text/types.ts'
+import { modKey } from './key.ts'
 import { round2 } from './round.ts'
 import type { DamageRange, PropertyPair, PropertyValue } from './types.ts'
 
@@ -9,6 +10,19 @@ const ELEMENT_DAMAGE_NAMES = new Set([
   'Cold Damage',
   'Lightning Damage',
 ])
+
+const AUGMENTED = / \(augmented\)/g
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g
+const PLURAL_AFTER_NUMBER = /# (\w+?)s\b/g
+
+function textKey(text: string): string {
+  return modKey(
+    text
+      .replace(AUGMENTED, '')
+      .replace(NUMBER, '#')
+      .replace(PLURAL_AFTER_NUMBER, '# $1'),
+  )
+}
 
 function damageRange(min: number, max: number): DamageRange {
   return { min, max, average: round2((min + max) / 2) }
@@ -47,7 +61,7 @@ function rowsOf(property: ItemProperty): PropertyValue[] {
   }
   return [
     {
-      key: property.name ?? property.text,
+      key: property.name ?? textKey(property.text),
       name,
       texts: [property.text],
       value,

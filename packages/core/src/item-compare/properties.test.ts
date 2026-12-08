@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import type { ItemProperty, ParsedItem } from '../item-text/types.ts'
+import type { ItemProperty } from '../item-text/types.ts'
 import { itemPropertyValues, pairProperties } from './properties.ts'
-import { fixtureItem } from './test-items.ts'
+import { fixtureItem, withProperties } from './test-items.ts'
 
 const rows = (name: string) => itemPropertyValues(fixtureItem(name))
 const row = (name: string, key: string) =>
@@ -9,9 +9,12 @@ const row = (name: string, key: string) =>
 const pair = (first: string, second: string) =>
   pairProperties(rows(first), rows(second))
 
-function withProperties(properties: readonly ItemProperty[]): ParsedItem {
-  return { ...fixtureItem('0.5.5/rare-ring-crafted.advanced'), properties }
-}
+const armour = (value: number): ItemProperty => ({
+  text: `Armour: ${String(value)}`,
+  name: 'Armour',
+  augmented: false,
+  parts: [{ min: value, max: value }],
+})
 
 describe('itemPropertyValues', () => {
   test('a single-element damage line is one row keyed by its tag', () => {
@@ -110,6 +113,47 @@ describe('itemPropertyValues', () => {
     ])
   })
 
+  test('two number rows with one key are summed; a row with no value makes the sum null', () => {
+    expect(
+      itemPropertyValues(withProperties([armour(100), armour(23)]))[0]?.value,
+    ).toBe(123)
+    const partless: ItemProperty = {
+      text: 'Armour:',
+      name: 'Armour',
+      augmented: false,
+      parts: [],
+    }
+    expect(
+      itemPropertyValues(withProperties([armour(100), partless]))[0]?.value,
+    ).toBeNull()
+  })
+
+  test('a damage average is rounded to two decimals', () => {
+    const found = itemPropertyValues(
+      withProperties([
+        {
+          text: 'Physical Damage: 0.1-0.2',
+          name: 'Physical Damage',
+          augmented: false,
+          parts: [{ min: 0.1, max: 0.2 }],
+        },
+      ]),
+    )
+    expect(found[0]?.value).toEqual({ min: 0.1, max: 0.2, average: 0.15 })
+  })
+
+  test('a property with no name is keyed by its text with numbers as #, augmented dropped and the word after a number singular', () => {
+    expect(
+      rows('ee2/charm-quality.advanced').map(candidate => candidate.key),
+    ).toEqual(
+      expect.arrayContaining([
+        'Lasts # Second',
+        'Consumes # of # Charge on use',
+        'Your speed is unaffected by Slows',
+      ]),
+    )
+  })
+
   test('the input is not mutated', () => {
     const item = fixtureItem('ee2/rare-item.advanced')
     const copy = structuredClone(item)
@@ -179,6 +223,25 @@ describe('pairProperties', () => {
       pairs.both.find(candidate => candidate.key === 'Energy Shield')
         ?.difference,
     ).toBe(204)
+  })
+
+  test('two charms pair their nameless lines whatever the numbers', () => {
+    const pairs = pair(
+      '0.5.5/charm-no-quality.advanced',
+      'ee2/charm-quality.advanced',
+    )
+    expect(
+      pairs.both.find(candidate => candidate.key === 'Lasts # Second'),
+    ).toMatchObject({
+      first: { texts: ['Lasts 1 Second'], value: 1 },
+      second: { texts: ['Lasts 3.40 (augmented) Seconds'], value: 3.4 },
+      difference: 2.4,
+    })
+    expect(
+      pairs.both.find(
+        candidate => candidate.key === 'Consumes # of # Charge on use',
+      )?.first.texts,
+    ).toEqual(['Consumes 80 of 80 Charges on use'])
   })
 
   test('two null rows with one text pair with a null difference', () => {

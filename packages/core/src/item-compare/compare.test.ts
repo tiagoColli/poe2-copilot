@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { parseItemText } from '../item-text/parse.ts'
 import { listFixtures } from '../item-text/test-fixtures.ts'
 import { compareItems } from './compare.ts'
-import { fixtureItem } from './test-items.ts'
+import { fixtureItem, unrevealedMod, withMods } from './test-items.ts'
 
 const BODY = '0.5.5/rare-body-armour.advanced'
 const BODY_ENHANCED = '0.5.5/rare-body-armour-corruption-enhancement.advanced'
@@ -54,8 +54,15 @@ describe('compareItems', () => {
     expect(result.mods.onlySecond.map(total => total.key)).toContain(
       '#% reduced Attack Speed',
     )
-    expect(result.first.totals.dps).not.toBeNull()
-    expect(result.second.totals.dps).not.toBeNull()
+    expect(
+      result.properties.both.find(pair => pair.key === 'Physical Damage')
+        ?.difference,
+    ).toEqual({ min: -262, max: -500, average: -381 })
+    expect(result.first.totals.dps).toEqual({
+      physical: 521.97,
+      elemental: 88.27,
+    })
+    expect(result.second.totals.dps).toEqual({ physical: 41.7, elemental: 0 })
   })
 
   test('two items of one class say so', () => {
@@ -100,6 +107,34 @@ describe('compareItems', () => {
     expect(first.baseType).toBeNull()
     expect(first.name).toBe('Sapphire of Success')
     expect(first.itemClass).toBe('Jewels')
+  })
+
+  test('each side carries its own name, resolved base type, class and rarity', () => {
+    const result = compare(BODY, SPEAR)
+    expect(result.first).toMatchObject({
+      name: 'Tempest Shelter',
+      baseType: 'Death Mail',
+      itemClass: 'Body Armours',
+      rarity: 'rare',
+    })
+    expect(result.second).toMatchObject({
+      name: "Tyranny's Grip",
+      baseType: 'Ironhead Spear',
+      itemClass: 'Spears',
+      rarity: 'unique',
+    })
+  })
+
+  test('unrevealed prefixes and suffixes are reported per side', () => {
+    const veiled = withMods([
+      unrevealedMod('prefix'),
+      unrevealedMod('suffix'),
+      unrevealedMod('suffix'),
+      unrevealedMod('suffix'),
+    ])
+    const result = compareItems(veiled, fixtureItem(BODY))
+    expect(result.first.unrevealed).toEqual({ prefixes: 1, suffixes: 3 })
+    expect(result.second.unrevealed).toEqual({ prefixes: 0, suffixes: 0 })
   })
 
   test('an unparsed line is counted on its side and changes no mod', () => {

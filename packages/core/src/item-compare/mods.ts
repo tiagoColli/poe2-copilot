@@ -39,7 +39,9 @@ function partsOf(mod: ItemMod): ModPart[] {
     source: mod.source,
     text: line.text,
     template: line.template,
-    values: line.values.map(value => value.value),
+    values: line.values.map(value =>
+      Number.isFinite(value.value) ? value.value : 0,
+    ),
     gameTier: mod.header?.tier ?? null,
   }))
 }

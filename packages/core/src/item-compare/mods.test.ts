@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import type { ItemMod, ParsedItem } from '../item-text/types.ts'
 import { pairMods, totalMods } from './mods.ts'
-import { fixtureItem } from './test-items.ts'
+import {
+  explicitMod,
+  fixtureItem,
+  unrevealedMod,
+  withMods,
+} from './test-items.ts'
 
 const find = (item: ParsedItem, key: string) =>
   totalMods(item).totals.find(total => total.key === key)
@@ -28,10 +33,52 @@ describe('totalMods', () => {
       '#% increased Evasion Rating',
     )
     expect(total?.values).toEqual([138])
+    expect(total?.templates).toEqual(['#% increased Evasion Rating'])
     expect(total?.parts.map(part => part.source)).toEqual([
       'explicit',
       'explicit',
     ])
+  })
+
+  test('a +# and a -# line of one stat on one item keep both templates in first-seen order', () => {
+    const plus = explicitMod(
+      '+20% to Fire Resistance',
+      '+#% to Fire Resistance',
+      [20],
+    )
+    const minus = explicitMod(
+      '-10% to Fire Resistance',
+      '-#% to Fire Resistance',
+      [-10],
+    )
+    expect(
+      find(withMods([plus, minus]), '#% to Fire Resistance'),
+    ).toMatchObject({
+      templates: ['+#% to Fire Resistance', '-#% to Fire Resistance'],
+      values: [10],
+    })
+    expect(
+      find(withMods([minus, plus]), '#% to Fire Resistance')?.templates,
+    ).toEqual(['-#% to Fire Resistance', '+#% to Fire Resistance'])
+  })
+
+  test('decimal values are summed to two decimals', () => {
+    const item = withMods([
+      explicitMod('0.1% of Damage Leeched', '#% of Damage Leeched', [0.1]),
+      explicitMod('0.2% of Damage Leeched', '#% of Damage Leeched', [0.2]),
+    ])
+    expect(find(item, '#% of Damage Leeched')?.values).toEqual([0.3])
+  })
+
+  test('a value that is not finite is read as 0', () => {
+    const item = withMods([
+      explicitMod('+1e999 to maximum Life', '+# to maximum Life', [
+        Number.POSITIVE_INFINITY,
+      ]),
+    ])
+    const total = find(item, '# to maximum Life')
+    expect(total?.values).toEqual([0])
+    expect(total?.parts[0]?.values).toEqual([0])
   })
 
   test('an implicit and an explicit line of one stat are one total', () => {
@@ -71,6 +118,19 @@ describe('totalMods', () => {
     expect(total?.values).toEqual([])
   })
 
+  test('unrevealed prefixes and suffixes are counted apart', () => {
+    const item = withMods([
+      unrevealedMod('prefix'),
+      unrevealedMod('suffix'),
+      unrevealedMod('suffix'),
+      unrevealedMod('suffix'),
+    ])
+    expect(totalMods(item)).toEqual({
+      totals: [],
+      unrevealed: { prefixes: 1, suffixes: 3 },
+    })
+  })
+
   test('unrevealed mods are counted by type and not grouped', () => {
     const { totals, unrevealed } = totalMods(
       fixtureItem('0.5.5/unique-jewel-veiled.advanced'),
@@ -103,6 +163,17 @@ describe('totalMods', () => {
       candidate.key.startsWith('Has # to # Physical damage'),
     )
     expect(total?.parts[0]?.values).toEqual([10, 14, 4, 5])
+  })
+
+  test('a line with a range and an original value uses its current value', () => {
+    const total = find(
+      fixtureItem('0.5.5/rare-boots-fractured.advanced'),
+      '#% reduced Slowing Potency of Debuffs on You',
+    )
+    expect(total?.parts[0]?.text).toBe(
+      '24(25-21)% reduced Slowing Potency of Debuffs on You',
+    )
+    expect(total?.values).toEqual([24])
   })
 
   test('desecrated parts keep their tiers', () => {
@@ -140,7 +211,23 @@ describe('pairMods', () => {
     const cold = pairs.both.find(pair => pair.key === '#% to Cold Resistance')
     expect(cold?.first.values).toEqual([41])
     expect(cold?.second.values).toEqual([-10])
+    expect(cold?.first.templates).toEqual(['+#% to Cold Resistance'])
+    expect(cold?.second.templates).toEqual(['-#% to Cold Resistance'])
     expect(cold?.difference).toEqual([-51])
+  })
+
+  test('a decimal difference is rounded to two decimals', () => {
+    const leech = (value: number) =>
+      totalMods(
+        withMods([
+          explicitMod(
+            `${String(value)}% of Damage Leeched`,
+            '#% of Damage Leeched',
+            [value],
+          ),
+        ]),
+      ).totals
+    expect(pairMods(leech(0.3), leech(1.2)).both[0]?.difference).toEqual([0.9])
   })
 
   test('a mod with no values pairs with an empty difference', () => {
