@@ -216,6 +216,88 @@ is `{ modId, generationType, group, requiredLevel, tier, tierCount, tied, mod }`
 - A base whose class or `mods_by_base` row is missing gives `mods: []` and a
   `problem`, logged as a warning.
 
+### Stat bridge
+
+`stat_bridge` links the two stat id spaces: RePoE stat translation rows
+(`ref_stat_translations`, keyed by their stat ids joined by commas, the ids the
+build coach and the mods use) and trade2 stat ids (`ref_trade_stats`,
+`explicit.stat_3299347043`, the ids a trade search filters on). It is derived
+data, built only from those two tables and the stats of `ref_mods`, never
+from a list in code. Each row is either:
+
+- a **link**: `tradeStatId`, `tradeGroup`, `repoeStatIds`, the `method` that
+  found it, both texts (`tradeTexts`, `repoeText`); or
+- an **unmatched** stat on one side, with its text and a `reason`
+  (`no-match` or `ambiguous-text`); the other side is null.
+
+**The rule** (`buildStatBridge` in `@poe2/core`), for each trade2 stat id, in
+order:
+
+1. `listed`: the RePoE rows whose `trade_stats` list this exact id. RePoE
+   lists ids per text line, so one id can link to several rows (`# to Spirit`
+   links to `local_spirit`, `base_spirit` and `base_spirit_from_equipment`);
+   all are kept, none is picked.
+2. `hash`: no row lists it, but rows list the same id after its group prefix
+   in another group (`sanctum.stat_3376488707` through
+   `explicit.stat_3376488707`). An option after `|` is part of the id:
+   `stat_3831171903|9` and `stat_3831171903|7` are two keystones.
+3. `text`: neither; one of its texts equals a RePoE variant's text with markup
+   shown as its display text and each value as `#` (the template `renderMod`
+   fills), that template belongs to exactly one row, and no other trade id of
+   the same group has that text.
+
+Anything else is unmatched: `ambiguous-text` when the text fits several rows
+or several ids share it, `no-match` otherwise. No word is removed to make a
+text fit (`Bonded: # to maximum Mana` and `# to Armour (Local)` stay
+unmatched). On the RePoE side, every row a mod's stat resolves to (the row
+`renderMod` uses) that no trade id links to is listed unmatched with its
+template; a mod stat with no translation row has no text and is only counted.
+
+**Rebuild.** `rebuildStatBridge(db)` runs at the end of both imports
+(`refresh-reference` and `trade2-reference`, so `pnpm trade2:import` too), as
+their child run `stat_bridge`, labelled like the import. It takes its lock
+before reading, so two imports finishing together rebuild one after the other
+and the second reads both. Rows that did not change are not written; a
+changed row counts as one deleted and one inserted. With no stat translations
+or no trade stats yet it writes nothing and the child run warns
+(`stat bridge not rebuilt: no-trade-stats`). The child run's event carries the
+report: per trade2 group `{ ids, matched, unmatched, listed, hash, text, rate }`
+(`rate` = matched / ids, also printed in the event message), and
+for RePoE the rows used by mods, matched, unmatched, the stats with no text and
+a split per mod domain. `statBridgeReport(db)` gives the per-group counts and
+the RePoE unmatched count from the table at any time.
+
+```ts
+import { bridgedMods } from '@poe2/db'
+
+const result = await bridgedMods(
+  db,
+  {
+    tradeStatId: 'explicit.stat_3299347043',
+    values: [120],
+    base: { name: 'Rusted Cuirass' },
+  },
+  { log: logger },
+)
+```
+
+**`bridgedMods(db, { tradeStatId, values?, base? }, { log })`** takes what a
+parsed item's mod gives (the trade2 stat id, the numbers of its text in order,
+and the base when known, as an id or an exact item base name) and returns
+`{ tradeStatId, status, reason, tradeTexts, stats, base, mods, valueCheck, problem? }`.
+`status` is `matched`, `unmatched` (with the row's reason) or `unknown` (not
+in the bridge). `stats` are the linked RePoE rows. With a base, `mods` are the
+`modsForBase` mods that carry one of those stats, each with its tier,
+`statIds`, its `ranges` in the trade text's units (the variant whose template
+equals the trade text, so a `reduced` stat is negative, as trade2 writes it)
+and `fit`. With `values`, mods whose range cannot hold them are dropped; tier
+ranges can touch, so a value can keep two tiers, and a mod linked through
+several rows is kept when one of them fits. Bounds are rounded as the game
+shows them. `fit` is null when no variant matches the trade text; such a mod
+is kept, and `valueCheck` is `partly` (`checked` when every mod returned was
+compared, `none` without values). Without a base, or with a base name that several item
+bases share, `mods` is empty (with a `problem` for the name).
+
 `game_versions` is filled by `ensureGameVersion` and `setGameVersion` (see
 [Game versions](#game-versions)), and `leagues` by `upsertLeague(db, { name,
 realm, active, startsAt?, endsAt?, gameVersion? })`, from the importers, never

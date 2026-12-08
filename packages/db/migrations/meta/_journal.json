@@ -85,6 +85,13 @@
       "when": 1796692087217,
       "tag": "0011_passive_tree",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796697926411,
+      "tag": "0012_stat_bridge",
+      "breakpoints": true
     }
   ]
 }

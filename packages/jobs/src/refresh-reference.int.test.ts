@@ -17,11 +17,13 @@ import {
   createRawStore,
   createRunStore,
   gameVersions,
+  importCurrent,
   ingestEvents,
   ingestRuns,
   migrateDatabase,
   rawObjects,
   refMods,
+  statBridge,
   type Db,
   type DbHandle,
   type RefTable,
@@ -40,6 +42,8 @@ import type { JobRuntime } from './define.ts'
 import { refreshReference } from './refresh-reference.ts'
 import { repoeTables } from './repoe-rows.ts'
 import { wrap } from './run.ts'
+import { trade2FixtureData } from './test-trade2-fixtures.ts'
+import { trade2Rows, trade2Tables } from './trade2-rows.ts'
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 })
 
@@ -302,14 +306,16 @@ describe('refresh-reference', () => {
       sourceVersion: '0.5.5.10',
     })
     expect([...children.keys()].sort()).toEqual(
-      ['index', ...repoeDatasets].sort(),
+      ['index', ...repoeDatasets, 'stat_bridge'].sort(),
     )
     for (const child of children.values()) {
       expect(child, child.dataset ?? '').toMatchObject({
         status: 'succeeded',
         sourceVersion: '0.5.5.10',
       })
-      expect(child.rawHash).toMatch(/^[0-9a-f]{64}$/)
+      if (child.dataset !== 'stat_bridge') {
+        expect(child.rawHash).toMatch(/^[0-9a-f]{64}$/)
+      }
     }
     const state = await refState(env.db)
     for (const dataset of repoeDatasets) {
@@ -648,5 +654,59 @@ describe('refresh-reference', () => {
     expect(run.status).toBe('expired')
     expect([...children.keys()].sort()).toEqual(['index', first, second].sort())
     expect((await refState(env.db))[third]).toEqual([])
+  })
+  test('a RePoE import ends with a stat_bridge child run that rebuilds the bridge', async () => {
+    const env = await setup()
+    const trade2 = await trade2FixtureData()
+    await importCurrent(
+      env.db,
+      trade2Tables.stats,
+      trade2Rows.stats(trade2.stats).rows,
+    )
+    expect(await runJob(env)).toMatchObject({ ok: true })
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('succeeded')
+    const rows = await env.db.select().from(statBridge)
+    const linked = rows.filter(row => row.method === 'listed')
+    expect(linked.length).toBeGreaterThan(0)
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        tradeStatId: 'explicit.stat_3299347043',
+        repoeStatIds: 'base_maximum_life',
+        method: 'listed',
+      }),
+    )
+    expect(children.get('stat_bridge')).toMatchObject({
+      status: 'succeeded',
+      sourceVersion: '0.5.5.10',
+      fetched: rows.length,
+      upserted: rows.length,
+    })
+  })
+
+  test('with no trade2 stats the bridge is skipped with a warning and left as it was', async () => {
+    const env = await setup()
+    expect(await runJob(env)).toMatchObject({ ok: true })
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('succeeded')
+    expect(await messagesOf(env.db, children.get('stat_bridge')?.id)).toEqual([
+      'stat bridge not rebuilt: no-trade-stats',
+    ])
+    expect(await env.db.select().from(statBridge)).toEqual([])
+  })
+  test('a dataset that fails still rebuilds the bridge, and the job still fails', async () => {
+    const env = await setup()
+    const trade2 = await trade2FixtureData()
+    await importCurrent(
+      env.db,
+      trade2Tables.stats,
+      trade2Rows.stats(trade2.stats).rows,
+    )
+    expect(await runJob(env, nulMods())).toMatchObject({ ok: false })
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('failed')
+    expect(children.get('mods')?.status).toBe('failed')
+    expect(children.get('stat_bridge')).toMatchObject({ status: 'succeeded' })
+    expect((await env.db.select().from(statBridge)).length).toBeGreaterThan(0)
   })
 })

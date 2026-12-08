@@ -18,6 +18,7 @@ import {
 } from './dataset-runs.ts'
 import { defineJob, type JobContext } from './define.ts'
 import type { ChildRunLog } from './run-log.ts'
+import { runStatBridge, STAT_BRIDGE_DATASET } from './stat-bridge-run.ts'
 import { trade2Rows, trade2Tables, type Trade2Rows } from './trade2-rows.ts'
 
 export const TRADE2_REFERENCE = 'trade2-reference'
@@ -104,6 +105,12 @@ async function importAll(
       failures.push({ dataset, error })
     }
   }
+  ctx.signal.throwIfAborted()
+  try {
+    await runStatBridge(ctx, version)
+  } catch (error) {
+    failures.push({ dataset: STAT_BRIDGE_DATASET, error })
+  }
   if (failures.length > 0) throw failureFor(TRADE2_REFERENCE, failures)
   return { gameVersion: version, datasets }
 }
@@ -114,7 +121,8 @@ async function importAll(
  * only the label the run and its raw files carry: the given one, which may be
  * a version announced but not live yet, or the newest stored. A body equal to
  * the last successful run's is left alone; a dataset that fails leaves its
- * table as it was and the others still import.
+ * table as it was and the others still import. The stat bridge is rebuilt
+ * after the datasets, in its own child run.
  */
 export const trade2Reference = defineJob({
   name: TRADE2_REFERENCE,

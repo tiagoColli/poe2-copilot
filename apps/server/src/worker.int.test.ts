@@ -586,7 +586,7 @@ describe('refresh-reference through the worker', () => {
         )
       await expect
         .poll(finished, { timeout: 60_000, interval: 250 })
-        .toEqual([{ status: 'succeeded', children: 15 }])
+        .toEqual([{ status: 'succeeded', children: 16 }])
       const mods = await scratchQuery<{ count: number }>(
         database.url,
         'select count(*)::int as count from ref_mods',

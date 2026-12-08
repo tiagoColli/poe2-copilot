@@ -18,9 +18,11 @@ import {
   createRunStore,
   gameVersions,
   ingestEvents,
+  importCurrent,
   ingestRuns,
   migrateDatabase,
   rawObjects,
+  statBridge,
   tradeFilters,
   tradeItems,
   tradeStatic,
@@ -42,7 +44,9 @@ import { asc, eq, isNull } from 'drizzle-orm'
 import type { Job as PgJob, JobResult } from 'pg-boss'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import type { JobRuntime } from './define.ts'
+import { repoeRows, repoeTables } from './repoe-rows.ts'
 import { wrap } from './run.ts'
+import { repoeFixtureData } from './test-repoe-fixtures.ts'
 import {
   trade2FixtureData,
   type Trade2FixtureData,
@@ -351,13 +355,33 @@ function asHelperRow({
 const errorOf = (child: { error: unknown } | undefined) =>
   child?.error as { name: string; message: string } | undefined
 
+async function loadRepoe(db: Db): Promise<void> {
+  const repoe = await repoeFixtureData()
+  await importCurrent(
+    db,
+    repoeTables.stat_translations,
+    repoeRows.stat_translations(repoe.stat_translations).rows,
+  )
+  await importCurrent(db, repoeTables.mods, repoeRows.mods(repoe.mods).rows)
+}
+
+async function bridgeEvents(db: Db, runId: string | undefined) {
+  return db
+    .select()
+    .from(ingestEvents)
+    .where(eq(ingestEvents.runId, runId ?? ''))
+    .orderBy(asc(ingestEvents.time))
+}
+
 describe('trade2-reference', () => {
   test('J1: a first run imports the 4 datasets, each in its own child run, with the counts the rows give', async () => {
     const env = await setup()
     expect(await runJob(env)).toMatchObject({ ok: true })
     const { run, children } = await lastRun(env.db)
     expect(run).toMatchObject({ status: 'succeeded', source: 'trade2-data' })
-    expect([...children.keys()].sort()).toEqual([...trade2DataDatasets].sort())
+    expect([...children.keys()].sort()).toEqual(
+      [...trade2DataDatasets, 'stat_bridge'].sort(),
+    )
     const expected = expectedRows()
     const counts = fixtureEntryCounts()
     const state = await refState(env.db)
@@ -753,5 +777,84 @@ describe('trade2-reference', () => {
     })
     expect(await messagesOf(env.db, back?.id)).toContain('no change')
     expect(await refState(env.db)).toEqual(imported)
+  })
+  test('J20: a trade2 import ends with a stat_bridge child that rebuilds the bridge and reports per group; a second run with the same bodies writes nothing', async () => {
+    const env = await setup()
+    await loadRepoe(env.db)
+    expect(await runJob(env)).toMatchObject({ ok: true })
+    const first = await lastRun(env.db)
+    const bridge = first.children.get('stat_bridge')
+    const rows = await env.db.select().from(statBridge)
+    expect(rows.length).toBeGreaterThan(0)
+    expect(bridge).toMatchObject({
+      status: 'succeeded',
+      sourceVersion: '0.5.5',
+      fetched: rows.length,
+      upserted: rows.length,
+      deleted: 0,
+      rawHash: null,
+    })
+    const [event] = await bridgeEvents(env.db, bridge?.id)
+    expect(event).toMatchObject({ level: 'info', step: 'stat-bridge' })
+    expect(event?.message).toMatch(
+      /^stat_bridge: \d+ links, \d+ trade ids and \d+ RePoE stats unmatched; \d+ inserted, 0 deleted; matched per trade2 group: (\w+ \d+\.\d%(, )?)+$/,
+    )
+    const report = (
+      event?.data as {
+        report: {
+          trade: Record<string, { ids: number; matched: number; rate: number }>
+        }
+      }
+    ).report
+    expect(report.trade['explicit']?.matched).toBeGreaterThan(0)
+    expect(event?.message).toContain(
+      `explicit ${((report.trade['explicit']?.rate ?? 0) * 100).toFixed(1)}%`,
+    )
+    const tradeIds = new Set(
+      (await env.db.select().from(statBridge))
+        .filter(row => row.tradeGroup === 'explicit')
+        .map(row => row.tradeStatId),
+    )
+    expect(report.trade['explicit']?.ids).toBe(tradeIds.size)
+
+    expect(await runJob(env)).toMatchObject({ ok: true })
+    const second = (await lastRun(env.db)).children.get('stat_bridge')
+    expect(second).toMatchObject({
+      status: 'succeeded',
+      fetched: rows.length,
+      upserted: 0,
+      deleted: 0,
+    })
+  })
+
+  test('J21: with no RePoE stat translations the stat_bridge child warns, writes nothing and the run succeeds', async () => {
+    const env = await setup()
+    expect(await runJob(env)).toMatchObject({ ok: true })
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('succeeded')
+    const bridge = children.get('stat_bridge')
+    expect(bridge).toMatchObject({ status: 'succeeded', upserted: 0 })
+    expect(await bridgeEvents(env.db, bridge?.id)).toMatchObject([
+      {
+        level: 'warn',
+        message: 'stat bridge not rebuilt: no-stat-translations',
+      },
+    ])
+    expect(await env.db.select().from(statBridge)).toEqual([])
+  })
+
+  test('J22: a dataset that fails still rebuilds the bridge, and the job still fails', async () => {
+    const env = await setup()
+    await loadRepoe(env.db)
+    const outcome = await runJob(env, driftedItems())
+    expect(outcome).toMatchObject({
+      ok: true,
+      results: [{ status: 'deadletter' }],
+    })
+    const { run, children } = await lastRun(env.db)
+    expect(run.status).toBe('failed')
+    expect(children.get('items')?.status).toBe('failed')
+    expect(children.get('stat_bridge')).toMatchObject({ status: 'succeeded' })
+    expect((await env.db.select().from(statBridge)).length).toBeGreaterThan(0)
   })
 })
