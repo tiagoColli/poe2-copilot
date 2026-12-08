@@ -377,7 +377,7 @@ describe('the runtime’s lifetime in start()', () => {
     expect(await refuses(server.port)).toBe(true)
   })
 
-  test('start gives createRuntime the config and the logger, and leaves the adapter list to it', async () => {
+  test('start gives createRuntime the config and the logger, and leaves the adapter list and the redactor to it', async () => {
     const seen: RuntimeOptions[] = []
     await serve(
       {},

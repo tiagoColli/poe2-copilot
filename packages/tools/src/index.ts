@@ -1,3 +1,4 @@
+import { jobRunStatus, listJobs, runJob } from './jobs.ts'
 import { kbSearch } from './kb-search.ts'
 import { leagueState } from './league-state.ts'
 import { ping } from './ping.ts'
@@ -6,6 +7,7 @@ import { createRegistry } from './registry.ts'
 export {
   defineTool,
   requireDb,
+  requireJobs,
   ToolError,
   toolJsonSchema,
   type Tool,
@@ -28,4 +30,11 @@ export {
 export { sourceToolError } from './source-errors.ts'
 
 // Adding a tool: one file in this folder and one entry in this list.
-export const registry = createRegistry([ping, leagueState, kbSearch])
+export const registry = createRegistry([
+  ping,
+  leagueState,
+  kbSearch,
+  listJobs,
+  runJob,
+  jobRunStatus,
+])

@@ -1,12 +1,21 @@
 import {
   createHttpClient,
   createMemoryHttpCacheStore,
+  createRedactor,
   scrubSecrets,
+  secretKeys,
   type Config,
   type HttpClient,
   type Logger,
+  type Redactor,
 } from '@poe2/core'
 import { createDb, createHttpCacheStore, type Db } from '@poe2/db'
+import {
+  createJobControl,
+  jobs as shippedJobs,
+  type JobControl,
+  type JobList,
+} from '@poe2/jobs'
 import {
   adapters as defaultAdapters,
   createSources,
@@ -30,13 +39,19 @@ export const DB_STATEMENT_TIMEOUT_MS = 15_000
 export type RuntimeOptions = {
   config: Pick<
     Config,
-    'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'DATABASE_URL' | 'HOSTED'
+    'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'HOSTED' | (typeof secretKeys)[number]
   >
   logger: Logger
   adapters?: readonly SourceAdapter[]
   dbConnectTimeoutMs?: number
   dbCloseTimeoutMs?: number
   dbStatementTimeoutMs?: number
+  /** The jobs chat tools may start. */
+  jobs?: JobList
+  /** Redacts the params of runs the chat tools start; defaults to every secret in `config`. */
+  redactor?: Redactor
+  /** The pg-boss schema chat jobs are sent to. */
+  jobSchema?: string
 }
 
 /** What one process shares between every tool call and every job. */
@@ -44,6 +59,8 @@ export type Runtime = {
   http: HttpClient<string>
   sources: Sources<string>
   db: Db | undefined
+  /** Starts chat jobs with trigger `tool`; undefined without a database. */
+  jobs: JobControl | undefined
   /** Where the response cache lives. `postgres` falls back to memory on failure. */
   cacheStore: 'postgres' | 'memory'
   close(): Promise<void>
@@ -104,6 +121,9 @@ export function createRuntime({
   dbConnectTimeoutMs = DB_CONNECT_TIMEOUT_MS,
   dbCloseTimeoutMs = DB_CLOSE_TIMEOUT_MS,
   dbStatementTimeoutMs = DB_STATEMENT_TIMEOUT_MS,
+  jobs = shippedJobs,
+  redactor,
+  jobSchema,
 }: RuntimeOptions): Runtime {
   const hosted = config.HOSTED
   const settings = sourceSettings(
@@ -117,6 +137,23 @@ export function createRuntime({
           onError: poolErrorLogger(url, logger),
           connectTimeoutMs: dbConnectTimeoutMs,
           statementTimeoutMs: dbStatementTimeoutMs,
+        })
+  const control =
+    handle === undefined
+      ? undefined
+      : createJobControl({
+          pool: handle.pool,
+          db: handle.db,
+          jobs,
+          redactor:
+            redactor ??
+            createRedactor(
+              Object.fromEntries(secretKeys.map(key => [key, config[key]])),
+            ),
+          logger,
+          trigger: 'tool',
+          scope: 'chat',
+          ...(jobSchema === undefined ? {} : { bossSchema: jobSchema }),
         })
   const memory = createMemoryHttpCacheStore()
   const store =
@@ -139,9 +176,11 @@ export function createRuntime({
     http,
     sources: createSources(http, { hosted }),
     db: handle?.db,
+    jobs: control,
     cacheStore: handle === undefined ? 'memory' : 'postgres',
     close: () =>
       (closing ??= closeAll([
+        () => control?.close() ?? Promise.resolve(),
         () => http.close(),
         () =>
           handle === undefined

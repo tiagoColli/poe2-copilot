@@ -2,6 +2,7 @@ import { createLogger, type Logger } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { Db } from '@poe2/db'
+import type { JobControl } from '@poe2/jobs'
 import {
   createRegistry,
   defineTool,
@@ -22,6 +23,7 @@ import {
 const noRuntime: ToolRuntime = {
   sources: testToolContext().sources,
   db: undefined,
+  jobs: undefined,
 }
 
 let out: Capture
@@ -173,7 +175,7 @@ describe('runTool', () => {
 })
 
 describe('runTool: the context a handler gets', () => {
-  test('a handler receives the runtime’s sources and database', async () => {
+  test('a tool gets ctx.sources, ctx.db and ctx.jobs from the runtime', async () => {
     const received: ToolContext[] = []
     const registry = createRegistry([
       defineTool({
@@ -195,15 +197,18 @@ describe('runTool: the context a handler gets', () => {
         },
       },
       db: Symbol('db') as unknown as Db,
+      jobs: Symbol('jobs') as unknown as JobControl,
     }
     const outcome = await run('captures', {}, 'http', registry, runtime)
     expect(outcome.kind).toBe('ok')
     expect(received).toHaveLength(1)
     expect(received[0]?.sources).toBe(runtime.sources)
     expect(received[0]?.db).toBe(runtime.db)
+    expect(received[0]?.jobs).toBe(runtime.jobs)
     expect(received[0]?.requestId).toBe(outcome.requestId)
     expect(Object.keys(received[0] ?? {}).sort()).toEqual([
       'db',
+      'jobs',
       'logger',
       'requestId',
       'sources',

@@ -23,7 +23,7 @@ export type Result =
 
 export type Outcome = { requestId: string } & Result
 
-export type ToolRuntime = Pick<Runtime, 'sources' | 'db'>
+export type ToolRuntime = Pick<Runtime, 'sources' | 'db' | 'jobs'>
 
 export type RunToolOptions = {
   logger: Logger
@@ -62,7 +62,7 @@ async function execute(
   rawInput: unknown,
   logger: Logger,
   requestId: string,
-  { sources, db }: ToolRuntime,
+  { sources, db, jobs }: ToolRuntime,
 ): Promise<Result> {
   try {
     const result = await registry.call(name, rawInput, {
@@ -70,6 +70,7 @@ async function execute(
       requestId,
       sources,
       db,
+      jobs,
     })
     if (result.kind !== 'ok') return result
     return { kind: 'ok', value: toJson(result.value) }

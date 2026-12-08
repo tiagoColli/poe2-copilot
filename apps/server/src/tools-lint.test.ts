@@ -93,6 +93,37 @@ describe('tools lint', () => {
     TIMEOUT,
   )
 
+  test.each([
+    ['@poe2/jobs', "import { createJobControl } from '@poe2/jobs'"],
+    [
+      'a @poe2/jobs sub-path',
+      "import { testJobRuntime } from '@poe2/jobs/testing'",
+    ],
+    [
+      'the jobs source by relative path',
+      "import { createJobControl } from '../../jobs/src/control.ts'",
+    ],
+  ])(
+    'a value import of %s in a tool is refused',
+    async (_name, line) => {
+      expect(await restrictedImports(TOOL_FILE, line)).toBe(1)
+    },
+    TIMEOUT,
+  )
+
+  test(
+    'a type import of @poe2/jobs in a tool is allowed',
+    async () => {
+      expect(
+        await restrictedImports(
+          TOOL_FILE,
+          "import type { JobControl } from '@poe2/jobs'\nimport { type StartIssue } from '@poe2/jobs'",
+        ),
+      ).toBe(0)
+    },
+    TIMEOUT,
+  )
+
   test(
     'a namespace import and a renamed import are reported',
     async () => {

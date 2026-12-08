@@ -378,6 +378,9 @@ importers:
       '@poe2/db':
         specifier: workspace:*
         version: link:../db
+      '@poe2/jobs':
+        specifier: workspace:*
+        version: link:../jobs
       '@poe2/sources':
         specifier: workspace:*
         version: link:../sources
