@@ -31,12 +31,15 @@ export const MAX_GUIDE_LINKS = 500
 
 const MAX_HOSTNAME = 253
 
-const noControlCharacters = /^\P{Cc}*$/u
+const notOneLine = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u
 
 function line(max: number) {
   return z
     .string()
-    .regex(noControlCharacters, 'must be one line with no control characters')
+    .refine(
+      value => !notOneLine.test(value),
+      'must be one line with no control, format or invisible characters',
+    )
     .trim()
     .min(1, 'must not be empty; leave the field out instead')
     .max(max)

@@ -1,5 +1,6 @@
 import {
   createLogger,
+  GUIDE_LINK_CAPS,
   parseGuideLinkList,
   type GuideLink,
   type GuideLinkList,
@@ -339,6 +340,88 @@ describe('importGuideLinks', () => {
         'stale',
         'stale',
       ])
+    })
+  })
+
+  test('I15 a link with every field at its cap stores a meta under 2,000 characters', async () => {
+    const label = 'h'.repeat(63)
+    const host = `${label}.${label}.${label}.${'h'.repeat(61)}`
+    const url = `https://${host}/${'p'.repeat(GUIDE_LINK_CAPS.url - host.length - 9)}`
+    const parsed = parseGuideLinkList({
+      links: [
+        {
+          url,
+          title: 't'.repeat(GUIDE_LINK_CAPS.title),
+          guideType: 'league start',
+          author: 'a'.repeat(GUIDE_LINK_CAPS.author),
+          class: 'c'.repeat(GUIDE_LINK_CAPS.class),
+          ascendancy: 'a'.repeat(GUIDE_LINK_CAPS.ascendancy),
+          skill: 's'.repeat(GUIDE_LINK_CAPS.skill),
+          rank: 'r'.repeat(GUIDE_LINK_CAPS.rank),
+          relevance: 'medium',
+          risk: 'medium',
+          note: 'n'.repeat(GUIDE_LINK_CAPS.note),
+        },
+      ],
+    })
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems))
+    await withRollback(db, async tx => {
+      await importGuideLinks(tx, parsed.list, { status: 'unreviewed', now: T1 })
+      const [row] = await rows(tx)
+      expect(Object.keys(row?.meta ?? {})).toHaveLength(9)
+      expect(JSON.stringify(row?.meta).length).toBeLessThan(2000)
+    })
+  })
+
+  test('I16 the stored url is the parsed URL without its fragment', async () => {
+    await withRollback(db, async tx => {
+      await importGuideLinks(
+        tx,
+        {
+          links: [
+            link(1, { url: 'https://Guides.Example.COM./a b?q=x y#top' }),
+            link(2, { url: 'https://\u0430pple.example/x' }),
+          ],
+        },
+        { status: 'unreviewed', now: T1 },
+      )
+      expect((await rows(tx)).map(row => row.url).sort()).toEqual([
+        'https://guides.example.com./a%20b?q=x%20y',
+        'https://xn--pple-43d.example/x',
+      ])
+    })
+  })
+
+  test('I17 keepReviewed leaves reviewed links as they are and counts them skipped', async () => {
+    await withRollback(db, async tx => {
+      await versions(tx)
+      await importGuideLinks(tx, three, { status: 'reviewed', now: T1 })
+      const before = await rows(tx)
+      const result = await importGuideLinks(
+        tx,
+        {
+          links: [
+            link(1, { title: 'Changed by the model' }),
+            link(2, { risk: 'medium' }),
+            link(4),
+          ],
+        },
+        { status: 'unreviewed', now: T2, keepReviewed: true },
+      )
+      expect(result).toMatchObject({
+        inserted: 1,
+        updated: 0,
+        unchanged: 0,
+        skipped: 2,
+      })
+      expect(result.links.map(({ outcome }) => outcome)).toEqual([
+        'skipped',
+        'skipped',
+        'inserted',
+      ])
+      const after = await rows(tx)
+      expect(after.slice(0, 3)).toEqual(before)
+      expect(after[3]).toMatchObject({ status: 'unreviewed', fetchedAt: T2 })
     })
   })
 

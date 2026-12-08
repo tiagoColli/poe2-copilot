@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
+import { z } from 'zod'
 import {
   GUIDE_LINK_CAPS,
+  guideLinkListSchema,
   GUIDE_TYPES,
   guideLinkKey,
   guideLinkSite,
@@ -287,6 +289,11 @@ describe('parseGuideLinkList', () => {
     ['a carriage return', '\r'],
     ['an escape', '\u001b'],
     ['a DEL', '\u007f'],
+    ['a line separator', '\u2028'],
+    ['a paragraph separator', '\u2029'],
+    ['a right-to-left override', '\u202e'],
+    ['a zero-width space', '\u200b'],
+    ['a lone surrogate', '\ud800'],
   ])('G23 %s in a string is refused, even at its end', (_name, char) => {
     for (const field of ['title', 'note', 'author']) {
       for (const value of [`a${char}b`, `ab${char}`]) {
@@ -297,6 +304,11 @@ describe('parseGuideLinkList', () => {
     expect(
       problems(parse([{ ...minimal, url: `${URL_A}${char}` }]))[0]?.path,
     ).toEqual(['links', 0, 'url'])
+  })
+
+  test('G23 the JSON schema carries no pattern: the one-line check stays in the parser', () => {
+    const schema = z.toJSONSchema(guideLinkListSchema, { io: 'input' })
+    expect(JSON.stringify(schema)).not.toContain('"pattern"')
   })
 
   test('G24 a host of 254 characters is refused, 253 accepted', () => {

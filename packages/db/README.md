@@ -423,8 +423,8 @@ a video is stored with its summary only.
 A guide link is a link to a guide we may read but never store: its URL and
 what a person typed about it, never its text. Lists are parsed by
 `parseGuideLinkList` (`@poe2/core`) and stored by
-**`importGuideLinks(db, list, { status, now? })`**, which returns
-`{ inserted, updated, unchanged, promoted, links }` (`links` holds each URL
+**`importGuideLinks(db, list, { status, now?, keepReviewed? })`**, which returns
+`{ inserted, updated, unchanged, promoted, skipped, links }` (`links` holds each URL
 with its outcome).
 
 - Source `guide-links` (`GUIDE_LINK_SOURCE`), kind `guide_link`, key
@@ -433,7 +433,7 @@ with its outcome).
   trailing `/` (the root stays `/`) and the query; no fragment. So
   `https://www.example.com/a/` and `https://example.com/a` are one link, and
   a list that holds both is refused.
-- Columns: `title`, `url` (as given, without its fragment), `author`,
+- Columns: `title`, `url` (parsed: host lowercased and in punycode, spaces percent-encoded, no fragment), `author`,
   `language` `en`, the game version (canonical, `1.0` is `1.0.0`; an unknown
   version refuses the whole list with `GuideLinkImportError` naming the link),
   `published_at` null, no body, no summary.
@@ -451,6 +451,9 @@ with its outcome).
   chat, `reviewed` from a reviewed list file). With `reviewed`, an unchanged
   link still `unreviewed` is promoted to `reviewed`; a `stale` one stays
   stale. With `unreviewed`, an unchanged reviewed link stays reviewed.
+- `keepReviewed` (the `import_guide_links` tool): a link already marked
+  `reviewed` is left as it is and counted `skipped`, so a chat cannot
+  overwrite reviewed metadata; only a reviewed list file replaces it.
 
 ### Searching documents
 
