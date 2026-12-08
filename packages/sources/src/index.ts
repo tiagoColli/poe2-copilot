@@ -89,3 +89,4 @@ export {
   trade2DataDatasets,
   type Trade2DataDataset,
 } from './trade2-data.ts'
+export { treeExport, treeTags, type TreeExport } from './tree.ts'

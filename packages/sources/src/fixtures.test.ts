@@ -28,9 +28,12 @@ import { exchangeHourResponse } from './ggg.ts'
 import { repoeRecordEntries } from './repoe-fixtures.ts'
 import { rawMarket } from './test-ggg-hour.ts'
 import { trade2DataRecordEntries } from './trade2-data-fixtures.ts'
+import { treeRecordEntries } from './tree-fixtures.ts'
+
+const chainedEntries = [...recordList, ...treeRecordEntries()]
 
 const everyEntry = [
-  ...recordList,
+  ...chainedEntries,
   ...repoeRecordEntries(),
   ...trade2DataRecordEntries(),
 ]
@@ -76,7 +79,7 @@ function storedStatuses(file: string): unknown[] {
 async function replayRecordList(): Promise<Map<RecordEntry, Replayed>> {
   const data = new Map<SourceAdapter, Map<string, unknown>>()
   const replayed = new Map<RecordEntry, Replayed>()
-  for (const entry of recordList) {
+  for (const entry of chainedEntries) {
     const { adapter, endpoint, file } = entry
     const earlier = data.get(adapter) ?? new Map<string, unknown>()
     data.set(adapter, earlier)
@@ -146,7 +149,7 @@ describe('committed fixtures', () => {
     },
   )
 
-  test.each(recordList)(
+  test.each(chainedEntries)(
     'every record-list entry replays and matches its schema ($file)',
     entry => {
       const { adapter, endpoint } = entry
