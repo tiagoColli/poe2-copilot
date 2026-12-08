@@ -1,12 +1,24 @@
 import { createLogger, type Logger } from '@poe2/core'
 import { capture, type Capture } from '@poe2/core/testing'
 import { eq, sql } from 'drizzle-orm'
-import { afterAll, describe, expect, test, vi } from 'vitest'
-import type { Db } from './client.ts'
-import { ensureGameVersion, setGameVersion } from './game-versions.ts'
-import { ReferenceDataError } from './reference-error.ts'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import { createDb, type Db, type DbHandle } from './client.ts'
+import {
+  ensureGameVersion,
+  newestGameVersion,
+  setGameVersion,
+} from './game-versions.ts'
+import { migrateDatabase } from './migrate.ts'
+import { NoGameVersionError, ReferenceDataError } from './reference-error.ts'
 import { gameVersions } from './schema/index.ts'
-import { testConfig } from './test-databases.ts'
+import {
+  createDatabase,
+  dropDatabase,
+  randomName,
+  testConfig,
+  testDatabaseUrl,
+  urlForDatabase,
+} from './test-databases.ts'
 import { createTestDb, withRollback } from './testing.ts'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -498,5 +510,61 @@ describe('the game_versions lock', () => {
       expect(heldInside).toBe(true)
       expect(await holdsLock(other.db, pid)).toBe(false)
     }
+  })
+})
+
+describe('newestGameVersion', () => {
+  async function insert(tx: Db, version: string, releasedAt: string) {
+    await tx
+      .insert(gameVersions)
+      .values({ version, releasedAt: new Date(releasedAt) })
+  }
+
+  const database = randomName('poe2_newest_version')
+  let own: DbHandle | undefined
+
+  beforeAll(async () => {
+    const url = urlForDatabase(testDatabaseUrl(), database)
+    await createDatabase(testDatabaseUrl(), database)
+    await migrateDatabase(url)
+    own = createDb(url)
+  }, 120_000)
+
+  afterAll(async () => {
+    await own?.close()
+    await dropDatabase(testDatabaseUrl(), database)
+  }, 120_000)
+
+  async function withNoVersions(fn: (tx: Db) => Promise<void>) {
+    if (own === undefined) throw new Error('the test database is not open')
+    await withRollback(own.db, fn)
+  }
+
+  test('G1: no game version row throws NoGameVersionError, a ReferenceDataError without a cause', async () => {
+    await withNoVersions(async tx => {
+      const error: unknown = await newestGameVersion(tx).catch(
+        (thrown: unknown) => thrown,
+      )
+      expect(error).toBeInstanceOf(NoGameVersionError)
+      expect(error).toBeInstanceOf(ReferenceDataError)
+      expect((error as Error).cause).toBeUndefined()
+      expect((error as Error).message).toContain('pnpm game-version:set')
+    })
+  })
+
+  test('G2: the newest of three rows by released_at, not by insert order', async () => {
+    await withNoVersions(async tx => {
+      await insert(tx, '0.5.5', '2026-09-02T00:00:00Z')
+      await insert(tx, '0.5.3', '2026-06-01T00:00:00Z')
+      await insert(tx, '0.5.6', '2026-11-01T00:00:00Z')
+      expect((await newestGameVersion(tx)).version).toBe('0.5.6')
+    })
+  })
+
+  test('G3: a single row is the newest', async () => {
+    await withNoVersions(async tx => {
+      await insert(tx, '0.5.5', '2026-09-02T00:00:00Z')
+      expect((await newestGameVersion(tx)).version).toBe('0.5.5')
+    })
   })
 })

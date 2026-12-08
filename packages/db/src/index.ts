@@ -15,6 +15,7 @@ export {
 export {
   ensureGameVersion,
   findGameVersion,
+  newestGameVersion,
   setGameVersion,
   type EnsureGameVersionOptions,
   type EnsureGameVersionResult,
@@ -66,6 +67,24 @@ export {
   type MigrateResult,
 } from './migrate.ts'
 export { modsForBase, type BaseMod, type ModsForBase } from './mods-for-base.ts'
+export { NoGameVersionError } from './reference-error.ts'
+export {
+  tradeFilters,
+  tradeItems,
+  tradeStatic,
+  tradeStats,
+  type TradeFilter,
+  type TradeFilterEntry,
+  type TradeFilterGroup,
+  type TradeGroup,
+  type TradeItem,
+  type TradeItemEntry,
+  type TradeRowData,
+  type TradeStat,
+  type TradeStatEntry,
+  type TradeStatic,
+  type TradeStaticEntry,
+} from './trade-reference.ts'
 export {
   importCurrent,
   ReferenceDataError,
@@ -119,6 +138,10 @@ export {
   refStatValueHandlers,
   refStatsByFile,
   refTagDetails,
+  refTradeFilters,
+  refTradeItems,
+  refTradeStatic,
+  refTradeStats,
   refUniques,
   RUN_STATUSES,
   RUN_TRIGGERS,

@@ -15,6 +15,10 @@ import {
   refStatTranslations,
   refStatValueHandlers,
   refTagDetails,
+  refTradeFilters,
+  refTradeItems,
+  refTradeStatic,
+  refTradeStats,
   refUniques,
 } from './index.ts'
 import { refKeyNames, refTable, type RefTable } from './ref-table.ts'
@@ -64,6 +68,29 @@ describe('the RePoE reference tables', () => {
   test('there are 14 tables, one per RePoE dataset', () => {
     expect(new Set(tables.map(([, name]) => name)).size).toBe(14)
   })
+})
+
+const tradeTables: [RefTable, string, string[]][] = [
+  [refTradeStats, 'ref_trade_stats', ['stat_id', 'text']],
+  [refTradeItems, 'ref_trade_items', ['type', 'name', 'disc']],
+  [refTradeStatic, 'ref_trade_static', ['static_id']],
+  [refTradeFilters, 'ref_trade_filters', ['filter_id']],
+]
+
+describe('the trade2 reference tables', () => {
+  test.each(
+    tradeTables.map(([table, name, keys]) => [name, table, keys] as const),
+  )(
+    'each trade2 ref table has its key columns, data jsonb and one unique on the keys: %s',
+    async (name, table, keys) => {
+      const sql = await ddl(table)
+      expect(sql).toMatch(new RegExp(`^CREATE TABLE "${name}" \\(`))
+      for (const key of keys) expect(sql).toContain(`"${key}" text NOT NULL`)
+      expect(sql).toContain('"data" jsonb NOT NULL')
+      expect(sql.match(/UNIQUE\(/g)).toHaveLength(1)
+      expect(sql).toContain(`UNIQUE(${keys.map(key => `"${key}"`).join(',')})`)
+    },
+  )
 })
 
 describe('refTable', () => {
