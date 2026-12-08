@@ -77,7 +77,9 @@ describe('parsePasteArgs', () => {
       await refusal(
         argv({ url: 'https://www.pathofexile.com/forum/view-post/26893395' }),
       ),
-    ).toBe('give the thread URL (…/forum/view-thread/<id>), not a post URL')
+    ).toBe(
+      '--url must be the thread URL (…/forum/view-thread/<id>), not a post URL',
+    )
   })
 
   test('A3: another host is refused', async () => {
@@ -190,6 +192,17 @@ describe('parsePasteArgs', () => {
     expect(await refusal(argv({ file: 'gone.html' }))).toBe(
       `--file not found: ${join(dir, 'gone.html')}`,
     )
+  })
+
+  test('P11: a bad URL is refused before a missing file is looked for', async () => {
+    expect(
+      await refusal(
+        argv({
+          url: 'http://www.pathofexile.com/forum/view-thread/1',
+          file: 'gone.html',
+        }),
+      ),
+    ).toBe('--url must start with https://')
   })
 
   test('A15: an empty file is refused', async () => {

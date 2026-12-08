@@ -23,7 +23,8 @@ import {
   PASTE_USAGE,
   type PasteArgs,
 } from './paste-args.ts'
-import { patchNotesPaste, type PasteData } from './paste-job.ts'
+import { pasteJobData, storePasteBody } from './paste-input.ts'
+import { patchNotesPaste } from './paste-job.ts'
 import { PasteRefusedError, refusePasteOverFeed } from './store.ts'
 
 const NO_NETWORK = 'this command makes no network request'
@@ -67,19 +68,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function jobData(args: PasteArgs, rawHash: string): PasteData {
-  return {
-    rawHash,
-    format: args.format,
-    threadId: args.threadId,
-    host: args.host,
-    title: args.title,
-    date: args.date.toISOString(),
-    dateOnly: args.dateOnly,
-    replace: args.replace,
-  }
-}
-
 /** `pnpm patch-note:add`: stores a patch note from a file, in this process, with no request to any site. */
 export async function runAddPatchNote({
   argv,
@@ -120,15 +108,7 @@ export async function runAddPatchNote({
       ),
       registry: rawRegistry,
     })
-    const rawHash = await rawStore.put(
-      'manual',
-      'patch-note',
-      args.label,
-      args.bytes,
-      {
-        contentType: args.format === 'html' ? 'text/html' : 'text/markdown',
-      },
-    )
+    const rawHash = await storePasteBody(rawStore, args)
     const runtime: JobRuntime = {
       http: noHttp,
       sources: noSources,
@@ -140,7 +120,7 @@ export async function runAddPatchNote({
     const result = await runJobOnce(patchNotesPaste, runtime, {
       logger,
       data: {
-        ...jobData(args, rawHash),
+        ...pasteJobData(args, rawHash),
         _run: cliRunMeta(env.USER),
       },
     })

@@ -24,7 +24,7 @@ kill_timeout = '30s'
   # would not last. Neither scheduled nor taken from the queue until the raw
   # store has a bucket backend; run them locally. refresh-tree is sent by
   # refresh-reference and needs its own entry.
-  JOBS_DISABLED = 'refresh-reference,patch-notes,trade2-reference,refresh-tree'
+  JOBS_DISABLED = 'refresh-reference,patch-notes,trade2-reference,refresh-tree,patch-notes-paste'
 
 [[vm]]
   size = 'shared-cpu-1x'

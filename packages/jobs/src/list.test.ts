@@ -148,7 +148,7 @@ describe('createJobList: run log fields', () => {
     expect(createJobList([job]).get('x')).toBe(job)
   })
 
-  test('the shipped list is noop, purge-run-events, purge-http-cache, refresh-reference, refresh-tree, patch-notes, leagues and trade2-reference, and only purge-run-events writes no run', async () => {
+  test('the shipped list is noop, purge-run-events, purge-http-cache, refresh-reference, refresh-tree, patch-notes, leagues, trade2-reference and the three manual jobs, and only purge-run-events writes no run', async () => {
     const { jobs } = await import('./index.ts')
     expect(jobs.list().map(job => job.name)).toEqual([
       'noop',
@@ -159,6 +159,9 @@ describe('createJobList: run log fields', () => {
       'patch-notes',
       'leagues',
       'trade2-reference',
+      'patch-notes-paste',
+      'set-game-version',
+      'set-league-start',
     ])
     expect(
       jobs
@@ -192,7 +195,7 @@ describe('createJobList: run log fields', () => {
     })
   })
 
-  test('the job list holds patch-notes with a cron and no patch-notes-paste', async () => {
+  test('the job list holds patch-notes with a cron, and patch-notes-paste without one', async () => {
     const { jobs } = await import('./index.ts')
     const feed = jobs.get('patch-notes')
     expect(feed).toMatchObject({
@@ -202,7 +205,8 @@ describe('createJobList: run log fields', () => {
       retry: { retryLimit: 0, expireInSeconds: 1800 },
     })
     expect(feed?.data.safeParse({}).success).toBe(true)
-    expect(jobs.get('patch-notes-paste')).toBeUndefined()
+    expect(jobs.get('patch-notes-paste')).toMatchObject({ source: 'manual' })
+    expect(jobs.get('patch-notes-paste')?.cron).toBeUndefined()
   })
 })
 

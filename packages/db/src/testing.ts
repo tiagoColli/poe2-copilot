@@ -52,6 +52,22 @@ export async function withLeaguesRollback<T>(
   })
 }
 
+/**
+ * A rollback transaction for tests that write game version rows before
+ * calling `setGameVersion`. `setGameVersion` takes the game_versions lock
+ * after such a write, and another file holding that lock while it writes the
+ * same version deadlocks with it, so each one takes the lock first here.
+ */
+export async function withGameVersionsRollback<T>(
+  db: Db,
+  fn: (tx: Db) => Promise<T>,
+): Promise<T> {
+  return withRollback(db, async tx => {
+    await tx.execute("select pg_advisory_xact_lock(hashtext('game_versions'))")
+    return fn(tx)
+  })
+}
+
 function parseUrl(url: string): URL {
   const parsed = URL.parse(url)
   if (parsed === null) {
