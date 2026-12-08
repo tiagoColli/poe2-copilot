@@ -1,5 +1,6 @@
 import { jobRunStatus, listJobs, runJob } from './jobs.ts'
 import { kbSearch } from './kb-search.ts'
+import { economyLeagues } from './economy-leagues.ts'
 import { leagueState } from './league-state.ts'
 import { ping } from './ping.ts'
 import { createRegistry } from './registry.ts'
@@ -21,6 +22,7 @@ export {
   type Registry,
 } from './registry.ts'
 
+export { economyLeagues, type EconomyLeaguesOutput } from './economy-leagues.ts'
 export {
   leagueState,
   leagueStateOf,
@@ -33,6 +35,7 @@ export { sourceToolError } from './source-errors.ts'
 export const registry = createRegistry([
   ping,
   leagueState,
+  economyLeagues,
   kbSearch,
   listJobs,
   runJob,
