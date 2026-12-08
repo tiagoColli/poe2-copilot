@@ -901,8 +901,10 @@ describe('ggg recorded fixtures', () => {
     ) as { snapshot: { responses: { headers: Record<string, unknown> }[] } }[]
     const headers = stored?.snapshot.responses[0]?.headers
     expect(headers).toBeDefined()
-    expect(headers).not.toHaveProperty('etag')
-    expect(headers).not.toHaveProperty('last-modified')
+    const names = Object.keys(headers ?? {}).map(name => name.toLowerCase())
+    expect(names).toContain('content-type')
+    expect(names).not.toContain('etag')
+    expect(names).not.toContain('last-modified')
   })
 
   test('the recorded hour is the last complete hour when it was recorded', () => {
