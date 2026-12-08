@@ -4,6 +4,8 @@ import type {
   GggExchangeMarket,
   GggExchangeResult,
   OverviewCore,
+  UniqueLine,
+  UniqueOverview,
   Poe2scoutLeague,
 } from '@poe2/sources'
 import { DIVINE_PATH, EXALTED_PATH, type PublishedHour } from './rates.ts'
@@ -109,4 +111,25 @@ export const notPublished: GggExchangeResult = {
   status: 'not-published',
   hour: HOUR,
   retryAt: new Date('2026-12-08T13:00:00Z'),
+}
+
+export function uniqueLine(
+  id: number,
+  primaryValue: number,
+  listingCount: number,
+): UniqueLine {
+  return {
+    id,
+    name: `unique-${String(id)}`,
+    primaryValue,
+    listingCount,
+    sparkline: { totalChange: 0, data: [] },
+  }
+}
+
+export function uniqueOverview(
+  overviewCore: OverviewCore | null,
+  lines: UniqueLine[],
+): Fetched<UniqueOverview> {
+  return fetched({ core: overviewCore, lines })
 }

@@ -1,3 +1,4 @@
+export { confidenceOf, type ConfidenceBasis } from './confidence.ts'
 export {
   resolveLeague,
   UnknownLeagueError,
@@ -11,5 +12,20 @@ export {
   type DivExRates,
   type GggRate,
 } from './rates.ts'
-export { MARKET_THRESHOLDS, type MarketThresholds } from './thresholds.ts'
+export {
+  gggPrices,
+  ninjaExchangePrices,
+  ninjaUniquePrices,
+  type GggPrice,
+  type MarketPrice,
+  type NinjaExchangePrice,
+  type NinjaUniquePrice,
+  type Priced,
+  type UnpricedReason,
+} from './prices.ts'
+export {
+  MARKET_THRESHOLDS,
+  type ConfidenceLevels,
+  type MarketThresholds,
+} from './thresholds.ts'
 export type { Fetched, RateSource, RateUsed } from './types.ts'

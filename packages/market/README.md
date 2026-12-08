@@ -32,12 +32,41 @@ out or passed as `undefined` (a failed fetch): that source reports
   - GGG: exalted traded over divines traded on the div/ex market of the hour
     (GGG's ratio fields are not read); the hour may hold one divine.
 
+### Prices and confidence
+
+Every price is in exalted for one unit, never rounded, with `rate` (the div/ex
+it was converted with, or `null` when none was needed), a `confidence`
+(`low`, `medium`, `high`) and the `basis` and `basisValue` it was judged on.
+Each price function returns `{ rate, prices, unpriced }` or `{ missing }`:
+every input line or item is in `prices` or in `unpriced` with a reason.
+
+- `ninjaExchangePrices(overview, type)` and `ninjaUniquePrices(overview,
+type)`: each overview is converted with its own core (overviews of one
+  fetch can differ). Exchange confidence is on the exalted value traded,
+  unique confidence on the listing count (one listing is low at any price).
+  A null core is `missing: 'no-rates'`.
+- `gggPrices(hour, league, rate)`: every item the league traded in the hour
+  except exalted (the unit). An item with a market against divine is priced
+  from it times `rate`; otherwise from its market against exalted (`rate:
+null`); with neither it is `unpriced`. The divine item is priced from its
+  own div/ex market, GGG's rate for the hour, not `rate`. Confidence is on the
+  exalted value traded; one unit traded is low. A `rate` that is not a
+  positive number throws a `RangeError`.
+- `confidenceOf(basis, amount, { units?, thresholds? })`: the level for an
+  amount, read from `MARKET_THRESHOLDS` or the thresholds given.
+
 ## Thresholds
 
 Every number a normalisation decision depends on is in `MARKET_THRESHOLDS`
 (`src/thresholds.ts`); `readme.test.ts` checks each row below against it.
 
-| threshold        | value                     | meaning                                                            |
-| ---------------- | ------------------------- | ------------------------------------------------------------------ |
-| `referenceOrder` | poe-ninja, ggg, poe2scout | The first source with a div/ex rate is the reference.              |
-| `disagreement`   | 0.25                      | A source further than this fraction from the reference is flagged. |
+| threshold                     | value                     | meaning                                                                       |
+| ----------------------------- | ------------------------- | ----------------------------------------------------------------------------- |
+| `referenceOrder`              | poe-ninja, ggg, poe2scout | The first source with a div/ex rate is the reference.                         |
+| `disagreement`                | 0.25                      | A source further than this fraction from the reference is flagged.            |
+| `ninjaExchangeValueEx.medium` | 100                       | poe.ninja exchange line: exalted value traded from here is medium confidence. |
+| `ninjaExchangeValueEx.high`   | 5000                      | ... from here it is high.                                                     |
+| `ninjaUniqueListings.medium`  | 10                        | poe.ninja unique line: listings from here are medium confidence.              |
+| `ninjaUniqueListings.high`    | 100                       | ... from here they are high.                                                  |
+| `gggValueEx.medium`           | 700                       | GGG item: exalted value traded in the hour, from here medium.                 |
+| `gggValueEx.high`             | 20000                     | ... from here high.                                                           |
