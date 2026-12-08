@@ -55,6 +55,14 @@ async function readBody(
   return size > limit ? undefined : Buffer.concat(chunks)
 }
 
+function discard(req: IncomingMessage, max: number): void {
+  let seen = 0
+  req.on('data', (chunk: Buffer) => {
+    seen += chunk.length
+    if (seen > max) req.destroy()
+  })
+}
+
 function tooLarge(limit: number): Reply {
   return { status: 413, body: { error: 'payload_too_large', limit } }
 }
@@ -72,7 +80,7 @@ async function readJson(
     return { status: 415, body: { error: 'unsupported_media_type' } }
   }
   if (Number(req.headers['content-length']) > limit) {
-    req.resume()
+    discard(req, MAX_DRAIN_BYTES)
     return tooLarge(limit)
   }
   const body = await readBody(req, limit)

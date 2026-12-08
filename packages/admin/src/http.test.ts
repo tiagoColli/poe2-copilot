@@ -145,9 +145,12 @@ async function push(
       })
     })
   })
-  req.on('response', res => {
-    status = res.statusCode
-    res.resume()
+  const answered = new Promise<void>(resolve => {
+    req.on('response', res => {
+      status = res.statusCode
+      res.on('end', resolve)
+      res.resume()
+    })
   })
   req.on('error', () => undefined)
   let sent = 0
@@ -162,7 +165,11 @@ async function push(
   }
   const cut = sent < bytes || link.closed
   if (!link.closed) req.end()
-  await Promise.race([done, new Promise(resolve => setTimeout(resolve, 1000))])
+  await Promise.race([
+    done,
+    answered,
+    new Promise(resolve => setTimeout(resolve, 1000)),
+  ])
   req.destroy()
   return { status, cut }
 }
