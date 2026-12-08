@@ -110,6 +110,7 @@ describe('startWorker against the test database', () => {
         jobs: [
           'noop',
           'purge-run-events',
+          'purge-http-cache',
           'refresh-reference',
           'refresh-tree',
           'patch-notes',
@@ -125,6 +126,7 @@ describe('startWorker against the test database', () => {
         scheduled: [
           'noop',
           'purge-run-events',
+          'purge-http-cache',
           'refresh-reference',
           'leagues',
           'trade2-reference',

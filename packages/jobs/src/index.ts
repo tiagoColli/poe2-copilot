@@ -2,6 +2,7 @@ import { leaguesJob } from './leagues/job.ts'
 import { createJobList } from './list.ts'
 import { noop } from './noop.ts'
 import { patchNotes } from './patch-notes/feed-job.ts'
+import { purgeHttpCacheJob } from './purge-http-cache.ts'
 import { purgeRunEventsJob } from './purge-run-events.ts'
 import { refreshReference } from './refresh-reference.ts'
 import { refreshTree } from './refresh-tree.ts'
@@ -35,6 +36,7 @@ export { createJobList, type JobInfo, type JobList } from './list.ts'
 export { noop } from './noop.ts'
 export { patchNotes } from './patch-notes/feed-job.ts'
 export { patchNotesPaste } from './patch-notes/paste-job.ts'
+export { purgeHttpCacheJob } from './purge-http-cache.ts'
 export { purgeRunEventsJob } from './purge-run-events.ts'
 export { cliRunMeta } from './run-meta.ts'
 export { refreshReference } from './refresh-reference.ts'
@@ -66,6 +68,7 @@ export {
 export const jobs = createJobList([
   noop,
   purgeRunEventsJob,
+  purgeHttpCacheJob,
   refreshReference,
   refreshTree,
   patchNotes,
