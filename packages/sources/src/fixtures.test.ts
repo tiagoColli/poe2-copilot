@@ -7,6 +7,7 @@ import { SnapshotAgent } from 'undici'
 import { beforeAll, describe, expect, test, vi } from 'vitest'
 import { adapters } from './adapters.ts'
 import { defineSource } from './define.ts'
+import { SourceResponseError } from './errors.ts'
 import { fetchSource } from './fetch.ts'
 import type { SourceAdapter } from './define.ts'
 import {
@@ -40,6 +41,30 @@ type Replayed = {
   replay?: { cache: string; data: unknown; body: Buffer } | { error: unknown }
 }
 
+type StoredFile = {
+  snapshot?: { timestamp?: unknown; responses?: { statusCode?: unknown }[] }
+}[]
+
+function storedFile(file: string): StoredFile {
+  return JSON.parse(readFileSync(fixturePath(file), 'utf8')) as StoredFile
+}
+
+/** When the file's one entry was recorded: the `now` a clock-built entry was requested with. */
+function recordedAt(file: string): Date {
+  const timestamp = storedFile(file)[0]?.snapshot?.timestamp
+  const at = typeof timestamp === 'string' ? new Date(timestamp) : undefined
+  if (at === undefined || Number.isNaN(at.getTime())) {
+    throw new Error(`${file} has no recorded timestamp`)
+  }
+  return at
+}
+
+function storedStatuses(file: string): unknown[] {
+  return storedFile(file).flatMap(({ snapshot }) =>
+    (snapshot?.responses ?? []).map(response => response.statusCode),
+  )
+}
+
 /**
  * Replays the record list in order, resolving each entry's params as the
  * record script does: from the data earlier entries of the same adapter
@@ -54,7 +79,8 @@ async function replayRecordList(): Promise<Map<RecordEntry, Replayed>> {
     data.set(adapter, earlier)
     let params: Replayed['params']
     try {
-      params = entryParams(entry, earlier)
+      const now = entry.paramsAt === undefined ? new Date() : recordedAt(file)
+      params = entryParams(entry, earlier, now)
     } catch (error) {
       params = { ok: false, reason: String(error) }
     }
@@ -66,7 +92,7 @@ async function replayRecordList(): Promise<Map<RecordEntry, Replayed>> {
       const { http, close } = await replayClient(file, { adapters: [adapter] })
       try {
         const result = await fetchSource(http, adapter, endpoint, params.params)
-        earlier.set(endpoint, result.data)
+        if (entry.status === undefined) earlier.set(endpoint, result.data)
         replayed.set(entry, { params, replay: result })
       } finally {
         await close()
@@ -111,10 +137,24 @@ describe('committed fixtures', () => {
   })
 
   test.each(recordList)(
+    'each committed file holds the status its record entry declares ($file)',
+    entry => {
+      expect(storedStatuses(entry.file)).toEqual([entry.status ?? 200])
+    },
+  )
+
+  test.each(recordList)(
     'every record-list entry replays and matches its schema ($file)',
     entry => {
       const { adapter, endpoint } = entry
       const { replay } = replayOf(entry)
+      if (entry.status !== undefined) {
+        const error =
+          replay !== undefined && 'error' in replay ? replay.error : undefined
+        expect(error).toBeInstanceOf(SourceResponseError)
+        expect(error).toMatchObject({ status: entry.status })
+        return
+      }
       if (replay === undefined || 'error' in replay) throw replay?.error
       const ttl = adapter.endpoints[endpoint]?.cacheTtlMs ?? adapter.cacheTtlMs
       expect(replay.cache).toBe(ttl === 0 ? 'bypass' : 'miss')
