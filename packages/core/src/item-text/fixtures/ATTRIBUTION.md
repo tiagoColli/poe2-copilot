@@ -70,6 +70,12 @@ does not read (see the README limits); these fixtures pin that.
 the Dex requirement is marked `(unmet)`. No full real copy of such an item
 was found. It stands in until a real copy replaces it.
 
+`negative-lines-ring.advanced` is made by hand from `0.5.5/rare-ring-crafted`:
+the explicit mods are replaced by a Lightning Resistance line, a negative
+`-15 to maximum Life`, a negative `-10% to Cold Resistance` and a lone
+`+12% to Chaos Resistance`. No copy of an item with a negative line or a lone
+chaos resistance line was found. It stands in until a real copy replaces it.
+
 ## MIT License
 
 The `ee2/` and `0.1/` texts are used under this license, each with the

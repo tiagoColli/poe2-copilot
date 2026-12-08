@@ -1,0 +1,222 @@
+{
+  "result": {
+    "ok": true,
+    "item": {
+      "format": "advanced",
+      "itemClass": "Rings",
+      "rarity": "rare",
+      "rarityText": "Rare",
+      "name": "Morbid Finger",
+      "baseType": {
+        "resolved": true,
+        "name": "Ruby Ring"
+      },
+      "properties": [],
+      "requirements": {
+        "level": 56,
+        "augmented": [],
+        "unmet": [],
+        "other": [],
+        "lines": [
+          "Requires: Level 56"
+        ]
+      },
+      "itemLevel": 79,
+      "grantedSkills": [],
+      "flags": {
+        "corrupted": false,
+        "unidentified": false,
+        "mirrored": false,
+        "sanctified": false,
+        "fractured": false,
+        "unmodifiable": false,
+        "cannotUse": false
+      },
+      "mods": [
+        {
+          "source": "implicit",
+          "header": {
+            "text": "{ Implicit Modifier — Elemental, Fire, Resistance }",
+            "kind": "implicit",
+            "tags": [
+              "Elemental",
+              "Fire",
+              "Resistance"
+            ]
+          },
+          "text": "+20(20-30)% to Fire Resistance",
+          "template": "+#% to Fire Resistance",
+          "values": [
+            {
+              "value": 20,
+              "range": {
+                "from": 20,
+                "to": 30
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+20(20-30)% to Fire Resistance",
+              "template": "+#% to Fire Resistance",
+              "values": [
+                {
+                  "value": 20,
+                  "range": {
+                    "from": 20,
+                    "to": 30
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of the Thunderhead\" (Tier: 5) — Elemental, Lightning, Resistance }",
+            "kind": "suffix",
+            "name": "of the Thunderhead",
+            "tier": 5,
+            "tags": [
+              "Elemental",
+              "Lightning",
+              "Resistance"
+            ]
+          },
+          "text": "+24(21-25)% to Lightning Resistance",
+          "template": "+#% to Lightning Resistance",
+          "values": [
+            {
+              "value": 24,
+              "range": {
+                "from": 21,
+                "to": 25
+              }
+            }
+          ],
+          "lines": [
+            {
+              "text": "+24(21-25)% to Lightning Resistance",
+              "template": "+#% to Lightning Resistance",
+              "values": [
+                {
+                  "value": 24,
+                  "range": {
+                    "from": 21,
+                    "to": 25
+                  }
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "prefix",
+          "header": {
+            "text": "{ Prefix Modifier \"Rotund\" (Tier: 2) — Life }",
+            "kind": "prefix",
+            "name": "Rotund",
+            "tier": 2,
+            "tags": [
+              "Life"
+            ]
+          },
+          "text": "-15 to maximum Life",
+          "template": "-# to maximum Life",
+          "values": [
+            {
+              "value": -15
+            }
+          ],
+          "lines": [
+            {
+              "text": "-15 to maximum Life",
+              "template": "-# to maximum Life",
+              "values": [
+                {
+                  "value": -15
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Magma\" (Tier: 2) — Elemental, Cold, Resistance }",
+            "kind": "suffix",
+            "name": "of Magma",
+            "tier": 2,
+            "tags": [
+              "Elemental",
+              "Cold",
+              "Resistance"
+            ]
+          },
+          "text": "-10% to Cold Resistance",
+          "template": "-#% to Cold Resistance",
+          "values": [
+            {
+              "value": -10
+            }
+          ],
+          "lines": [
+            {
+              "text": "-10% to Cold Resistance",
+              "template": "-#% to Cold Resistance",
+              "values": [
+                {
+                  "value": -10
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        },
+        {
+          "source": "explicit",
+          "type": "suffix",
+          "header": {
+            "text": "{ Suffix Modifier \"of Ruin\" (Tier: 3) — Chaos, Resistance }",
+            "kind": "suffix",
+            "name": "of Ruin",
+            "tier": 3,
+            "tags": [
+              "Chaos",
+              "Resistance"
+            ]
+          },
+          "text": "+12% to Chaos Resistance",
+          "template": "+#% to Chaos Resistance",
+          "values": [
+            {
+              "value": 12
+            }
+          ],
+          "lines": [
+            {
+              "text": "+12% to Chaos Resistance",
+              "template": "+#% to Chaos Resistance",
+              "values": [
+                {
+                  "value": 12
+                }
+              ]
+            }
+          ],
+          "reminderText": []
+        }
+      ],
+      "description": [],
+      "flavourText": [],
+      "unparsedLines": []
+    }
+  }
+}

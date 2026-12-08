@@ -1,0 +1,21 @@
+## synthetic · made from 0.5.5/rare-ring-crafted, with negative lines
+Item Class: Rings
+Rarity: Rare
+Morbid Finger
+Ruby Ring
+--------
+Requires: Level 56
+--------
+Item Level: 79
+--------
+{ Implicit Modifier — Elemental, Fire, Resistance }
++20(20-30)% to Fire Resistance
+--------
+{ Suffix Modifier "of the Thunderhead" (Tier: 5) — Elemental, Lightning, Resistance }
++24(21-25)% to Lightning Resistance
+{ Prefix Modifier "Rotund" (Tier: 2) — Life }
+-15 to maximum Life
+{ Suffix Modifier "of Magma" (Tier: 2) — Elemental, Cold, Resistance }
+-10% to Cold Resistance
+{ Suffix Modifier "of Ruin" (Tier: 3) — Chaos, Resistance }
++12% to Chaos Resistance

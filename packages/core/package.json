@@ -12,7 +12,8 @@
     "./http-cache-contract": "./src/http/test-cache-contract.ts",
     "./http-snapshots": "./src/http/snapshots.ts",
     "./raw-blob-testing": "./src/raw/test-blob-backend.ts",
-    "./raw-blob-contract": "./src/raw/test-blob-contract.ts"
+    "./raw-blob-contract": "./src/raw/test-blob-contract.ts",
+    "./item-text-testing": "./src/item-text/test-fixtures.ts"
   },
   "dependencies": {
     "lru-cache": "^11.5.4",
