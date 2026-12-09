@@ -41,6 +41,7 @@ export {
 export * from './guide-link/index.ts'
 export * from './http/index.ts'
 export * from './raw/index.ts'
+export * from './item-compare/index.ts'
 export * from './item-text/index.ts'
 export * from './price-estimate/index.ts'
 export * from './trade/index.ts'
