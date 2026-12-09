@@ -1,3 +1,4 @@
+import { compareItemsTool } from './compare-items.ts'
 import { importGuideLinksTool } from './import-guide-links.ts'
 import { jobRunStatus, listJobs, runJob } from './jobs.ts'
 import { kbSearch } from './kb-search.ts'
@@ -30,6 +31,11 @@ export {
   type LeagueStateInput,
   type LeagueStateOutput,
 } from './league-state.ts'
+export {
+  compareItemsTool,
+  compareItemTexts,
+  type CompareItemsInput,
+} from './compare-items.ts'
 export { sourceToolError } from './source-errors.ts'
 
 // Adding a tool: one file in this folder and one entry in this list.
@@ -42,4 +48,5 @@ export const registry = createRegistry([
   listJobs,
   runJob,
   jobRunStatus,
+  compareItemsTool,
 ])
