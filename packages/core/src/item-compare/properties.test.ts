@@ -181,9 +181,22 @@ describe('itemPropertyValues', () => {
       augmented: false,
       parts: [{ min: 1, max: Number.POSITIVE_INFINITY }],
     }
+    const fire: ItemProperty = {
+      text: 'Fire Damage: 1-1e999 (fire)',
+      name: 'Fire Damage',
+      augmented: true,
+      parts: [{ min: 1, max: Number.POSITIVE_INFINITY, tag: 'fire' }],
+    }
     expect(
-      itemPropertyValues(withProperties([huge, damage])).map(row => row.value),
-    ).toEqual([0, { min: 1, max: 0, average: 0.5 }])
+      itemPropertyValues(withProperties([huge, damage, fire])).map(row => [
+        row.key,
+        row.value,
+      ]),
+    ).toEqual([
+      ['Lasts #e# Second', 0],
+      ['Physical Damage', { min: 1, max: 0, average: 0.5 }],
+      ['fire', { min: 1, max: 0, average: 0.5 }],
+    ])
   })
 
   test('the input is not mutated', () => {

@@ -58,7 +58,7 @@ A property is paired by its name (`Armour`, `Evasion Rating`, `Attacks per Secon
 | `# to maximum Energy Shield`            | energy shield from mods | ×1      |
 
 - Only these exact keys count: `#% to Maximum Fire Resistance`, `#% increased maximum Life` and `Minions have …` lines add nothing. Values keep their sign.
-- **DPS** is the average of the `Physical Damage` property, and of the three element tags, times `Attacks per Second`. It comes from properties only, because the game already counts local mods in them. Without `Attacks per Second` `dps` is `null`. Chaos damage is not counted.
+- **DPS** is the average of the `Physical Damage` property, and of the three element tags, times `Attacks per Second`. It comes from properties only, because the game already counts local mods in them. Without `Attacks per Second` `dps` is `null`. Chaos damage is not counted. Element damage counts only with its element tag, which the game has written since 0.5: a 0.1 copy tags it `(augmented)`, so its elemental DPS is 0.
 - **Energy shield** is kept apart: `fromMods` is the sum of the flat `# to maximum Energy Shield` lines, `property` the `Energy Shield` property of the item (`null` when it has none). The two are never added.
 
 ## Rounding
