@@ -258,16 +258,19 @@ describe('POST /api/chat/:id/stop', () => {
     process.on('unhandledRejection', onRejection)
     try {
       for (let round = 0; round < 20; round += 1) {
-        slowMs = 20
+        // a stop ends the tool call at once, so this delay is never waited out
+        slowMs = 1000
         const ctx = await server([
           toolStep([{ name: 'lookup', input: { q: 'a' } }]),
           textStep('x'),
         ])
         const running = ctx.post(A, '/api/chat', send(ctx.id))
+        // a call count only grows: a short turn cannot slip between two polls
         await vi.waitFor(() => {
-          expect(ctx.turns.isRunning(ctx.id)).toBe(true)
+          expect(ctx.mock.doStreamCalls).toHaveLength(1)
         })
-        await ctx.post(A, `/api/chat/${ctx.id}/stop`, {})
+        const stopped = await ctx.post(A, `/api/chat/${ctx.id}/stop`, {})
+        expect(await stopped.json()).toEqual({ stopped: true })
         await (await running).text()
         await chat?.close()
         chat = undefined
