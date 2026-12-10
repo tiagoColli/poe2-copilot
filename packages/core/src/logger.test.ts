@@ -224,6 +224,9 @@ describe('secret redaction', () => {
     DATABASE_URL: 'postgres://u:pw-live-7c1d@h:5432/db',
     TEST_DATABASE_URL: 'postgres://u:pw-test-4e8a@h:5432/db_test',
     SERVER_TOKEN: 'tok-9f2c6b1e0d4a8f3c7e5b2a9d6c1f0e8b',
+    OPENROUTER_API_KEY: 'sk-or-v1-4c8e0a2b6d9f1357ace8',
+    GOOGLE_CLIENT_SECRET: 'gcs-2b6d9f1357ace84c8e0a',
+    AUTH_SECRET: 'as-9f1357ace84c8e0a2b6d9f1357ace84c',
   } satisfies Record<(typeof secretKeys)[number], string>
 
   test.each(Object.keys(secretValues) as (keyof typeof secretValues)[])(
@@ -347,4 +350,48 @@ describe('destination', () => {
       expect(result.stderr).toContain('hello-fd')
     },
   )
+})
+
+describe('database errors in logs', () => {
+  const PRIVATE = 'my private message text'
+  const ROW = `Key (id)=(${PRIVATE}) is not present`
+
+  function dbError(): Error {
+    const cause = Object.assign(new Error('insert or update violates fk'), {
+      code: '23503',
+      detail: ROW,
+      where: `COPY ${PRIVATE}`,
+    })
+    return Object.assign(
+      new Error(
+        `Failed query: insert into messages (text) values ($1)\nparams: ${PRIVATE}`,
+        { cause },
+      ),
+      {
+        name: 'DrizzleQueryError',
+        query: 'insert into messages (text) values ($1)',
+        params: [PRIVATE],
+      },
+    )
+  }
+
+  test('an err field keeps its name and code but drops the query params and row detail', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).error({ err: dbError() }, 'failed')
+    expect(out.text()).not.toContain(PRIVATE)
+    const [line] = out.lines() as { err: Record<string, unknown> }[]
+    expect(line?.err.name).toBe('DrizzleQueryError')
+    expect(String(line?.err.message)).toContain('Failed query')
+    expect(line?.err).not.toHaveProperty('params')
+    expect(line?.err).not.toHaveProperty('query')
+  })
+
+  test('an ordinary error is logged unchanged', () => {
+    const out = capture()
+    createLogger(settings(), out.stream).error(
+      { err: new Error('plain failure') },
+      'x',
+    )
+    expect(out.text()).toContain('plain failure')
+  })
 })

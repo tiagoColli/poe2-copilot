@@ -570,6 +570,17 @@ entry:
 
 `src/trade2-data-replay.test.ts` replays the four files.
 
+## openrouter
+
+The `openrouter` adapter reads OpenRouter's stored record of one model call
+(`generation`: its cost, tokens and provider), which appears a few seconds
+after the call. It needs the API key as a bearer header, so a caller passes it
+per call as the fourth argument of `Sources.fetch` (`{ headers }`); a request
+with an `authorization` header is never cached. The rate limit is one request
+a second, and a 404 (the record is not there yet) is a `SourceResponseError`,
+not retried. Only `@poe2/model` calls it. It has no recorded fixture, because
+recording needs a key; `openrouter.test.ts` covers it.
+
 ## Backfill adapters
 
 `@poe2/sources/backfill` holds the adapters of the one-off history backfill

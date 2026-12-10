@@ -3,19 +3,29 @@ export const name = 'core'
 export {
   ConfigError,
   adminConfigSchema,
+  chatSettingsSchema,
+  jobSettingsSchema,
   configSchema,
   databaseConfigSchema,
   loadConfig,
   loadDatabaseConfig,
   parseConfig,
   rawStoreConfigSchema,
+  requireConfigKeys,
   secretKeys,
+  type ChatSettings,
   type Config,
   type DatabaseConfig,
   type Env,
+  type JobSettings,
   type RawStoreConfig,
 } from './config.ts'
 export { findRepoRoot, loadEnvFile } from './env-file.ts'
+export {
+  LOAD_SKILL_TOOL,
+  loadedSkills,
+  type SkillPart,
+} from './loaded-skills.ts'
 export {
   compareGameVersions,
   GameVersionLabelError,
@@ -29,11 +39,27 @@ export {
   leagueDayOfDate,
   POE2_REALM,
 } from './league.ts'
+export {
+  blankMemoryInBlock,
+  DELETED_MEMORY_TEXT,
+  DEFAULT_MEMORY_MAX_ENTRIES,
+  MEMORY_TEXT_MAX_CHARS,
+  memoryTextSchema,
+  normalizeMemoryText,
+} from './memory.ts'
+export {
+  memoryChangeSchema,
+  NOTED_HEADING,
+  NOTED_MAX_LINES,
+  renderNoted,
+  type MemoryChange,
+} from './memory-noted.ts'
 export { logContext, withLogContext, type LogContext } from './log-context.ts'
 export {
   createLogger,
   loggerSettings,
   scrubEnvSecrets,
+  withoutDbValues,
   scrubSecrets,
   type Logger,
   type LoggerSettings,
@@ -43,6 +69,7 @@ export * from './http/index.ts'
 export * from './raw/index.ts'
 export * from './item-compare/index.ts'
 export * from './item-text/index.ts'
+export * from './pasted-items/index.ts'
 export * from './price-estimate/index.ts'
 export * from './trade/index.ts'
 export {

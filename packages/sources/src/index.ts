@@ -24,6 +24,7 @@ export {
   fetchSourceRaw,
   parseSourceBody,
   type RawResponse,
+  type SourceFetchInit,
   type SourceHttp,
   type SourceRaw,
   type SourceResult,
@@ -48,6 +49,7 @@ export {
   type ForumPostItem,
   type OtherActivityItem,
 } from './gggtracker.ts'
+export { openrouter, type OpenRouterGeneration } from './openrouter.ts'
 export {
   poe2scout,
   type Poe2scoutCategories,

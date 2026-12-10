@@ -5,6 +5,7 @@ import {
   fetchSource,
   fetchSourceRaw,
   parseSourceBody,
+  type SourceFetchInit,
   type SourceHttp,
   type SourceRaw,
   type SourceResult,
@@ -16,12 +17,14 @@ export type Sources<N extends string> = {
     adapter: SourceAdapter<A, E>,
     endpoint: K,
     params: z.input<E[K]['params']>,
+    init?: SourceFetchInit,
   ): Promise<SourceResult<z.output<E[K]['response']>>>
   /** The body before parsing, for a caller that stores it first. */
   fetchRaw<A extends N, E extends SourceEndpoints, K extends keyof E & string>(
     adapter: SourceAdapter<A, E>,
     endpoint: K,
     params: z.input<E[K]['params']>,
+    init?: SourceFetchInit,
   ): Promise<SourceRaw>
   parse<A extends N, E extends SourceEndpoints, K extends keyof E & string>(
     adapter: SourceAdapter<A, E>,
@@ -57,10 +60,11 @@ export function createSources<N extends string>(
       adapter: SourceAdapter<A, E>,
       endpoint: K,
       params: z.input<E[K]['params']>,
+      init?: SourceFetchInit,
     ) {
       return (
         refusal(adapter, endpoint) ??
-        fetchSource<A, E, K>(http, adapter, endpoint, params)
+        fetchSource<A, E, K>(http, adapter, endpoint, params, init)
       )
     },
     fetchRaw<
@@ -71,10 +75,11 @@ export function createSources<N extends string>(
       adapter: SourceAdapter<A, E>,
       endpoint: K,
       params: z.input<E[K]['params']>,
+      init?: SourceFetchInit,
     ) {
       return (
         refusal(adapter, endpoint) ??
-        fetchSourceRaw<A, E, K>(http, adapter, endpoint, params)
+        fetchSourceRaw<A, E, K>(http, adapter, endpoint, params, init)
       )
     },
     parse<A extends N, E extends SourceEndpoints, K extends keyof E & string>(

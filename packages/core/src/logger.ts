@@ -45,6 +45,38 @@ export function scrubEnvSecrets(env: Env, text: string): string {
   return scrub ? scrub(text) : text
 }
 
+const DB_VALUE_KEYS = new Set([
+  'params',
+  'query',
+  'parameters',
+  'detail',
+  'where',
+])
+
+/**
+ * A database error carries the statement's values (Drizzle's message ends in
+ * `params: ...`, and `detail` of a pg error holds row values), which can be
+ * a user's text. A copy without them is what gets logged; the class, code and
+ * stack stay.
+ */
+export function withoutDbValues(error: unknown, depth = 0): unknown {
+  if (!(error instanceof Error) || depth > 5) return error
+  const cause = withoutDbValues(error.cause, depth + 1)
+  const carries = Object.keys(error).some(key => DB_VALUE_KEYS.has(key))
+  const cut = error.message.split('\nparams:')[0] ?? ''
+  if (!carries && cause === error.cause && cut === error.message) return error
+  const copy = new Error(cut, cause === undefined ? {} : { cause })
+  Object.setPrototypeOf(copy, Object.getPrototypeOf(error) as object)
+  copy.name = error.name
+  if (error.stack !== undefined) {
+    copy.stack = error.stack.replace(error.message, cut)
+  }
+  for (const [key, value] of Object.entries(error) as [string, unknown][]) {
+    if (!DB_VALUE_KEYS.has(key)) Object.assign(copy, { [key]: value })
+  }
+  return copy
+}
+
 export function createLogger(
   settings: LoggerSettings,
   destination?: DestinationStream | 1 | 2,
@@ -64,6 +96,9 @@ export function createLogger(
     {
       level: settings.level,
       mixin: () => ({ ...logContext() }),
+      serializers: {
+        err: error => pino.stdSerializers.err(withoutDbValues(error) as Error),
+      },
       ...(keys.length > 0 && {
         redact: { paths: keys.flatMap(k => [k, `*.${k}`]), censor: REDACTED },
       }),

@@ -30,6 +30,12 @@ import { rawMarket } from './test-ggg-hour.ts'
 import { trade2DataRecordEntries } from './trade2-data-fixtures.ts'
 import { treeRecordEntries } from './tree-fixtures.ts'
 
+/** Endpoints with no recorded fixture, each with why. */
+const NOT_RECORDED: Record<string, string> = {
+  'openrouter/generation':
+    'the lookup needs an API key; openrouter.test.ts covers it',
+}
+
 const chainedEntries = [...recordList, ...treeRecordEntries()]
 
 const everyEntry = [
@@ -221,7 +227,15 @@ describe('committed fixtures', () => {
     const recorded = new Set(
       everyEntry.map(({ adapter, endpoint }) => `${adapter.name}/${endpoint}`),
     )
-    expect(declared.filter(key => !recorded.has(key))).toEqual([])
+    expect(
+      declared.filter(key => !recorded.has(key) && !(key in NOT_RECORDED)),
+    ).toEqual([])
+    expect(
+      Object.keys(NOT_RECORDED).filter(key => !declared.includes(key)),
+    ).toEqual([])
+    expect(Object.keys(NOT_RECORDED).filter(key => recorded.has(key))).toEqual(
+      [],
+    )
   })
 
   test('the playback agent is closed when the client cannot be built', async () => {
