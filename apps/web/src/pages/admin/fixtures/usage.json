@@ -1,0 +1,20 @@
+{
+  "dailyCap": 2,
+  "monthlyCap": 20,
+  "dayResetsAt": "2026-12-10T00:00:00.000Z",
+  "monthResetsAt": "2027-01-01T00:00:00.000Z",
+  "users": [
+    {
+      "userId": "0195f8a0-0000-7000-8000-0000000000a1",
+      "spentToday": 0.4321,
+      "spentMonth": 3.5
+    },
+    {
+      "userId": "0195f8a0-0000-7000-8000-0000000000b1",
+      "spentToday": 0,
+      "spentMonth": 0.0123
+    }
+  ],
+  "unattributed": { "spentToday": 0.05, "spentMonth": 1.2 },
+  "total": { "spentToday": 0.4821, "spentMonth": 4.7123 }
+}
