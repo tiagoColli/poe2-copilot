@@ -8,7 +8,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "lint": "eslint . && prettier --check .",
+    "lint": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . && prettier --check .",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",

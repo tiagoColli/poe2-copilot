@@ -39,6 +39,8 @@ export default defineConfig(({ mode }) => ({
   test: {
     name: 'apps/web',
     environment: 'jsdom',
+    // Above `asyncUtilTimeout` (test-setup.ts), so a slow first load does not end the whole test.
+    testTimeout: 20_000,
     setupFiles: ['./src/test-setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', '*.test.ts'],
   },
