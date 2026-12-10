@@ -130,7 +130,7 @@ describe('GET /tools', () => {
     try {
       const { tools } = await client.listTools()
       expect(tools.map(t => t.name)).toEqual(
-        testRegistry.list().map(t => t.name),
+        testRegistry.offeredIn('mcp').map(t => t.name),
       )
       expect(tools.map(t => [t.name, t.inputSchema])).toEqual(
         http.map(t => [t.name, t.inputSchema]),
@@ -138,6 +138,16 @@ describe('GET /tools', () => {
     } finally {
       await client.close()
     }
+  })
+})
+
+describe('GET /tools and the chat-only tools', () => {
+  test('GET /tools does not list load_skill', async () => {
+    const names = (
+      (await send('GET', '/tools')).json() as { name: string }[]
+    ).map(tool => tool.name)
+    expect(testRegistry.get('load_skill')).toBeDefined()
+    expect(names).not.toContain('load_skill')
   })
 })
 
@@ -474,7 +484,7 @@ describe('router failure', () => {
   test('answers 500 internal and keeps serving when a route throws', async () => {
     const broken: Registry = {
       ...testRegistry,
-      list: () => {
+      offeredIn: () => {
         throw new Error('list-broke-4')
       },
     }

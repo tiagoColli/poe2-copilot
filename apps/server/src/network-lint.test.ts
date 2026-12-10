@@ -63,6 +63,20 @@ describe('network access lint', () => {
     ])
   }, 60_000)
 
+  test.each(['apps/web/src/main.tsx', 'apps/web/vite.config.ts'])(
+    'allows fetch in the web app and keeps the other network rules (%s)',
+    async file => {
+      expect(await restrictedRules(file)).toEqual([
+        'no-restricted-imports',
+        'no-restricted-imports',
+        'no-restricted-imports',
+        'no-restricted-imports',
+        'no-restricted-imports',
+      ])
+    },
+    60_000,
+  )
+
   test('allows an inbound server outside the core HTTP client', async () => {
     expect(
       await restrictedRules('apps/server/src/start.ts', serverProbe),

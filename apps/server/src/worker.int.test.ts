@@ -111,6 +111,9 @@ describe('startWorker against the test database', () => {
           'noop',
           'purge-run-events',
           'purge-http-cache',
+          'fill-model-call-costs',
+          'summarize-conversations',
+          'purge-conversations',
           'refresh-reference',
           'refresh-tree',
           'patch-notes',
@@ -130,6 +133,9 @@ describe('startWorker against the test database', () => {
           'noop',
           'purge-run-events',
           'purge-http-cache',
+          'fill-model-call-costs',
+          'summarize-conversations',
+          'purge-conversations',
           'refresh-reference',
           'leagues',
           'trade2-reference',
@@ -346,9 +352,12 @@ describe('a job uses the worker’s runtime', () => {
         '/list',
         '/raw',
       ])
-      expect(out.lines()).toContainEqual(
-        expect.objectContaining({ msg: 'job run', outcome: 'completed' }),
-      )
+      // the handler's last write is visible before the run is closed and logged
+      await expect
+        .poll(() => out.lines(), { timeout: 15_000 })
+        .toContainEqual(
+          expect.objectContaining({ msg: 'job run', outcome: 'completed' }),
+        )
     } finally {
       await result.close()
     }

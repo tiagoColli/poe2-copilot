@@ -255,11 +255,14 @@ describe('stdio server with the test tools', { timeout: 30_000 }, () => {
 
   const originArgs = () => [`--demo=${source.base}`, `--demo2=${source.base}`]
 
-  function spawnTestServer(args: string[] = []) {
+  function spawnTestServer(
+    args: string[] = [],
+    env: Record<string, string> = {},
+  ) {
     const child = tracked(
       spawn(process.execPath, [testEntry, ...originArgs(), ...args], {
         cwd: repoRoot,
-        env: childEnv({ LOG_LEVEL: 'info' }),
+        env: childEnv({ LOG_LEVEL: 'info', ...env }),
         stdio: ['pipe', 'pipe', 'pipe'],
       }),
     )
@@ -351,5 +354,71 @@ describe('stdio server with the test tools', { timeout: 30_000 }, () => {
         }) as object,
       }),
     ])
+  })
+  const USER_ID = '0190f3a2-7c1e-7a2b-8f00-123456789abc'
+
+  async function callOver(
+    name: string,
+    env: Record<string, string>,
+    args: string[] = [],
+  ) {
+    const { child, stdout, exit } = spawnTestServer(args, env)
+    child.stdin.write(
+      initialize + rpc(2, 'tools/call', { name, arguments: {} }),
+    )
+    await waitForLine(child, stdout, line => line.includes('"id":2'))
+    child.stdin.end()
+    await exit
+    return answer(stdout.lines(), 2) as {
+      structuredContent?: unknown
+      isError?: boolean
+      content?: { text: string }[]
+    }
+  }
+
+  test('the configured local user reaches the tool over stdio', async () => {
+    const result = await callOver('whoami', { LOCAL_USER_ID: USER_ID })
+    expect(result.structuredContent).toEqual({ id: USER_ID, role: 'admin' })
+  })
+
+  test('without a local user, requireUser fails safely over stdio', async () => {
+    const result = await callOver('whoami', {})
+    expect(result.isError).toBe(true)
+    expect(result.content?.[0]?.text).toBe(
+      'This tool needs a signed-in user, and this caller has none',
+    )
+  })
+
+  test('a chat-only tool is not listed and not run over stdio, even with a local user', async () => {
+    const { child, stdout, exit } = spawnTestServer(['--chat-tool'], {
+      LOCAL_USER_ID: USER_ID,
+    })
+    child.stdin.write(
+      initialize +
+        rpc(2, 'tools/list') +
+        rpc(3, 'tools/call', { name: 'chat-only', arguments: {} }),
+    )
+    await waitForLine(child, stdout, line => line.includes('"id":3'))
+    child.stdin.end()
+    await exit
+    const listed = (
+      answer(stdout.lines(), 2) as unknown as { tools: { name: string }[] }
+    ).tools
+    expect(listed.map(tool => tool.name)).not.toContain('chat-only')
+    expect(listed.map(tool => tool.name)).toContain('whoami')
+    const refused = stdout
+      .lines()
+      .map(
+        line =>
+          JSON.parse(line) as {
+            id?: number
+            error?: unknown
+            result?: { isError?: boolean }
+          },
+      )
+      .find(message => message.id === 3)
+    expect(
+      refused?.error !== undefined || refused?.result?.isError === true,
+    ).toBe(true)
   })
 })

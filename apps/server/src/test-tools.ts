@@ -17,6 +17,7 @@ import {
   defineTool,
   registry,
   requireDb,
+  requireUser,
   ToolError,
   type ToolContext,
 } from '@poe2/tools'
@@ -73,6 +74,7 @@ function testSources(ctx: ToolContext): Sources<'demo' | 'demo2'> {
 }
 
 const fetchDemo = defineTool({
+  output: z.unknown(),
   name: 'fetch-demo',
   description: 'Fetches the list endpoint of a test source.',
   input: z.object({
@@ -88,6 +90,7 @@ const fetchDemo = defineTool({
 })
 
 const postDemo = defineTool({
+  output: z.unknown(),
   name: 'post-demo',
   description: 'Calls the POST endpoint of a test source.',
   input: z.object({
@@ -105,6 +108,7 @@ const postDemo = defineTool({
 })
 
 const dbNow = defineTool({
+  output: z.unknown(),
   name: 'db-now',
   description: 'Asks the database for its time.',
   input: z.object({}),
@@ -117,6 +121,7 @@ const dbNow = defineTool({
 })
 
 const dbSleep = defineTool({
+  output: z.unknown(),
   name: 'db-sleep',
   description: 'Runs one statement that sleeps in the database.',
   input: z.object({ seconds: z.number() }),
@@ -127,6 +132,7 @@ const dbSleep = defineTool({
 })
 
 const dbSetting = defineTool({
+  output: z.unknown(),
   name: 'db-setting',
   description: 'Reads the statement timeout of its database connection.',
   input: z.object({}),
@@ -138,9 +144,27 @@ const dbSetting = defineTool({
   },
 })
 
+const whoami = defineTool({
+  output: z.object({ id: z.string(), role: z.enum(['admin', 'member']) }),
+  name: 'whoami',
+  description: 'Answers the user the caller acts as.',
+  input: z.object({}),
+  handler: (_input, ctx) => requireUser(ctx),
+})
+
+const chatOnly = defineTool({
+  output: z.null(),
+  name: 'chat-only',
+  description: 'A tool the chat offers and MCP does not.',
+  input: z.object({}),
+  offeredIn: ['chat'],
+  handler: () => null,
+})
+
 export const SECRET_DETAIL = 'postgres://u:secret-detail-7@h/db'
 
 const fails = defineTool({
+  output: z.unknown(),
   name: 'fails',
   description: 'Throws a ToolError.',
   input: z.object({}),
@@ -150,6 +174,7 @@ const fails = defineTool({
 })
 
 const crashes = defineTool({
+  output: z.unknown(),
   name: 'crashes',
   description: 'Throws an unexpected Error.',
   input: z.object({}),
@@ -159,6 +184,7 @@ const crashes = defineTool({
 })
 
 const returns = defineTool({
+  output: z.unknown(),
   name: 'returns',
   description: 'Returns the value named by kind.',
   input: z.object({
@@ -239,6 +265,7 @@ function withCause(error: Error): Error {
 }
 
 const throwsSource = defineTool({
+  output: z.unknown(),
   name: 'throws-source',
   description: 'Throws the source or client error named by kind.',
   input: z.object({
@@ -264,6 +291,7 @@ const throwsSource = defineTool({
 })
 
 const catchesSource = defineTool({
+  output: z.unknown(),
   name: 'catches-source',
   description: 'Catches a rate-limit error and throws its own ToolError.',
   input: z.object({}),
@@ -291,4 +319,11 @@ export const testRegistry = createRegistry([
   dbSetting,
   throwsSource,
   catchesSource,
+  whoami,
+])
+
+/** The test tools plus one that only the chat offers. */
+export const testChatRegistry = createRegistry([
+  ...testRegistry.list(),
+  chatOnly,
 ])
