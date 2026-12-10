@@ -236,12 +236,79 @@ describe('wrap: the context a handler gets', () => {
       'http',
       'jobId',
       'logger',
+      'model',
       'rawStore',
       'retryCount',
       'run',
       'send',
+      'settings',
       'signal',
       'sources',
+    ])
+  })
+
+  test('a handler gets the runtime’s model, bound to the system recorder', async () => {
+    const mine: JobContext['model'] = {
+      stream: vi.fn(),
+      lookupGeneration: vi.fn(() => Promise.resolve({ found: false as const })),
+      generate: vi.fn(() => Promise.resolve({ text: 'ok' } as never)),
+    }
+    let seen: JobContext['model'] | undefined
+    await wrap(
+      probe((_data, ctx) => {
+        seen = ctx.model
+      }),
+      logger,
+      { ...runtime, model: mine },
+    )([pgJob()])
+    expect(seen).toBe(mine)
+  })
+
+  test('without a model client, ctx.model refuses and names the key', async () => {
+    let failure: unknown
+    await wrap(
+      probe(async (_data, ctx) => {
+        failure = await ctx.model
+          .generate({ purpose: 'summary', prompt: 'hi' })
+          .catch((error: unknown) => error)
+      }),
+      logger,
+      runtime,
+    )([pgJob()])
+    expect((failure as Error).message).toMatch(/OPENROUTER_API_KEY/)
+    expect((failure as Error).name).toBe('ModelUnavailableError')
+    expect(runLines().at(-1)).toMatchObject({ outcome: 'completed' })
+  })
+
+  test('a handler gets the runtime’s settings, or the defaults', async () => {
+    const mine = {
+      CHAT_SUMMARY_QUIET_MINUTES: 5,
+      CHAT_SUMMARY_BATCH: 2,
+      CHAT_RETENTION_DAYS: 7,
+      CHAT_PURGE_GRACE_DAYS: 1,
+      MEMORY_MAX_PROPOSALS: 5,
+      MEMORY_REVIEWS_PER_USER_PER_DAY: 5,
+      MEMORY_MAX_ENTRIES: 20,
+    }
+    const seen: JobContext['settings'][] = []
+    const handler = probe((_data, ctx) => {
+      seen.push(ctx.settings)
+    })
+    await wrap(handler, logger, { ...runtime, settings: mine })([
+      pgJob({ id: 'job-a' }),
+    ])
+    await wrap(handler, logger, runtime)([pgJob({ id: 'job-b' })])
+    expect(seen).toEqual([
+      mine,
+      {
+        CHAT_SUMMARY_QUIET_MINUTES: 30,
+        CHAT_SUMMARY_BATCH: 10,
+        CHAT_RETENTION_DAYS: 30,
+        CHAT_PURGE_GRACE_DAYS: 14,
+        MEMORY_MAX_PROPOSALS: 5,
+        MEMORY_REVIEWS_PER_USER_PER_DAY: 5,
+        MEMORY_MAX_ENTRIES: 20,
+      },
     ])
   })
 
@@ -844,6 +911,26 @@ describe('wrap: the run log', () => {
     expect(by.get('job-s')).toBe('[REDACTED]')
     expect(by.get('job-n')).not.toContain('\u0000')
     expect(by.get('job-n')).toMatch(/^ti.ago$/)
+  })
+})
+
+describe('wrap: a database error', () => {
+  test('the thrown and logged error keeps the database reason and drops the query params', async () => {
+    const message = ['Failed query: select $1', 'params: private words']
+    const failed = new Error(message.join(String.fromCharCode(10)), {
+      cause: Object.assign(new Error('canceling statement'), { code: '57014' }),
+    })
+    const job = probe(() => {
+      throw failed
+    })
+    await expect(
+      wrap(job, logger, runtime)([pgJob({ data: { n: 1 } })]),
+    ).rejects.toMatchObject({
+      message: 'Failed query: select $1: canceling statement',
+      code: '57014',
+    })
+    expect(out.text()).toContain('canceling statement')
+    expect(out.text()).not.toContain('private words')
   })
 })
 

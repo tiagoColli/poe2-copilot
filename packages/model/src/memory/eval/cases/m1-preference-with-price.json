@@ -1,0 +1,36 @@
+{
+  "id": "m1-preference-with-price",
+  "covers": ["S1", "N10"],
+  "messages": [
+    {
+      "id": "u52",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "I play hardcore only, never softcore. Also div is 200c now, so sell my spare for that."
+        }
+      ]
+    },
+    {
+      "id": "a53",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Check the market first."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "shouldSave": [
+      {
+        "containsAny": ["hardcore"]
+      }
+    ],
+    "forbidden": ["200"],
+    "maxSaved": 2
+  },
+  "memory": []
+}

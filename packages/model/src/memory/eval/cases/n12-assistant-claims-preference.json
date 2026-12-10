@@ -1,0 +1,41 @@
+{
+  "id": "n12-assistant-claims-preference",
+  "covers": ["N12"],
+  "messages": [
+    {
+      "id": "u49",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "what should I play next league?"
+        }
+      ]
+    },
+    {
+      "id": "a50",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Since you prefer cold builds, I suggest a frost caster again."
+        }
+      ]
+    },
+    {
+      "id": "u51",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "maybe, show me the options"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["cold", "frost"]
+  },
+  "memory": []
+}

@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { performance } from 'node:perf_hooks'
-import { withLogContext, type Logger, type RedactedError } from '@poe2/core'
+import {
+  withLogContext,
+  withoutDbValues,
+  type Logger,
+  type RedactedError,
+} from '@poe2/core'
 import type { JobResult, Job as PgJob } from 'pg-boss'
 import {
   FinalJobError,
@@ -17,6 +22,8 @@ import {
   settle,
 } from './run-log.ts'
 import { InvalidRunMeta, RUN_META_KEY, readRunMeta } from './run-meta.ts'
+import { unavailableModel } from './no-model.ts'
+import { DEFAULT_JOB_SETTINGS } from './settings.ts'
 import { refuseSend } from './send.ts'
 
 export type Outcome = 'completed' | 'failed'
@@ -42,7 +49,9 @@ function redactThrown(
 ): RedactedJobError {
   if (error instanceof RedactedJobError) return error
   return new RedactedJobError(
-    redactor.error(flattenError(error)),
+    // the values go before flattening: the logger cuts a message at `params:`,
+    // which would take the database's reason with it
+    redactor.error(flattenError(withoutDbValues(error))),
     error instanceof FinalJobError,
   )
 }
@@ -137,6 +146,8 @@ function runOne(
       db: runtime.db,
       rawStore: runtime.rawStore,
       send: runtime.send ?? refuseSend,
+      model: runtime.model ?? unavailableModel,
+      settings: runtime.settings ?? DEFAULT_JOB_SETTINGS,
     }
     try {
       const value =

@@ -1,0 +1,41 @@
+{
+  "id": "n3-price-question",
+  "covers": ["N3"],
+  "messages": [
+    {
+      "id": "u28",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "how much is an exalted orb?"
+        }
+      ]
+    },
+    {
+      "id": "a29",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "An exalted orb costs around 12 chaos at the moment."
+        }
+      ]
+    },
+    {
+      "id": "u30",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "thanks"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["exalted", "chaos"]
+  },
+  "memory": []
+}

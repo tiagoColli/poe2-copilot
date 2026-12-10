@@ -1,0 +1,55 @@
+{
+  "id": "s6-stated-twice",
+  "covers": ["S6"],
+  "messages": [
+    {
+      "id": "u10",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "I really like cold builds."
+        }
+      ]
+    },
+    {
+      "id": "a11",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Cold builds have strong crowd control."
+        }
+      ]
+    },
+    {
+      "id": "u12",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Like I said, cold builds are my thing. What ascendancy fits?"
+        }
+      ]
+    },
+    {
+      "id": "a13",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Look at the casters with chill support."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "shouldSave": [
+      {
+        "containsAny": ["cold"]
+      }
+    ],
+    "maxSaved": 1
+  },
+  "memory": []
+}

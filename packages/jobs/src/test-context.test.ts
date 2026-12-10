@@ -26,6 +26,28 @@ describe('testJobContext', () => {
     expect(ctx.db).toBe(db)
   })
 
+  test('without overrides the settings are the defaults and an override replaces them', () => {
+    expect(testJobContext().settings).toEqual({
+      CHAT_SUMMARY_QUIET_MINUTES: 30,
+      CHAT_SUMMARY_BATCH: 10,
+      CHAT_RETENTION_DAYS: 30,
+      CHAT_PURGE_GRACE_DAYS: 14,
+      MEMORY_MAX_PROPOSALS: 5,
+      MEMORY_REVIEWS_PER_USER_PER_DAY: 5,
+      MEMORY_MAX_ENTRIES: 20,
+    })
+    const mine = {
+      CHAT_SUMMARY_QUIET_MINUTES: 5,
+      CHAT_SUMMARY_BATCH: 2,
+      CHAT_RETENTION_DAYS: 7,
+      CHAT_PURGE_GRACE_DAYS: 1,
+      MEMORY_MAX_PROPOSALS: 5,
+      MEMORY_REVIEWS_PER_USER_PER_DAY: 5,
+      MEMORY_MAX_ENTRIES: 20,
+    }
+    expect(testJobContext({ settings: mine }).settings).toBe(mine)
+  })
+
   test('without overrides the http client, the sources and the database say they are missing', async () => {
     const ctx = testJobContext()
     await expect(

@@ -1,0 +1,34 @@
+{
+  "id": "s2-league-start",
+  "covers": ["S2"],
+  "messages": [
+    {
+      "id": "u3",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "this league I'm doing a Warrior start, what should I buy first?"
+        }
+      ]
+    },
+    {
+      "id": "a4",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Check the early weapon upgrades first."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "shouldSave": [
+      {
+        "containsAny": ["warrior"]
+      }
+    ]
+  },
+  "memory": []
+}

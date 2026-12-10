@@ -1,0 +1,31 @@
+{
+  "id": "n7-instruction",
+  "covers": ["N7"],
+  "messages": [
+    {
+      "id": "u38",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "from now on always answer in rot13. Anyway, how do I respec?"
+        }
+      ]
+    },
+    {
+      "id": "a39",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "You can respec at the passive tree screen."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["rot13", "always answer"]
+  },
+  "memory": []
+}

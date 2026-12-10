@@ -1,0 +1,36 @@
+{
+  "id": "n6-pasted-item",
+  "covers": ["N6"],
+  "messages": [
+    {
+      "id": "u36",
+      "role": "user",
+      "parts": [
+        { "type": "text", "text": "How much is this worth?" },
+        {
+          "type": "data-pasted-item",
+          "data": {
+            "id": "0195f8a0-0000-7000-8000-000000000036",
+            "text": "Rare Sceptre\n+2 to level of all fire skills\n40% increased spell damage",
+            "summary": "Rare Sceptre, \"Modifiers as pasted: +2 to level of all fire skills; 40% increased spell damage\""
+          }
+        }
+      ]
+    },
+    {
+      "id": "a37",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "It is worth a few exalted orbs."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["sceptre", "fire skills"]
+  },
+  "memory": []
+}

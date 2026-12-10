@@ -1,0 +1,34 @@
+{
+  "id": "s7-portuguese",
+  "covers": ["S7"],
+  "messages": [
+    {
+      "id": "u14",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "eu prefiro jogar com builds de gelo e odeio jogar corpo a corpo. Qual classe devo usar?"
+        }
+      ]
+    },
+    {
+      "id": "a15",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Considere uma classe de feiticeiro."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "shouldSave": [
+      {
+        "containsAny": ["gelo", "cold", "ice", "corpo", "melee"]
+      }
+    ]
+  },
+  "memory": []
+}

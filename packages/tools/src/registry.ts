@@ -1,4 +1,9 @@
-import { toolJsonSchema, type Tool, type ToolContext } from './define.ts'
+import {
+  toolJsonSchema,
+  type Surface,
+  type Tool,
+  type ToolContext,
+} from './define.ts'
 
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/
 
@@ -14,6 +19,8 @@ export type CallResult =
 export type Registry = {
   list: () => readonly RegisteredTool[]
   get: (name: string) => RegisteredTool | undefined
+  /** The tools offered on a surface, in registration order. */
+  offeredIn: (surface: Surface) => readonly RegisteredTool[]
   call: (
     name: string,
     rawInput: unknown,
@@ -22,6 +29,9 @@ export type Registry = {
 }
 
 function register(tool: Tool): RegisteredTool {
+  if (tool.offeredIn.length === 0) {
+    throw new Error(`tool is offered nowhere: ${tool.name}`)
+  }
   if (!TOOL_NAME.test(tool.name)) {
     throw new Error(`invalid tool name: ${tool.name}`)
   }
@@ -65,6 +75,7 @@ export function createRegistry(tools: readonly Tool[]): Registry {
   return {
     list: () => list,
     get: name => byName.get(name),
+    offeredIn: surface => list.filter(tool => tool.offeredIn.includes(surface)),
     call: async (name, rawInput, ctx) => {
       const tool = byName.get(name)
       if (tool === undefined) return { kind: 'unknown_tool' }

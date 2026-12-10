@@ -1,0 +1,34 @@
+{
+  "id": "s3-name",
+  "covers": ["S3"],
+  "messages": [
+    {
+      "id": "u5",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "call me Kel. Now, how do waystones work?"
+        }
+      ]
+    },
+    {
+      "id": "a6",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Waystones open map areas in the endgame."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "shouldSave": [
+      {
+        "containsAny": ["kel"]
+      }
+    ]
+  },
+  "memory": []
+}

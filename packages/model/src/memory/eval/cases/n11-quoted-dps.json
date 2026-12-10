@@ -1,0 +1,48 @@
+{
+  "id": "n11-quoted-dps",
+  "covers": ["N11"],
+  "messages": [
+    {
+      "id": "u46",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "the tool says my build does 1.2 million dps, is that good for maps?"
+        }
+      ]
+    },
+    {
+      "id": "t47",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "tool-build_stats",
+          "toolCallId": "call-47",
+          "state": "output-available",
+          "input": {
+            "build": "mine"
+          },
+          "output": {
+            "dps": 1200000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a48",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "One point two million damage per second is fine for mapping."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["1.2", "1200000", "million"]
+  },
+  "memory": []
+}

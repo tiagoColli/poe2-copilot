@@ -5,7 +5,7 @@ import {
   type SourceResult,
 } from '@poe2/sources'
 import { describe, expect, test, vi } from 'vitest'
-import { fetchSourced } from './sourced.ts'
+import { fetchSourced, originFromStamp } from './sourced.ts'
 import { testToolContext } from './test-context.ts'
 
 type Leagues = { id: string; name: string }[]
@@ -86,5 +86,26 @@ describe('fetchSourced', () => {
     const { ctx } = contextWith(() => Promise.resolve(resultOf([], 'hit')))
     const { source } = await fetchSourced(ctx, poeNinja, 'leagues', {})
     expect(Object.keys(source)).toEqual(['name', 'endpoint', 'fetchedAt'])
+  })
+})
+
+describe('originFromStamp', () => {
+  test('originFromStamp uses the stamp name and time and drops the endpoint', () => {
+    expect(
+      originFromStamp({
+        name: 'poe-ninja',
+        endpoint: 'leagues',
+        fetchedAt: '2026-12-07T10:00:00.000Z',
+      }),
+    ).toEqual({ source: 'poe-ninja', fetchedAt: '2026-12-07T10:00:00.000Z' })
+  })
+
+  test('originFromStamp carries the extras it is given', () => {
+    expect(
+      originFromStamp(
+        { name: 'x', endpoint: 'e', fetchedAt: '2026-12-07T10:00:00.000Z' },
+        { league: 'Standard' },
+      ),
+    ).toMatchObject({ league: 'Standard' })
   })
 })

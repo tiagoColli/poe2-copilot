@@ -139,6 +139,12 @@ are kept.
 is otherwise deleted only when its own URL is read again. It keeps its run log,
 so it can be started on demand (`pnpm job run purge-http-cache`).
 
+`fill-model-call-costs` (every 10 minutes) fills the cost, tokens and provider of model calls that ended without usage (a stopped answer), from OpenRouter's record of the generation. It looks at calls between one minute and 24 hours old, at most 50 per run, oldest first; a 401 from OpenRouter fails the run. It needs `OPENROUTER_API_KEY` only when there is such a call.
+
+`summarize-conversations` (hourly, at minute 0) writes a short summary of each conversation that has been quiet for `CHAT_SUMMARY_QUIET_MINUTES` (30), has an answer that completed and has no summary covering its newest message of any version. It handles at most `CHAT_SUMMARY_BATCH` (10) conversations per run, oldest first, and starts none after 600 seconds. A conversation that continues is summarised again when it goes quiet again. A summary that fails the digit check twice is not stored (a number the user typed is allowed); a conversation that fails 3 times for the same newest message is left alone until it gets a new message or the worker restarts. The run log holds counts and conversation ids, never message text. Without `OPENROUTER_API_KEY` the run writes one info event and stores nothing.
+
+`purge-conversations` (daily, 04:00 UTC) empties each conversation whose newest message, of any version, is older than `CHAT_RETENTION_DAYS` (30): it deletes the messages, tool calls, ratings and pasted items, clears the conversation's current-message and compaction columns, and sets `archived_at`. The title, `model_calls` (without the message link) and the conversation summary stay. A conversation that could get a summary but has none is left until `CHAT_PURGE_GRACE_DAYS` (14) more days have passed, then purged without one and listed in a warn event. It works in chunks of 100, each one transaction that skips a conversation that got a message meanwhile, and stops between chunks when asked to. The run log holds counts and ids, never text.
+
 The `retry` options are applied to the job's queue on every worker start. An
 option you remove goes back to its default.
 

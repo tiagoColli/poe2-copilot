@@ -14,6 +14,8 @@
   "dependencies": {
     "@poe2/core": "workspace:*",
     "@poe2/db": "workspace:*",
+    "@poe2/model": "workspace:*",
+    "@poe2/shapes": "workspace:*",
     "@poe2/sources": "workspace:*",
     "pg-boss": "~12.40.1",
     "turndown": "~7.2.5",

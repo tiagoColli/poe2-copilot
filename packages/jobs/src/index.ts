@@ -6,9 +6,12 @@ import { noop } from './noop.ts'
 import { patchNotes } from './patch-notes/feed-job.ts'
 import { patchNotesPaste } from './patch-notes/paste-job.ts'
 import { purgeHttpCacheJob } from './purge-http-cache.ts'
+import { fillModelCallCostsJob } from './fill-model-call-costs.ts'
 import { purgeRunEventsJob } from './purge-run-events.ts'
 import { refreshReference } from './refresh-reference.ts'
 import { refreshTree } from './refresh-tree.ts'
+import { purgeConversationsJob } from './purge-conversations.ts'
+import { summarizeConversationsJob } from './summarize-conversations.ts'
 import { trade2Reference } from './trade2-reference.ts'
 
 export {
@@ -65,6 +68,7 @@ export {
 } from './patch-notes/paste-input.ts'
 export { PasteRefusedError, refusePasteOverFeed } from './patch-notes/store.ts'
 export { digestKey } from './run-key.ts'
+export { fillModelCallCostsJob } from './fill-model-call-costs.ts'
 export { purgeHttpCacheJob } from './purge-http-cache.ts'
 export { purgeRunEventsJob } from './purge-run-events.ts'
 export { cliRunMeta } from './run-meta.ts'
@@ -98,6 +102,9 @@ export const jobs = createJobList([
   noop,
   purgeRunEventsJob,
   purgeHttpCacheJob,
+  fillModelCallCostsJob,
+  summarizeConversationsJob,
+  purgeConversationsJob,
   refreshReference,
   refreshTree,
   patchNotes,

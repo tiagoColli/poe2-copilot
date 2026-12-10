@@ -1,5 +1,12 @@
-import type { HttpClient, Logger, RawStore, Redactor } from '@poe2/core'
+import type {
+  HttpClient,
+  JobSettings,
+  Logger,
+  RawStore,
+  Redactor,
+} from '@poe2/core'
 import type { Db, RunStore, RunTrigger } from '@poe2/db'
+import type { Bound } from '@poe2/model'
 import type { SourceName, Sources } from '@poe2/sources'
 import type { QueueOptions, SendOptions } from 'pg-boss'
 import type { z } from 'zod'
@@ -36,6 +43,10 @@ export type JobContext = {
   rawStore: RawStore
   /** Queues another job. Rejects in a process with no job queue. */
   send: JobSender
+  /** Model calls, recorded as the system's. Rejects in a process with no model client. */
+  model: Bound
+  /** The settings of the chat's scheduled jobs, read from the worker's config. */
+  settings: JobSettings
   /** The run log of this job: events, counts, cost, datasets and protected text. */
   run: RunLog
 }
@@ -48,6 +59,10 @@ export type JobRuntime = Pick<
   redactor: Redactor
   /** Set by the runner, which owns the queue. */
   send?: JobSender
+  /** The model client, bound to the system recorder; unset without `OPENROUTER_API_KEY`. */
+  model?: Bound
+  /** From the worker's config; unset means the defaults. */
+  settings?: JobSettings
 }
 
 export type RetryOptions = Pick<

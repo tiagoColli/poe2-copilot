@@ -282,6 +282,8 @@ describe('job tools', () => {
       'run_job',
       'job_run_status',
       'compare_items',
+      'load_skill',
+      'memory_save',
     ])
   })
 })
