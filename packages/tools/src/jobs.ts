@@ -1,3 +1,4 @@
+import { jobRunStatusOutput, listJobsOutput, runJobOutput } from '@poe2/shapes'
 import type { RunView } from '@poe2/db'
 import type { StartIssue } from '@poe2/jobs'
 import { z } from 'zod'
@@ -28,6 +29,9 @@ export const listJobs = defineTool({
   description:
     'Lists the jobs that can be started from chat, with what each does and its params as JSON Schema.',
   input: z.object({}),
+  offeredIn: ['mcp'],
+  role: 'admin',
+  output: listJobsOutput,
   handler: (_input, ctx) => ({
     jobs: requireJobs(ctx)
       .list()
@@ -43,6 +47,9 @@ export const runJob = defineTool({
     job: z.string().min(1).max(100),
     params: z.record(z.string(), z.unknown()).optional(),
   }),
+  offeredIn: ['mcp'],
+  role: 'admin',
+  output: runJobOutput,
   handler: async ({ job, params }, ctx) => {
     const result = await requireJobs(ctx).start(job, params ?? {}, null)
     if ('refused' in result) {
@@ -60,6 +67,9 @@ export const jobRunStatus = defineTool({
   name: 'job_run_status',
   description: `Shows a job run: status, counts, error, its last ${String(STATUS_EVENT_LIMIT)} events and its dataset runs.`,
   input: z.object({ runId: z.uuid() }),
+  offeredIn: ['mcp'],
+  role: 'admin',
+  output: jobRunStatusOutput,
   handler: async ({ runId }, ctx) => {
     const found = await requireJobs(ctx).status(runId, {
       eventLimit: STATUS_EVENT_LIMIT,

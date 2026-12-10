@@ -1,0 +1,48 @@
+{
+  "id": "n2-tool-price",
+  "covers": ["N2"],
+  "messages": [
+    {
+      "id": "u25",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "what is a divine worth?"
+        }
+      ]
+    },
+    {
+      "id": "t26",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "tool-price_check",
+          "toolCallId": "call-26",
+          "state": "output-available",
+          "input": {
+            "item": "divine"
+          },
+          "output": {
+            "text": "divine = 213 chaos"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a27",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "A divine orb is about 213 chaos right now."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["213"]
+  },
+  "memory": []
+}

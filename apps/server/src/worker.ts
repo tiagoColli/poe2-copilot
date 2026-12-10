@@ -10,7 +10,8 @@ import {
   resolveRawStoreRoot,
   scrubEnvSecrets,
 } from '@poe2/core'
-import { createRawStore, createRunStore } from '@poe2/db'
+import { createRawStore, createRunStore, type Db } from '@poe2/db'
+import type { Bound } from '@poe2/model'
 import {
   jobs as defaultJobs,
   startJobRunner as defaultStartJobRunner,
@@ -22,6 +23,22 @@ import {
   closeOnFailure,
   createRuntime as defaultCreateRuntime,
 } from './runtime.ts'
+
+/**
+ * The model client for jobs, bound to the system recorder. Loaded on demand:
+ * without a key the worker never loads the AI SDK.
+ */
+async function bindJobModel(
+  options: Pick<
+    Parameters<typeof import('@poe2/model').createModelClient>[0],
+    'config' | 'logger' | 'sources'
+  > & { db: Db },
+): Promise<Bound> {
+  const [{ createModelClient }, { createModelCallRecorder }] =
+    await Promise.all([import('@poe2/model'), import('@poe2/db/system')])
+  const { db, ...rest } = options
+  return createModelClient(rest).bind({ record: createModelCallRecorder(db) })
+}
 
 /** How long one statement of a job may run before Postgres cancels it. */
 export const JOB_DB_STATEMENT_TIMEOUT_MS = 60_000
@@ -82,6 +99,10 @@ export async function startWorker({
         backend: createFileBlobBackend(rawRoot),
         registry: rawRegistry,
       })
+      const model =
+        config.OPENROUTER_API_KEY === undefined
+          ? undefined
+          : await bindJobModel({ config, logger, sources, db })
       const runner = await startJobRunner({
         url,
         jobs,
@@ -95,6 +116,20 @@ export async function startWorker({
           rawStore,
           runStore: createRunStore(db),
           redactor: createRedactor(settings.secrets),
+          ...(model === undefined ? {} : { model }),
+          settings: {
+            CHAT_SUMMARY_QUIET_MINUTES: config.CHAT_SUMMARY_QUIET_MINUTES,
+            CHAT_SUMMARY_BATCH: config.CHAT_SUMMARY_BATCH,
+            CHAT_RETENTION_DAYS: config.CHAT_RETENTION_DAYS,
+            CHAT_PURGE_GRACE_DAYS: config.CHAT_PURGE_GRACE_DAYS,
+            MEMORY_MAX_PROPOSALS: config.MEMORY_MAX_PROPOSALS,
+            MEMORY_REVIEWS_PER_USER_PER_DAY:
+              config.MEMORY_REVIEWS_PER_USER_PER_DAY,
+            MEMORY_MAX_ENTRIES: config.MEMORY_MAX_ENTRIES,
+            ...(config.MODEL_MEMORY_REVIEW !== undefined && {
+              MODEL_MEMORY_REVIEW: config.MODEL_MEMORY_REVIEW,
+            }),
+          },
         },
         ...(schema === undefined ? {} : { schema }),
       })

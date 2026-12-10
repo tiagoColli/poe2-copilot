@@ -8,6 +8,9 @@ const secretValues: Record<string, string> = {
   TEST_DATABASE_URL: 'postgres://poe2:pw-test-41bd02@db.internal:5432/x_test',
   FAKE_API_KEY: 'fk_live_s3cr"et\\value-9f2c',
   SERVER_TOKEN: 'sv-3f9a1c7e5b2d4086a1e9c3b7d5f20481',
+  OPENROUTER_API_KEY: 'sk-or-v1-9d2e4b6f8a0c1357bd9e',
+  GOOGLE_CLIENT_SECRET: 'gcs-6e2a9c4f1b7d3085e1a9',
+  AUTH_SECRET: 'as-7f3b1d5e9a2c4608f1d3b5a7c9e2d4f6',
 }
 
 function secretFor(key: string): string {

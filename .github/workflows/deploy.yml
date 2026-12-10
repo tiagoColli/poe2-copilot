@@ -3,7 +3,8 @@ name: Deploy
 # Run by hand from the Actions tab, on main. The production environment allows
 # only main, so its deploy tokens never reach another branch. The worker
 # deploys first: its release_command applies the shared database's migrations
-# before the new version starts, so the server never runs on an older schema.
+# before the new version starts, so the server and the chat never run on an
+# older schema.
 on:
   workflow_dispatch:
 
@@ -45,3 +46,8 @@ jobs:
         run: flyctl deploy --config fly.server.toml --remote-only
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_SERVER }}
+
+      - name: Deploy the chat app
+        run: flyctl deploy --config fly.chat.toml --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_CHAT }}

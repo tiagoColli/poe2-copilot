@@ -11,8 +11,10 @@ import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Writable } from 'node:stream'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { start } from './start.ts'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { loadConfig } from '@poe2/core'
+import { loginEnv } from './login/testing.ts'
+import { localUser, start } from './start.ts'
 
 let root: string
 
@@ -167,6 +169,14 @@ describe('start', () => {
   })
 })
 
+describe('the worker and the tools server', () => {
+  test('start without any login key', async () => {
+    const { code, err } = await run({ NODE_ENV: 'test' })
+    expect(code).toBe(0)
+    expect(err).toBe('')
+  })
+})
+
 describe('start in http mode', () => {
   test('listens on a free port on 127.0.0.1 and logs the url', async () => {
     const { state, destination, stderr } = sink()
@@ -287,5 +297,283 @@ describe('start in http mode', () => {
       () => 'refused',
     )
     expect(after).toBe('refused')
+  })
+})
+
+/** The env a chat server needs to start: the database and the login keys. */
+function chatEnv(): Record<string, string> {
+  return {
+    DATABASE_URL: 'postgres://poe2:poe2@127.0.0.1:1/poe2_chat',
+    ...loginEnv(),
+    OPENROUTER_API_KEY: 'sk-or-test-key-1234567890',
+  }
+}
+
+function writeDist(): void {
+  mkdirSync(join(root, 'apps/web/dist'), { recursive: true })
+  writeFileSync(join(root, 'apps/web/dist/index.html'), '<title>chat</title>')
+}
+
+async function runChat(
+  env: Record<string, string | undefined>,
+  { root: chatRoot = root }: { root?: string | undefined } = {},
+) {
+  const { state, destination, stderr } = sink()
+  const result = await start({
+    env: {
+      NODE_ENV: 'test',
+      CHAT_PORT: '0',
+      ...CONTACT,
+      ...chatEnv(),
+      ...env,
+    },
+    mode: 'chat',
+    root: chatRoot,
+    destination,
+    stderr,
+  })
+  return { result, state }
+}
+
+async function getChat(port: number | undefined, path: string) {
+  const response = await fetch(`http://127.0.0.1:${String(port)}${path}`)
+  return { status: response.status, text: await response.text() }
+}
+
+describe('start in chat mode', () => {
+  test('a limit that leaves no call for the final answer stops the start and names the setting', async () => {
+    writeDist()
+    const { result, state } = await runChat({
+      CHAT_TOOL_ROUNDS: '8',
+      CHAT_MODEL_CALLS: '8',
+    })
+    expect(result.code).toBe(1)
+    expect(state.errors.join(' ')).toContain('CHAT_MODEL_CALLS')
+  })
+
+  test('serves the page and the health route and logs one started line', async () => {
+    writeDist()
+    const { result, state } = await runChat({})
+    if (result.code !== 0) throw new Error(state.errors.join('\n'))
+    try {
+      expect(await getChat(result.port, '/api/health')).toEqual({
+        status: 200,
+        text: '{"status":"ok"}',
+      })
+      expect((await getChat(result.port, '/')).text).toBe('<title>chat</title>')
+      const started = state.out
+        .trim()
+        .split('\n')
+        .map(line => JSON.parse(line) as { msg: string })
+        .filter(line => line.msg === 'started')
+      expect(started).toHaveLength(1)
+      expect(started[0]).toMatchObject({
+        url: `http://127.0.0.1:${String(result.port)}`,
+      })
+    } finally {
+      await result.close()
+    }
+  })
+
+  test('the start-up recovery runs before the server listens', async () => {
+    writeDist()
+    const { result, state } = await runChat({})
+    if (result.code !== 0) throw new Error(state.errors.join('\n'))
+    await result.close()
+    const messages = state.out
+      .trim()
+      .split('\n')
+      .map(line => (JSON.parse(line) as { msg: string }).msg)
+    const recovery = messages.indexOf(
+      'could not mark left-over turns interrupted',
+    )
+    expect(recovery).toBeGreaterThanOrEqual(0)
+    expect(recovery).toBeLessThan(messages.indexOf('started'))
+  })
+
+  test('a hosted chat starts without SERVER_TOKEN and listens on every interface', async () => {
+    writeDist()
+    const { result, state } = await runChat({ HOSTED: 'true' })
+    if (result.code !== 0) throw new Error(state.errors.join('\n'))
+    await result.close()
+    const { url } = state.out
+      .trim()
+      .split('\n')
+      .map(line => JSON.parse(line) as { msg: string; url: string })
+      .find(line => line.msg === 'started') ?? { url: '' }
+    expect(url.startsWith('http://0.0.0.0:')).toBe(true)
+  })
+
+  test('a hosted chat without a build returns 1 and names pnpm web:build', async () => {
+    const { result, state } = await runChat({ HOSTED: 'true' })
+    expect(result.code).toBe(1)
+    expect(state.errors.join('\n')).toContain('pnpm web:build')
+  })
+
+  test('a local chat without a build warns and serves /api only', async () => {
+    const { result, state } = await runChat({})
+    if (result.code !== 0) throw new Error(state.errors.join('\n'))
+    try {
+      expect((await getChat(result.port, '/')).status).toBe(404)
+      expect((await getChat(result.port, '/api/health')).status).toBe(200)
+      expect(state.out).toContain('"level":40')
+    } finally {
+      await result.close()
+    }
+  })
+
+  test('without the repo root, a hosted chat returns 1 and a local one serves /api only', async () => {
+    const hosted = await runChat({ HOSTED: 'true' }, { root: undefined })
+    expect(hosted.result.code).toBe(1)
+    expect(hosted.state.errors.join('\n')).toContain('pnpm web:build')
+    const local = await runChat({}, { root: undefined })
+    if (local.result.code !== 0) throw new Error('start failed')
+    try {
+      expect((await getChat(local.result.port, '/api/health')).status).toBe(200)
+    } finally {
+      await local.result.close()
+    }
+  })
+
+  test('returns 1 and names CHAT_PORT when the port is taken', async () => {
+    writeDist()
+    const taken = createServer()
+    await new Promise<void>(resolve => taken.listen(0, '127.0.0.1', resolve))
+    const { port } = taken.address() as AddressInfo
+    try {
+      const { result, state } = await runChat({ CHAT_PORT: String(port) })
+      expect(result.code).toBe(1)
+      expect(state.errors.join('\n')).toBe(
+        `CHAT_PORT ${String(port)} is already in use`,
+      )
+    } finally {
+      await new Promise(resolve => taken.close(resolve))
+    }
+  })
+
+  test('exits 1 and names every missing login key', async () => {
+    writeDist()
+    const keys = [
+      'GOOGLE_CLIENT_ID',
+      'GOOGLE_CLIENT_SECRET',
+      'AUTH_SECRET',
+      'PUBLIC_BASE_URL',
+      'FIRST_ADMIN_EMAIL',
+    ]
+    const { result, state } = await runChat(
+      Object.fromEntries(keys.map(key => [key, undefined])),
+    )
+    expect(result.code).toBe(1)
+    const message = state.errors.join('\n')
+    for (const key of keys) expect(message).toContain(key)
+  })
+
+  test('exits 1 and names OPENROUTER_API_KEY when it is missing, and starts nothing', async () => {
+    writeDist()
+    const { result, state } = await runChat({ OPENROUTER_API_KEY: undefined })
+    expect(result.code).toBe(1)
+    expect(state.errors.join('\n')).toContain('OPENROUTER_API_KEY')
+    expect(state.out).toBe('')
+  })
+
+  test('a hosted chat with an http PUBLIC_BASE_URL exits 1', async () => {
+    writeDist()
+    const { result, state } = await runChat({
+      HOSTED: 'true',
+      PUBLIC_BASE_URL: 'http://chat.example',
+    })
+    expect(result.code).toBe(1)
+    expect(state.errors.join('\n')).toContain('PUBLIC_BASE_URL')
+  })
+
+  test('answers an unknown /api path with 401 and never the page', async () => {
+    writeDist()
+    const { result, state } = await runChat({})
+    if (result.code !== 0) throw new Error(state.errors.join('\n'))
+    try {
+      expect((await getChat(result.port, '/api/zzz')).status).toBe(401)
+    } finally {
+      await result.close()
+    }
+  })
+
+  test('returns 1 and names DATABASE_URL when it is missing', async () => {
+    writeDist()
+    const { result, state } = await runChat({ DATABASE_URL: undefined })
+    expect(result.code).toBe(1)
+    expect(state.errors.join('\n')).toContain('DATABASE_URL')
+  })
+
+  test('never reads LOCAL_USER_ID', async () => {
+    writeDist()
+    const { result, state } = await runChat({
+      LOCAL_USER_ID: '0190f3a2-7c1e-7a2b-8f00-123456789abc',
+    })
+    if (result.code !== 0) throw new Error(state.errors.join('\n'))
+    await result.close()
+    expect(state.out).not.toContain('LOCAL_USER_ID')
+  })
+
+  test('close stops the server', async () => {
+    writeDist()
+    const { result } = await runChat({})
+    if (result.code !== 0) throw new Error('start failed')
+    await result.close()
+    const after = await getChat(result.port, '/api/health').then(
+      r => r.status,
+      () => 'refused',
+    )
+    expect(after).toBe('refused')
+  })
+})
+
+describe('localUser', () => {
+  const ID = '0190f3a2-7c1e-7a2b-8f00-123456789abc'
+  const warn = vi.fn()
+  const configOf = (env: Record<string, string>) =>
+    loadConfig({ ...CONTACT, ...env })
+
+  beforeEach(() => {
+    warn.mockClear()
+  })
+
+  test('stdio and local http read the id, with the role defaulting to admin', () => {
+    for (const mode of ['stdio', 'http'] as const) {
+      expect(
+        localUser(configOf({ LOCAL_USER_ID: ID }), mode, { warn }),
+      ).toEqual({
+        id: ID,
+        role: 'admin',
+      })
+    }
+    expect(
+      localUser(
+        configOf({ LOCAL_USER_ID: ID, LOCAL_USER_ROLE: 'member' }),
+        'stdio',
+        { warn },
+      ),
+    ).toEqual({ id: ID, role: 'member' })
+  })
+
+  test('without the id there is no user, and no warning', () => {
+    expect(localUser(configOf({}), 'stdio', { warn })).toBeUndefined()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  test('hosted http warns without the id and passes no user', () => {
+    const user = localUser(
+      configOf({ LOCAL_USER_ID: ID, HOSTED: 'true' }),
+      'http',
+      { warn },
+    )
+    expect(user).toBeUndefined()
+    expect(warn).toHaveBeenCalledOnce()
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(ID)
+  })
+
+  test('the chat never reads it', () => {
+    expect(
+      localUser(configOf({ LOCAL_USER_ID: ID }), 'chat', { warn }),
+    ).toBeUndefined()
   })
 })

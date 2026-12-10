@@ -43,9 +43,18 @@ describe('economy_leagues', () => {
           { id: 'c-id', name: 'C' },
         ],
         sources: [STAMP],
+        origins: [{ source: 'poe-ninja', fetchedAt: STAMP.fetchedAt }],
       },
     })
     expect(fetch.mock.calls).toEqual([[poeNinja, 'leagues', {}]])
+  })
+
+  test('economy_leagues result parses with its output schema', async () => {
+    const { ctx } = context()
+    const result = await registry.call('economy_leagues', {}, ctx)
+    expect(
+      result.kind === 'ok' && economyLeagues.output.parse(result.value),
+    ).toBeTruthy()
   })
 
   test('economy_leagues takes no input and ignores extra keys', async () => {

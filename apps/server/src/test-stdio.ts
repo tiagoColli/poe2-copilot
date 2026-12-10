@@ -1,5 +1,5 @@
 import { main } from './start.ts'
-import { testRegistry, testRuntime } from './test-tools.ts'
+import { testChatRegistry, testRegistry, testRuntime } from './test-tools.ts'
 
 function origin(name: string): string {
   const prefix = `--${name}=`
@@ -9,7 +9,9 @@ function origin(name: string): string {
 }
 
 await main('stdio', {
-  registry: testRegistry,
+  registry: process.argv.includes('--chat-tool')
+    ? testChatRegistry
+    : testRegistry,
   createRuntime: options => {
     const runtime = testRuntime(options, {
       demo: origin('demo'),

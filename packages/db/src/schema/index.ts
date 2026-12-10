@@ -1,7 +1,8 @@
 // Tables are exported from here. Conventions: packages/db/README.md.
+export { accounts } from './accounts.ts'
 export { docChunks } from './doc-chunks.ts'
 export { docMentions } from './doc-mentions.ts'
-export { docKinds, docs } from './docs.ts'
+export { docKinds, docStatuses, docs } from './docs.ts'
 export { gameVersions } from './game-versions.ts'
 export { httpCache } from './http-cache.ts'
 export {
@@ -14,6 +15,7 @@ export {
   type RunStatus,
   type RunTrigger,
 } from './ingest-runs.ts'
+export { invites } from './invites.ts'
 export { leagues } from './leagues.ts'
 export { rawObjects } from './raw-objects.ts'
 export { refAscendancies } from './ref-ascendancies.ts'
@@ -36,4 +38,39 @@ export { refTradeStats } from './ref-trade-stats.ts'
 export { refTreeEdges } from './ref-tree-edges.ts'
 export { refTreeNodes } from './ref-tree-nodes.ts'
 export { refUniques } from './ref-uniques.ts'
+export { sessions } from './sessions.ts'
 export { statBridge } from './stat-bridge.ts'
+export { USER_ROLES, users, type UserRole } from './users.ts'
+export { verifications } from './verifications.ts'
+export {
+  conversations,
+  MESSAGE_ROLES,
+  messages,
+  type MessageRole,
+} from './conversations.ts'
+export {
+  FEEDBACK_RATINGS,
+  messageFeedback,
+  type FeedbackRating,
+} from './message-feedback.ts'
+export {
+  MODEL_CALL_ENDS,
+  MODEL_CALL_PURPOSES,
+  modelCalls,
+  type ModelCallEnd,
+  type ModelCallPurpose,
+} from './model-calls.ts'
+export {
+  TOOL_CALL_STATUSES,
+  toolCalls,
+  type ToolCallStatus,
+} from './tool-calls.ts'
+export { pastedItems } from './pasted-items.ts'
+export { conversationSummaries } from './conversation-summaries.ts'
+export { userMemory } from './user-memory.ts'
+export {
+  MEMORY_REVIEW_STATUSES,
+  memoryReviews,
+  type MemoryReviewStatus,
+} from './memory-reviews.ts'
+export { CASE_ID_PATTERN, messageReports } from './message-reports.ts'

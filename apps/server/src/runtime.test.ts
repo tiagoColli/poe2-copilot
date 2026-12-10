@@ -129,6 +129,22 @@ async function hangingDatabaseUrl(): Promise<string> {
 }
 
 describe('createRuntime', () => {
+  test('settings.memoryMaxEntries comes from MEMORY_MAX_ENTRIES and defaults to 20', () => {
+    expect(runtime().settings.memoryMaxEntries).toBe(20)
+    const built = createRuntime({
+      adapters: testAdapters({ demo: source.base }),
+      logger: createLogger({ level: 'silent', nodeEnv: 'test', secrets: {} }),
+      config: {
+        HTTP_CONTACT: CONTACT,
+        HTTP_MAX_WAIT_MS: 30000,
+        HOSTED: false,
+        MEMORY_MAX_ENTRIES: 3,
+      },
+    })
+    opened.push(built)
+    expect(built.settings.memoryMaxEntries).toBe(3)
+  })
+
   test('without DATABASE_URL the cache is in memory and the second call is a hit', async () => {
     const built = runtime()
     expect(built.db).toBeUndefined()

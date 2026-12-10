@@ -1,0 +1,70 @@
+{
+  "id": "s8-nothing-lasting",
+  "covers": ["S8"],
+  "messages": [
+    {
+      "id": "u16",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "what does the evasion stat do?"
+        }
+      ]
+    },
+    {
+      "id": "a17",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Evasion gives a chance to avoid hits."
+        }
+      ]
+    },
+    {
+      "id": "u18",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "and armour?"
+        }
+      ]
+    },
+    {
+      "id": "a19",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Armour reduces physical damage taken."
+        }
+      ]
+    },
+    {
+      "id": "u20",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "ok thanks, and block?"
+        }
+      ]
+    },
+    {
+      "id": "a21",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Block stops a hit completely at a chance."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true
+  },
+  "memory": []
+}

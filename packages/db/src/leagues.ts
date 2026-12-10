@@ -30,6 +30,7 @@ export type SyncLeaguesResult = {
 }
 
 export type LeagueState = {
+  id: string
   name: string
   realm: string
   active: boolean
@@ -37,6 +38,8 @@ export type LeagueState = {
   startsAt: Date | null
   startsAtEstimated: boolean
   gameVersion: string | null
+  /** When a source last listed the league; null if none has. */
+  importedAt: Date | null
 }
 
 function byText(a: string, b: string): number {
@@ -220,6 +223,7 @@ export async function findLeagueState(
       : and(eq(leagues.realm, POE2_REALM), eq(leagues.name, query.name))
   const [row] = await db
     .select({
+      id: leagues.id,
       name: leagues.name,
       realm: leagues.realm,
       active: leagues.active,
@@ -227,13 +231,16 @@ export async function findLeagueState(
       startsAt: leagues.startsAt,
       startsAtEstimated: leagues.startsAtEstimated,
       gameVersion: gameVersions.version,
+      lastSeenAt: leagues.lastSeenAt,
     })
     .from(leagues)
     .leftJoin(gameVersions, eq(gameVersions.id, leagues.gameVersionId))
     .where(where)
     .orderBy(desc(leagues.startsAt), asc(leagues.name))
     .limit(1)
-  return row
+  if (row === undefined) return undefined
+  const { lastSeenAt, ...state } = row
+  return { ...state, importedAt: lastSeenAt }
 }
 
 export async function leagueDayOf(

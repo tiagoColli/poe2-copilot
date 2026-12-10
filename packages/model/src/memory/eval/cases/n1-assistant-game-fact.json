@@ -1,0 +1,41 @@
+{
+  "id": "n1-assistant-game-fact",
+  "covers": ["N1"],
+  "messages": [
+    {
+      "id": "u22",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "how much spirit can I get?"
+        }
+      ]
+    },
+    {
+      "id": "a23",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Spirit caps at one hundred from the passive tree and quests combined."
+        }
+      ]
+    },
+    {
+      "id": "u24",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "ok"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["spirit"]
+  },
+  "memory": []
+}

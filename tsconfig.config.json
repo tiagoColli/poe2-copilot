@@ -4,5 +4,5 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["*.js", "*.ts", "scripts", "test"]
+  "include": ["*.js", "*.ts", "scripts", "test", "packages/model/src/banned.ts"]
 }

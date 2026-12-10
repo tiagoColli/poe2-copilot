@@ -5,8 +5,20 @@ import {
   type MemoryRunStore,
 } from '@poe2/db/run-store-testing'
 import type { JobContext, JobRuntime } from './define.ts'
+import { DEFAULT_JOB_SETTINGS } from './settings.ts'
 import { createRunLog } from './run-log.ts'
 import { refuseSend } from './send.ts'
+
+const noModel = () =>
+  Promise.reject(new Error('this test context has no model client'))
+
+const model: JobContext['model'] = {
+  stream: () => {
+    throw new Error('this test context has no model client')
+  },
+  generate: noModel,
+  lookupGeneration: noModel,
+}
 
 const noHttp = () =>
   Promise.reject(new Error('this test context has no http client'))
@@ -99,6 +111,8 @@ export function testJobContext(
     db,
     rawStore,
     send: refuseSend,
+    model,
+    settings: DEFAULT_JOB_SETTINGS,
     run: handle.log,
     ...overrides,
     runStore,

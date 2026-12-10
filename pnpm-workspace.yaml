@@ -6,3 +6,7 @@ allowBuilds:
   esbuild: true
 
 engineStrict: true
+
+minimumReleaseAgeExclude:
+  - remend@1.5.2
+  - streamdown@2.8.2

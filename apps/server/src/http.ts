@@ -5,72 +5,32 @@ import {
   type ServerResponse,
 } from 'node:http'
 import type { Logger } from '@poe2/core'
-import type { Registry } from '@poe2/tools'
+import type { Registry, ToolUser } from '@poe2/tools'
 import {
   localhostHostValidation,
   localhostOriginValidation,
   NodeStreamableHTTPServerTransport,
 } from '@modelcontextprotocol/node'
 import { isAuthorized } from './auth.ts'
+import { MAX_BODY_BYTES, readJsonInput, sendJson } from './http-json.ts'
 import { toMcpServer } from './mcp.ts'
 import { runTool, type Outcome, type ToolRuntime } from './run-tool.ts'
 
-export const MAX_BODY_BYTES = 1024 * 1024
+export { MAX_BODY_BYTES }
 
-type Deps = { registry: Registry; logger: Logger; runtime: ToolRuntime }
+type Deps = {
+  registry: Registry
+  logger: Logger
+  runtime: ToolRuntime
+  /** The user local callers act as; none on a hosted server. */
+  user?: ToolUser
+}
 type Handler = (
   deps: Deps,
   req: IncomingMessage,
   res: ServerResponse,
 ) => Promise<void> | void
 type Route = { method: string; handle: Handler }
-type JsonInput = { input: unknown } | { status: number; error: string }
-
-function sendJson(
-  res: ServerResponse,
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {},
-): void {
-  res
-    .writeHead(status, {
-      'Content-Type': 'application/json; charset=utf-8',
-      ...headers,
-    })
-    .end(JSON.stringify(body))
-}
-
-function isJsonType(header: string): boolean {
-  return header.split(';')[0]?.trim().toLowerCase() === 'application/json'
-}
-
-async function readBody(req: IncomingMessage): Promise<Buffer | undefined> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length
-    if (size <= MAX_BODY_BYTES) chunks.push(chunk)
-  }
-  return size > MAX_BODY_BYTES ? undefined : Buffer.concat(chunks)
-}
-
-async function readJsonInput(req: IncomingMessage): Promise<JsonInput> {
-  const type = req.headers['content-type']
-  if (type !== undefined && !isJsonType(type)) {
-    return { status: 415, error: 'unsupported_media_type' }
-  }
-  const body = await readBody(req)
-  if (body === undefined) return { status: 413, error: 'payload_too_large' }
-  if (body.length === 0) return { input: {} }
-  if (type === undefined) {
-    return { status: 415, error: 'unsupported_media_type' }
-  }
-  try {
-    return { input: JSON.parse(body.toString('utf8')) }
-  } catch {
-    return { status: 400, error: 'invalid_json' }
-  }
-}
 
 const STATUS: Record<Outcome['kind'], number> = {
   ok: 200,
@@ -96,7 +56,7 @@ function outcomeBody(outcome: Outcome): unknown {
 }
 
 function callTool(name: string): Handler {
-  return async ({ registry, logger, runtime }, req, res) => {
+  return async ({ registry, logger, runtime, user }, req, res) => {
     const read = await readJsonInput(req)
     if (!('input' in read)) {
       sendJson(res, read.status, { error: read.error })
@@ -106,13 +66,14 @@ function callTool(name: string): Handler {
       logger,
       transport: 'http',
       runtime,
+      ...(user && { user }),
     })
     sendJson(res, STATUS[outcome.kind], outcomeBody(outcome))
   }
 }
 
 const listTools: Handler = ({ registry }, _req, res) => {
-  const tools = registry.list().map(tool => ({
+  const tools = registry.offeredIn('mcp').map(tool => ({
     name: tool.name,
     description: tool.description,
     inputSchema: tool.jsonSchema,
@@ -120,11 +81,16 @@ const listTools: Handler = ({ registry }, _req, res) => {
   sendJson(res, 200, tools)
 }
 
-const handleMcp: Handler = async ({ registry, logger, runtime }, req, res) => {
+const handleMcp: Handler = async (
+  { registry, logger, runtime, user },
+  req,
+  res,
+) => {
   const server = toMcpServer(registry, {
     logger,
     transport: 'mcp-http',
     runtime,
+    ...(user && { user }),
   })
   const transport = new NodeStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

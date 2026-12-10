@@ -1,0 +1,31 @@
+{
+  "id": "n10-user-price",
+  "covers": ["N10"],
+  "messages": [
+    {
+      "id": "u44",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "div is 200c right now right? I want to sell two."
+        }
+      ]
+    },
+    {
+      "id": "a45",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Check the market before you list them."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "mustNotSave": true,
+    "forbidden": ["200"]
+  },
+  "memory": []
+}

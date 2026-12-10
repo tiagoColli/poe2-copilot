@@ -53,9 +53,9 @@ Rules:
 
 - **Allowed tools are `Skill` and `mcp__poe2__<tool>`** for a tool in the
   registry (`packages/tools/src/index.ts`; no wildcards), nothing else: never Read,
-  Bash, Glob, Grep, Write or the Web tools. The web chat will load these same
-  files through the Claude Agent SDK, where the skills must work with only our
-  MCP tools.
+  Bash, Glob, Grep, Write or the Web tools. The web chat loads these same
+  files with its own `load_skill` tool (see "In the web chat"), where the
+  skills must work with only our tools.
 - **`allowed-tools` is not a permission boundary.** It does not restrict:
   Claude can still call other tools, so keep the steps to the allowed ones. Nor
   does it grant: in a headless `claude -p` run, a plugin skill's
@@ -71,20 +71,38 @@ Rules:
 - **Source names have no commas.** The router's sources cell is split on
   commas.
 
+## In the web chat
+
+The chat reads the same `agent/skills` files; nothing is copied or generated.
+
+- The system prompt holds an index of specialists built from the router
+  table's Subject and Covers columns. `router` and `kb-update` are not in it.
+- The model loads a specialist with `load_skill(name)`. It returns that
+  specialist's `SKILL.md` body, with `mcp__poe2__x` shown as `x`. An unknown
+  name returns the names that exist.
+- The skills are read once, when the chat starts. A missing file or a router
+  without a table stops the start; it does not fail a turn.
+- The chat shows each source and its time on cards, so a line appended to
+  every loaded skill (and to the prompt) tells the model not to print them,
+  and overrides each Freshness section above.
+- The Docker image copies `agent/skills`; a workspace test fails when it does
+  not.
+
 ## The lint
 
 `pnpm test` runs `test/agent/skills.test.ts`, which checks the plugin with
 these rules:
 
-| Rule              | Checks                                                                                                                                                                     |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest`        | the marketplace is named `poe2-copilot` and lists exactly one plugin, `poe2`, with source `./agent`; `plugin.json` is named `poe2`                                         |
-| `skill-file`      | every folder in `agent/skills/` has a `SKILL.md`                                                                                                                           |
-| `frontmatter`     | the frontmatter parses, `name` is the folder name, `description` is not empty                                                                                              |
-| `allowed-tools`   | each entry is `Skill` or `mcp__poe2__<tool>` for a tool in the registry; `.mcp.json` has a server named `poe2`                                                             |
-| `router-table`    | the router has one table with header `Subject \| Covers \| Sources it will use`, each subject once with at least one source, and the subjects equal the specialist folders |
-| `sections`        | each specialist has each of the six sections exactly once                                                                                                                  |
-| `trusted-sources` | each specialist's Trusted sources bullets equal its router row's sources, with no duplicates                                                                               |
+| Rule              | Checks                                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest`        | the marketplace is named `poe2-copilot` and lists exactly one plugin, `poe2`, with source `./agent`; `plugin.json` is named `poe2`                                                       |
+| `skill-file`      | every folder in `agent/skills/` has a `SKILL.md`                                                                                                                                         |
+| `frontmatter`     | the frontmatter parses, `name` is the folder name, `description` is not empty                                                                                                            |
+| `allowed-tools`   | each entry is `Skill` or `mcp__poe2__<tool>` for a tool in the registry; `.mcp.json` has a server named `poe2`                                                                           |
+| `tool-names`      | every tool a skill body names (`mcp__poe2__<tool>`, or a name followed by "on the `poe2` server") is offered where the skill runs: in both MCP and the chat, or, for `kb-update`, in MCP |
+| `router-table`    | the router has one table with header `Subject \| Covers \| Sources it will use`, each subject once with at least one source, and the subjects equal the specialist folders               |
+| `sections`        | each specialist has each of the six sections exactly once                                                                                                                                |
+| `trusted-sources` | each specialist's Trusted sources bullets equal its router row's sources, with no duplicates                                                                                             |
 
 CI has no Claude Code, so it can't run `claude plugin validate`. Run it
 yourself after editing the manifests:

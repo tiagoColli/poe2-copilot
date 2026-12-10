@@ -16,6 +16,7 @@
     "./item-text-testing": "./src/item-text/test-fixtures.ts"
   },
   "dependencies": {
+    "@poe2/shapes": "workspace:*",
     "lru-cache": "^11.5.4",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
+import { docKinds, docStatuses, type DocHit } from '@poe2/db'
+import { docKindValues, docStatusValues, originSchema } from '@poe2/shapes'
 import { toolJsonSchema, ToolError } from './define.ts'
 import { registry } from './index.ts'
-import { kbSearch, statusNote, versionAge } from './kb-search.ts'
+import { kbSearch, originsOfHits, statusNote, versionAge } from './kb-search.ts'
 import { testToolContext } from './test-context.ts'
 
 const ctx = testToolContext()
@@ -129,5 +131,127 @@ describe('no vectors', () => {
       })
       expect(names.filter(name => /vector|embed/i.test(name))).toEqual([])
     }
+  })
+})
+
+function hit(over: Partial<DocHit>): DocHit {
+  return {
+    docId: 'd',
+    title: 't',
+    kind: 'patch_note',
+    url: null,
+    author: null,
+    publishedAt: null,
+    status: 'reviewed',
+    source: 'gggtracker',
+    fetchedAt: new Date('2026-12-01T10:00:00.000Z'),
+    meta: {},
+    gameVersion: '0.5.5',
+    versionsBehind: 0,
+    headingPath: null,
+    snippet: null,
+    score: 1,
+    ...over,
+  }
+}
+
+describe('originsOfHits', () => {
+  test('no hits give no origins', () => {
+    expect(originsOfHits([])).toEqual([])
+  })
+
+  test('hits with the same source, time, version and status give one origin', () => {
+    expect(originsOfHits([hit({}), hit({}), hit({})])).toHaveLength(1)
+  })
+
+  test('an unreviewed and a reviewed hit stay two origins', () => {
+    expect(originsOfHits([hit({}), hit({ status: 'unreviewed' })])).toEqual([
+      {
+        source: 'gggtracker',
+        fetchedAt: '2026-12-01T10:00:00.000Z',
+        gameVersion: '0.5.5',
+      },
+      {
+        source: 'gggtracker',
+        fetchedAt: '2026-12-01T10:00:00.000Z',
+        gameVersion: '0.5.5',
+        status: 'unreviewed',
+      },
+    ])
+  })
+
+  test('hits of different sources and times give one origin each, in order of first appearance', () => {
+    const origins = originsOfHits([
+      hit({ source: 'b' }),
+      hit({ source: 'a' }),
+      hit({ source: 'b', fetchedAt: new Date('2026-12-02T10:00:00.000Z') }),
+      hit({ source: 'a' }),
+    ])
+    expect(origins.map(o => [o.source, o.fetchedAt])).toEqual([
+      ['b', '2026-12-01T10:00:00.000Z'],
+      ['a', '2026-12-01T10:00:00.000Z'],
+      ['b', '2026-12-02T10:00:00.000Z'],
+    ])
+  })
+
+  test('two guide links give two origins, each with its url, imported not fetched', () => {
+    const origins = originsOfHits([
+      hit({
+        kind: 'guide_link',
+        source: 'manual',
+        url: 'https://a.example/g',
+        status: 'unreviewed',
+      }),
+      hit({
+        kind: 'guide_link',
+        source: 'manual',
+        url: 'https://b.example/g',
+        status: 'stale',
+      }),
+    ])
+    expect(origins).toEqual([
+      {
+        source: 'manual',
+        importedAt: '2026-12-01T10:00:00.000Z',
+        gameVersion: '0.5.5',
+        status: 'unreviewed',
+        url: 'https://a.example/g',
+      },
+      {
+        source: 'manual',
+        importedAt: '2026-12-01T10:00:00.000Z',
+        gameVersion: '0.5.5',
+        status: 'stale',
+        url: 'https://b.example/g',
+      },
+    ])
+  })
+
+  test('a reviewed guide link has no status; a non-http url is dropped without failing', () => {
+    const [origin] = originsOfHits([
+      hit({ kind: 'guide_link', source: 'manual', url: 'ftp://x/y' }),
+    ])
+    expect(origin).not.toHaveProperty('status')
+    expect(origin).not.toHaveProperty('url')
+    expect(originSchema.safeParse(origin).success).toBe(true)
+  })
+
+  test('a non guide-link hit never carries a url', () => {
+    expect(
+      originsOfHits([hit({ url: 'https://x.example' })])[0],
+    ).not.toHaveProperty('url')
+  })
+
+  test('a hit without a game version gives an origin without one', () => {
+    expect(originsOfHits([hit({ gameVersion: null })])[0]).not.toHaveProperty(
+      'gameVersion',
+    )
+  })
+})
+
+describe('kb_search output shape', () => {
+  test('the kind and status lists in @poe2/shapes equal the database lists', () => {
+    expect([...docKindValues]).toEqual([...docKinds])
+    expect([...docStatusValues]).toEqual([...docStatuses])
   })
 })

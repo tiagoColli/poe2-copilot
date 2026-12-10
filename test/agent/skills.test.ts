@@ -12,17 +12,24 @@ import {
   ROUTER,
   SECTIONS,
   skillFile,
+  skillToolNames,
   splitFrontmatter,
 } from './check-skills.ts'
 
 const repoRoot = resolve(import.meta.dirname, '../..')
 const real = loadAgent(repoRoot)
-const tools = registry.list().map(tool => tool.name)
+const names = (surface: 'mcp' | 'chat') =>
+  registry.offeredIn(surface).map(tool => tool.name)
+const tools = names('mcp')
+const chatTools = names('chat')
 const SPECIALISTS = ['build-coach', 'economy', 'kb-update', 'price-check']
 const ROUTER_FILE = skillFile(ROUTER)
 
 function problemsOf(tree: AgentTree) {
-  return checkAgent(tree, tools).map(({ rule, file }) => ({ rule, file }))
+  return checkAgent(tree, tools, chatTools).map(({ rule, file }) => ({
+    rule,
+    file,
+  }))
 }
 
 function fileOf(tree: AgentTree, path: string): string {
@@ -133,7 +140,7 @@ describe('the real agent folder', () => {
   it('the real agent folder passes every rule', () => {
     expect(real.skillDirs.filter(dir => dir !== ROUTER)).toEqual(SPECIALISTS)
     expect(tools).toContain('ping')
-    expect(checkAgent(real, tools)).toEqual([])
+    expect(checkAgent(real, tools, chatTools)).toEqual([])
   })
 
   it('kb-update adds guide links through import_guide_links and never fetches the site', () => {
@@ -154,14 +161,25 @@ describe('the real agent folder', () => {
       rows: [
         {
           subject: 'economy',
+          covers:
+            'currency exchange rates, market trends, value of a currency or bulk item',
           sources: ['poe2scout (live)', 'trade site exchange'],
         },
         {
           subject: 'price-check',
+          covers: 'one specific item pasted or described, with mods',
           sources: ['trade site search', 'our price-check history'],
         },
-        { subject: 'build-coach', sources: ['PoB code', 'patch notes', 'KB'] },
-        { subject: 'kb-update', sources: ['KB'] },
+        {
+          subject: 'build-coach',
+          covers: 'a character, passives, skills, gear, PoB code',
+          sources: ['PoB code', 'patch notes', 'KB'],
+        },
+        {
+          subject: 'kb-update',
+          covers: 'add or correct a fact in our KB',
+          sources: ['KB'],
+        },
       ],
     })
   })
@@ -293,7 +311,7 @@ describe('frontmatter', () => {
     const tree = withFile(ECONOMY, text =>
       replaceOnce(text, /^description: .*\n/, line),
     )
-    const problems = checkAgent(tree, tools)
+    const problems = checkAgent(tree, tools, chatTools)
     expect(problems.map(({ rule, file }) => ({ rule, file }))).toEqual([
       { rule: 'frontmatter', file: ECONOMY },
     ])
@@ -327,6 +345,52 @@ describe('frontmatter', () => {
       replaceOnce(text, /^description: .*$/, 'description: ""'),
     )
     expect(problemsOf(tree)).toEqual([{ rule: 'frontmatter', file: ECONOMY }])
+  })
+})
+
+describe('tool-names', () => {
+  const addToTools = (suffix: string) => (text: string) =>
+    replaceOnce(text, /^(`ping` on the .*)$/m, `$1 ${suffix}`)
+
+  it('tool-names: flags a skill body that names a tool that is not in the registry', () => {
+    const tree = withFile(ECONOMY, addToTools('Also mcp__poe2__nope.'))
+    expect(problemsOf(tree)).toEqual([{ rule: 'tool-names', file: ECONOMY }])
+  })
+
+  it('tool-names: flags a Tools line for a tool that is not registered', () => {
+    const tree = withFile(
+      ECONOMY,
+      addToTools('And `nope` on the `poe2` server.'),
+    )
+    expect(problemsOf(tree)).toEqual([{ rule: 'tool-names', file: ECONOMY }])
+  })
+
+  it('tool-names: flags a loadable skill that names an MCP-only tool', () => {
+    const tree = withFile(ECONOMY, addToTools('Also mcp__poe2__run_job.'))
+    expect(problemsOf(tree)).toEqual([{ rule: 'tool-names', file: ECONOMY }])
+  })
+
+  it('tool-names: flags a loadable skill that names a chat-only tool', () => {
+    const tree = withFile(ECONOMY, addToTools('Also mcp__poe2__load_skill.'))
+    expect(problemsOf(tree)).toEqual([{ rule: 'tool-names', file: ECONOMY }])
+  })
+
+  it('tool-names: accepts kb-update naming an MCP-only tool', () => {
+    const body = splitFrontmatter(fileOf(real, skillFile('kb-update'))).body
+    expect(skillToolNames(body)).toContain('import_guide_links')
+    expect(chatTools).not.toContain('import_guide_links')
+    expect(tools).toContain('import_guide_links')
+    expect(problemsOf(real)).toEqual([])
+  })
+
+  it('tool-names: accepts every tool the real skills name', () => {
+    const named = SPECIALISTS.flatMap(dir =>
+      skillToolNames(splitFrontmatter(fileOf(real, skillFile(dir))).body),
+    )
+    expect(named.length).toBeGreaterThan(0)
+    expect(
+      checkAgent(real, tools, chatTools).filter(p => p.rule === 'tool-names'),
+    ).toEqual([])
   })
 })
 

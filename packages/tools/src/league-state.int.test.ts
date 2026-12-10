@@ -4,7 +4,7 @@ import { createTestDb, withLeaguesRollback } from '@poe2/db/testing'
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest'
 import { ToolError } from './define.ts'
 import { registry } from './index.ts'
-import { leagueStateOf } from './league-state.ts'
+import { leagueState, leagueStateOf } from './league-state.ts'
 import { testToolContext } from './test-context.ts'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -45,6 +45,7 @@ async function seed(tx: Db): Promise<void> {
       active: true,
       startsAt: RITES,
       startsAtEstimated: false,
+      lastSeenAt: new Date('2026-09-01T10:00:00Z'),
     },
     {
       name: 'HC Runes of Aldur',
@@ -67,6 +68,13 @@ const T1 = {
   startsAt: '2026-09-04T20:00:00.000Z',
   startsAtEstimated: false,
   gameVersion: '0.5.5',
+  origins: [
+    {
+      source: 'league list',
+      importedAt: '2026-09-01T10:00:00.000Z',
+      league: 'Forbidden Rites',
+    },
+  ],
 }
 
 describe('league_state', () => {
@@ -76,6 +84,45 @@ describe('league_state', () => {
       return leagueStateOf(tx, {}, new Date('2026-09-05T19:59:00Z'))
     })
     expect(state).toEqual(T1)
+  })
+
+  test('a trade2-only league with an estimated start claims no poe.ninja and is unreviewed', async () => {
+    const state = await withLeaguesRollback(db, async tx => {
+      await seed(tx)
+      await tx.insert(leagues).values({
+        name: 'Trade Only',
+        realm: 'poe2',
+        active: false,
+        startsAt: new Date('2026-09-02T00:00:00Z'),
+        startsAtEstimated: true,
+        lastSeenAt: new Date('2026-09-02T00:00:00Z'),
+      })
+      return leagueStateOf(
+        tx,
+        { league: 'Trade Only' },
+        new Date('2026-09-05T00:00:00Z'),
+      )
+    })
+    expect(state.origins).toEqual([
+      {
+        source: 'league list',
+        importedAt: '2026-09-02T00:00:00.000Z',
+        league: 'Trade Only',
+        status: 'unreviewed',
+      },
+    ])
+  })
+
+  test('a league no source listed has no origin', async () => {
+    const state = await withLeaguesRollback(db, async tx => {
+      await seed(tx)
+      return leagueStateOf(
+        tx,
+        { league: 'Standard' },
+        new Date('2026-09-05T00:00:00Z'),
+      )
+    })
+    expect(state.origins).toEqual([])
   })
 
   test('day 2 begins 24 h after the start', async () => {
@@ -204,5 +251,8 @@ describe('league_state', () => {
       return result
     })
     expect(result).toEqual({ kind: 'ok', value: T1 })
+    expect(
+      result.kind === 'ok' && leagueState.output.parse(result.value),
+    ).toBeTruthy()
   })
 })

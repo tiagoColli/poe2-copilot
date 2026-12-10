@@ -1,4 +1,5 @@
 import {
+  DEFAULT_MEMORY_MAX_ENTRIES,
   createHttpClient,
   createMemoryHttpCacheStore,
   createRedactor,
@@ -24,6 +25,7 @@ import {
   type SourceAdapter,
   type Sources,
 } from '@poe2/sources'
+import type { ToolSettings } from '@poe2/tools'
 import { createFallbackCacheStore } from './fallback-store.ts'
 
 /** How long the client waits for its cache store before it goes on without it. */
@@ -41,7 +43,8 @@ export type RuntimeOptions = {
   config: Pick<
     Config,
     'HTTP_CONTACT' | 'HTTP_MAX_WAIT_MS' | 'HOSTED' | (typeof secretKeys)[number]
-  >
+  > &
+    Partial<Pick<Config, 'MEMORY_MAX_ENTRIES'>>
   logger: Logger
   adapters?: readonly SourceAdapter[]
   dbConnectTimeoutMs?: number
@@ -66,6 +69,8 @@ export type Runtime = {
   jobs: JobControl | undefined
   /** Where the response cache lives. `postgres` falls back to memory on failure. */
   cacheStore: 'postgres' | 'memory'
+  /** Process settings every tool call reads, built once from the config. */
+  settings: ToolSettings
   close(): Promise<void>
 }
 
@@ -183,6 +188,9 @@ export function createRuntime({
     db: handle?.db,
     jobs: control,
     cacheStore: handle === undefined ? 'memory' : 'postgres',
+    settings: {
+      memoryMaxEntries: config.MEMORY_MAX_ENTRIES ?? DEFAULT_MEMORY_MAX_ENTRIES,
+    },
     close: () =>
       (closing ??= closeAll([
         () => control?.close() ?? Promise.resolve(),

@@ -1,5 +1,6 @@
 import { ggg } from './ggg.ts'
 import { gggtracker } from './gggtracker.ts'
+import { openrouter } from './openrouter.ts'
 import { poe2scout } from './poe2scout.ts'
 import { poeNinja } from './poe-ninja.ts'
 import { repoe } from './repoe.ts'
@@ -19,6 +20,7 @@ export const adapters = [
   poe2scout,
   trade2Data,
   ggg,
+  openrouter,
   treeTags,
   treeExport,
 ] as const

@@ -39,11 +39,14 @@ export type SourceRaw = {
   url: string
 }
 
+/** Extra request settings of one source call. */
+export type SourceFetchInit = { headers?: Record<string, string> }
+
 export type SourceHttp<N extends string> = {
   getCached: (
     source: N,
     url: string,
-    init: { endpoint: string },
+    init: { endpoint: string } & SourceFetchInit,
   ) => Promise<CachedResponse>
   request: (
     source: N,
@@ -213,6 +216,7 @@ export async function fetchSourceRaw<
   adapter: SourceAdapter<N, E>,
   endpoint: K,
   params: z.input<E[K]['params']>,
+  init: SourceFetchInit = {},
 ): Promise<SourceRaw> {
   const { definition, parsedParams, url } = resolveRequest(
     adapter,
@@ -228,7 +232,10 @@ export async function fetchSourceRaw<
           url,
           definition.body(parsedParams),
         )
-      : await http.getCached(adapter.name, url, { endpoint })
+      : await http.getCached(adapter.name, url, {
+          endpoint,
+          ...(init.headers && { headers: init.headers }),
+        })
 
   const scrubbed = scrubUrl(url)
   if (response.statusCode !== 200) {
@@ -306,7 +313,14 @@ export async function fetchSource<
   adapter: SourceAdapter<N, E>,
   endpoint: K,
   params: z.input<E[K]['params']>,
+  init?: SourceFetchInit,
 ): Promise<SourceResult<z.output<E[K]['response']>>> {
-  const raw = await fetchSourceRaw<N, E, K>(http, adapter, endpoint, params)
+  const raw = await fetchSourceRaw<N, E, K>(
+    http,
+    adapter,
+    endpoint,
+    params,
+    init,
+  )
   return parseSourceBody<N, E, K>(adapter, endpoint, raw)
 }

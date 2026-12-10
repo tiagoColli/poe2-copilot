@@ -1,0 +1,20 @@
+{
+  "name": "@poe2/model",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./summary": "./src/summary/index.ts",
+    "./memory": "./src/memory/index.ts"
+  },
+  "dependencies": {
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "@poe2/core": "workspace:*",
+    "@poe2/sources": "workspace:*",
+    "ai": "7.1.1",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "memory:eval": "node src/memory/eval/cli.ts"
+  }
+}

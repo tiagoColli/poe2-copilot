@@ -1,5 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  readRouterTable,
+  ROUTER_HEADER,
+  skillToolNames,
+  splitFrontmatter,
+  type RouterRow,
+} from '@poe2/tools'
 import { Lexer, type Token, type Tokens } from 'marked'
 import YAML from 'yaml'
 import { z } from 'zod'
@@ -17,22 +24,31 @@ export const SECTIONS = [
   'Freshness',
   'Steps',
 ] as const
-export const ROUTER_HEADER = ['Subject', 'Covers', 'Sources it will use']
 
 export type RuleId =
   | 'manifest'
   | 'skill-file'
   | 'frontmatter'
   | 'allowed-tools'
+  | 'tool-names'
   | 'router-table'
   | 'sections'
   | 'trusted-sources'
 
 export type Problem = { rule: RuleId; file: string; message: string }
 
-export type AgentTree = { files: Map<string, string>; skillDirs: string[] }
+export {
+  readRouterTable,
+  ROUTER_HEADER,
+  skillToolNames,
+  splitFrontmatter,
+  type RouterRow,
+}
 
-export type RouterRow = { subject: string; sources: string[] }
+/** The specialist the chat does not load; it may name any tool MCP offers. */
+export const NOT_LOADABLE = 'kb-update'
+
+export type AgentTree = { files: Map<string, string>; skillDirs: string[] }
 
 export function skillFile(dir: string): string {
   return `${SKILLS}/${dir}/SKILL.md`
@@ -66,18 +82,6 @@ export function loadAgent(repoRoot: string): AgentTree {
   }
   for (const dir of skillDirs) read(skillFile(dir))
   return { files, skillDirs }
-}
-
-const FRONTMATTER = /^---\n([\s\S]*?)\n---(?:\n|$)/
-
-export function splitFrontmatter(text: string): {
-  yaml: string | undefined
-  body: string
-} {
-  const normalized = text.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
-  const match = FRONTMATTER.exec(normalized)
-  if (match === null) return { yaml: undefined, body: normalized }
-  return { yaml: match[1], body: normalized.slice(match[0].length) }
 }
 
 function parseJson(text: string): unknown {
@@ -171,52 +175,12 @@ function allowedToolsOf(data: Frontmatter): string[] {
   return list.filter(tool => tool !== '')
 }
 
-function isTable(token: Token): token is Tokens.Table {
-  return token.type === 'table'
-}
-
 function isHeading(token: Token): token is Tokens.Heading {
   return token.type === 'heading'
 }
 
 function isList(token: Token): token is Tokens.List {
   return token.type === 'list'
-}
-
-function cellText(cell: Tokens.TableCell | undefined): string {
-  return (cell?.text ?? '').trim()
-}
-
-export function readRouterTable(
-  body: string,
-): { rows: RouterRow[] } | { error: string } {
-  const tables = Lexer.lex(body).filter(isTable)
-  const [table] = tables
-  if (tables.length !== 1 || table === undefined) {
-    return { error: `has ${String(tables.length)} tables; expected one` }
-  }
-  const header = table.header.map(cellText)
-  if (header.join(' | ') !== ROUTER_HEADER.join(' | ')) {
-    return {
-      error: `table header is "${header.join(' | ')}"; expected "${ROUTER_HEADER.join(' | ')}"`,
-    }
-  }
-  const rows = table.rows.map(row => ({
-    subject: cellText(row[0]).replace(/^`(.*)`$/, '$1'),
-    sources: cellText(row[2])
-      .split(',')
-      .map(source => source.trim())
-      .filter(source => source !== ''),
-  }))
-  const seen = new Set<string>()
-  for (const { subject, sources } of rows) {
-    if (seen.has(subject))
-      return { error: `subject "${subject}" is listed twice` }
-    if (sources.length === 0)
-      return { error: `row "${subject}" has no sources` }
-    seen.add(subject)
-  }
-  return { rows }
 }
 
 function sectionHeadings(tokens: Token[]): string[] {
@@ -262,12 +226,19 @@ function checkManifests(tree: AgentTree, report: Report) {
   if (mcp !== undefined) report('allowed-tools', MCP, mcp)
 }
 
+type ToolSets = { mcp: ReadonlySet<string>; chat: ReadonlySet<string> }
+
+/** What a skill may name: Claude Code reads every skill, the chat loads all but one, so those need both. */
+function namesFor(dir: string, { mcp, chat }: ToolSets): ReadonlySet<string> {
+  if (dir === NOT_LOADABLE) return mcp
+  return new Set([...mcp].filter(name => chat.has(name)))
+}
+
 function checkSkillFiles(
   tree: AgentTree,
-  tools: readonly string[],
+  sets: ToolSets,
   report: Report,
 ): Map<string, string> {
-  const allowed = new Set(['Skill', ...tools.map(t => `mcp__poe2__${t}`)])
   const bodies = new Map<string, string>()
   for (const dir of tree.skillDirs) {
     const file = skillFile(dir)
@@ -283,6 +254,10 @@ function checkSkillFiles(
       report('frontmatter', file, frontmatter.error)
       continue
     }
+    const allowed = new Set([
+      'Skill',
+      ...[...namesFor(dir, sets)].map(name => `mcp__poe2__${name}`),
+    ])
     for (const tool of allowedToolsOf(frontmatter.data)) {
       if (!allowed.has(tool)) {
         report(
@@ -362,16 +337,42 @@ function checkSpecialist(
   }
 }
 
+function checkToolNames(
+  bodies: Map<string, string>,
+  sets: ToolSets,
+  report: Report,
+) {
+  for (const [dir, body] of bodies) {
+    if (dir === ROUTER) continue
+    const allowed = namesFor(dir, sets)
+    for (const name of skillToolNames(body)) {
+      if (allowed.has(name)) continue
+      let why = 'is not a registered poe2 tool'
+      if (sets.mcp.has(name))
+        why = 'is not offered in the chat, which loads this skill'
+      else if (sets.chat.has(name))
+        why = 'is not offered over MCP, where Claude Code reads this skill'
+      report('tool-names', skillFile(dir), `"${name}" ${why}`)
+    }
+  }
+}
+
+/**
+ * `mcpTools` and `chatTools` are the registry names each surface offers.
+ */
 export function checkAgent(
   tree: AgentTree,
-  tools: readonly string[],
+  mcpTools: readonly string[],
+  chatTools: readonly string[] = mcpTools,
 ): Problem[] {
+  const sets: ToolSets = { mcp: new Set(mcpTools), chat: new Set(chatTools) }
   const problems: Problem[] = []
   const report: Report = (rule, file, message) =>
     problems.push({ rule, file, message })
 
   checkManifests(tree, report)
-  const bodies = checkSkillFiles(tree, tools, report)
+  const bodies = checkSkillFiles(tree, sets, report)
+  checkToolNames(bodies, sets, report)
   const rows = checkRouter(tree, bodies, report)
   for (const [dir, body] of bodies) {
     if (dir !== ROUTER) checkSpecialist(dir, body, rows?.get(dir), report)

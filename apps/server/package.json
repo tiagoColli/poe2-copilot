@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./chat": "./src/chat/index.ts"
   },
   "scripts": {
     "start": "node src/index.ts",
+    "chat": "node src/chat-main.ts",
     "mcp": "node src/stdio.ts",
     "worker": "node src/worker-main.ts",
     "backfill": "node src/backfill/backfill-main.ts",
@@ -18,16 +20,22 @@
     "@poe2/core": "workspace:*",
     "@poe2/db": "workspace:*",
     "@poe2/jobs": "workspace:*",
+    "@poe2/model": "workspace:*",
+    "@poe2/shapes": "workspace:*",
     "@poe2/sources": "workspace:*",
-    "@poe2/tools": "workspace:*"
+    "@poe2/tools": "workspace:*",
+    "ai": "7.1.1",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "~0.45.4",
+    "pg": "^8.23.1",
+    "safe-stable-stringify": "2.5.0",
+    "sirv": "3.0.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/pg": "^8.23.1",
-    "drizzle-orm": "~0.45.4",
-    "pg": "^8.23.1",
     "pg-boss": "~12.40.1",
-    "undici": "^8.14.0",
-    "zod": "^4.6.7"
+    "undici": "^8.14.0"
   }
 }

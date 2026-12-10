@@ -1,0 +1,16 @@
+{
+  "league": "Forbidden Rites",
+  "realm": "poe2",
+  "active": true,
+  "day": 12,
+  "startsAt": "2026-09-04T20:00:00.000Z",
+  "startsAtEstimated": false,
+  "gameVersion": "0.5.5",
+  "origins": [
+    {
+      "source": "league list",
+      "importedAt": "2026-09-01T10:00:00.000Z",
+      "league": "Forbidden Rites"
+    }
+  ]
+}

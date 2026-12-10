@@ -126,8 +126,17 @@ describe('economy_leagues through the real server', () => {
             fetchedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/) as string,
           },
         ],
+        origins: [
+          {
+            source: 'poe-ninja',
+            fetchedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/) as string,
+          },
+        ],
       },
     })
+    expect(
+      Object.keys((first.body as { result: object }).result).sort(),
+    ).toEqual(['leagues', 'origins', 'sources'])
     expect(second).toEqual(first)
     expect(seen).toHaveLength(1)
     expect(seen[0]?.['user-agent']).toBe(

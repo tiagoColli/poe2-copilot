@@ -1,0 +1,55 @@
+# The hosted chat: the web app and its /api routes, its own app next to the
+# worker and the tools server. Deploy with `fly deploy -c fly.chat.toml`.
+# Secrets, set with `fly secrets set` and never here:
+#   HTTP_CONTACT  contact for the upstream sources
+#   DATABASE_URL  from `fly mpg attach <cluster-id> -a poe2-copilot-chat`
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AUTH_SECRET, PUBLIC_BASE_URL,
+#   FIRST_ADMIN_EMAIL  the login keys (README, "Login"); without them the
+#                      machine exits 1 on start
+#   OPENROUTER_API_KEY  the model key; the chat exits 1 without it
+# HTTPS only: a port 80 service would carry session cookies in cleartext.
+# The health check is HTTP on /api/health, which answers without a login.
+# kill_timeout stays above the whole-turn limit (CHAT_TURN_TIMEOUT_MS, 120 s by
+# default), so a deploy lets a running answer finish; never set that key in [env].
+app = 'poe2-copilot-chat'
+primary_region = 'gru'
+kill_signal = 'SIGTERM'
+kill_timeout = '150s'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[experimental]
+  # The image's default command runs the worker; this app runs the chat server.
+  cmd = ['node', 'apps/server/src/chat-main.ts']
+
+[deploy]
+  strategy = 'rolling'
+
+[env]
+  NODE_ENV = 'production'
+  LOG_LEVEL = 'info'
+  HOSTED = 'true'
+  CHAT_PORT = '8789'
+
+[[services]]
+  protocol = 'tcp'
+  internal_port = 8789
+  auto_stop_machines = 'off'
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 443
+    handlers = ['tls', 'http']
+
+  [[services.http_checks]]
+    method = 'GET'
+    path = '/api/health'
+    interval = '15s'
+    timeout = '2s'
+    grace_period = '10s'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '512mb'

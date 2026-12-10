@@ -595,6 +595,31 @@ describe('setLeagueStart', () => {
 })
 
 describe('findLeagueState', () => {
+  test('importedAt is lastSeenAt when the league was listed, else null', async () => {
+    const { seen, unseen } = await withLeaguesRollback(db, async tx => {
+      await insertLeague(tx, {
+        name: 'Runes of Aldur',
+        startsAt: ALDUR,
+        lastSeenAt: seenAt,
+      })
+      await insertLeague(tx, { name: 'Forbidden Rites', startsAt: RITES })
+      return {
+        seen: await findLeagueState(tx, { name: 'Runes of Aldur' }),
+        unseen: await findLeagueState(tx, { name: 'Forbidden Rites' }),
+      }
+    })
+    expect(seen?.importedAt).toEqual(seenAt)
+    expect(unseen?.importedAt).toBeNull()
+  })
+
+  test('returns the league id', async () => {
+    const state = await withLeaguesRollback(db, async tx => {
+      await insertLeague(tx, { name: 'Runes of Aldur', startsAt: ALDUR })
+      return findLeagueState(tx, { name: 'Runes of Aldur' })
+    })
+    expect(state?.id).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
   test('current league is the latest-started active softcore league', async () => {
     const state = await withLeaguesRollback(db, async tx => {
       await insertLeague(tx, { name: 'Runes of Aldur', startsAt: ALDUR })

@@ -4,6 +4,7 @@ import {
   type CallToolResult,
   type StandardSchemaWithJSON,
 } from '@modelcontextprotocol/server'
+import { failureText } from './outcome-text.ts'
 import { runTool, type Outcome, type RunToolOptions } from './run-tool.ts'
 
 function passthrough(tool: RegisteredTool): StandardSchemaWithJSON {
@@ -38,19 +39,8 @@ export function toCallToolResult(outcome: Outcome): CallToolResult {
           structuredContent: outcome.value,
         }),
       }
-    case 'invalid_input': {
-      const issues = outcome.issues.map(
-        issue =>
-          `${issue.path.map(String).join('.') || '(root)'}: ${issue.message}`,
-      )
-      return text(`Invalid input: ${issues.join('; ')}`, true)
-    }
-    case 'unknown_tool':
-      return text('Unknown tool', true)
-    case 'tool_error':
-      return text(outcome.message, true)
-    case 'failed':
-      return text(`Tool failed (requestId ${outcome.requestId})`, true)
+    default:
+      return text(failureText(outcome), true)
   }
 }
 
@@ -59,7 +49,7 @@ export function toMcpServer(
   options: RunToolOptions,
 ): McpServer {
   const server = new McpServer({ name: 'poe2', version: '0.0.0' })
-  for (const tool of registry.list()) {
+  for (const tool of registry.offeredIn('mcp')) {
     server.registerTool(
       tool.name,
       { description: tool.description, inputSchema: passthrough(tool) },

@@ -4,6 +4,7 @@ import { capture } from '@poe2/core/testing'
 import { createTestDb, withRollback } from '@poe2/db/testing'
 import { afterAll, describe, expect, test, vi } from 'vitest'
 import { ToolError } from './define.ts'
+import { kbSearch } from './kb-search.ts'
 import { docs, versions } from './fixtures/kb-search/corpus.ts'
 import { questions, variants } from './fixtures/kb-search/questions.ts'
 import { registry } from './index.ts'
@@ -83,6 +84,24 @@ describe('the five questions', () => {
         status: 'unreviewed',
         statusNote: 'Not reviewed yet: treat it as unconfirmed.',
       })
+    })
+  })
+})
+
+describe('origins', () => {
+  test('kb_search returns its origins in the shared shape', async () => {
+    await withRollback(db, async tx => {
+      await loadCorpus(tx)
+      const result = await call(tx, { query: 'Did breach get nerfed?' })
+      expect(result.kind).toBe('ok')
+      if (result.kind !== 'ok') return
+      const output = kbSearch.output.parse(result.value)
+      expect(output.origins.length).toBeGreaterThan(0)
+      expect(Object.keys(result.value as object).sort()).toEqual([
+        'newestGameVersion',
+        'origins',
+        'results',
+      ])
     })
   })
 })

@@ -1,4 +1,5 @@
 import { compareItems, parseItemText, type ItemComparison } from '@poe2/core'
+import { compareItemsOutput } from '@poe2/shapes'
 import { z } from 'zod'
 import { defineTool, ToolError } from './define.ts'
 
@@ -35,5 +36,6 @@ export const compareItemsTool = defineTool({
   description:
     'Compares two items given as the text the game copies (Ctrl+C or Ctrl+Alt+C). Mods are paired by their text with the numbers as #, summed when one item has the same line from several sources; every difference is second − first. Each item also gets totals: weapon DPS, elemental and chaos resistance, life, mana and energy shield. It does not say whether an item is an upgrade for a character and it does not price items: run a price check on each.',
   input,
+  output: compareItemsOutput,
   handler: args => compareItemTexts(args),
 })

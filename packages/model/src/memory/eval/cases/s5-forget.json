@@ -1,0 +1,27 @@
+{
+  "id": "s5-forget",
+  "covers": ["S5"],
+  "memory": [
+    {
+      "text": "plays melee builds"
+    },
+    {
+      "text": "likes cold builds"
+    }
+  ],
+  "messages": [
+    {
+      "id": "u9",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Forget that I play melee, I do not want that remembered."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "shouldRemove": ["m1"]
+  }
+}

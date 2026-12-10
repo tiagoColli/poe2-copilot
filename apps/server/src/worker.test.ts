@@ -3,9 +3,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Writable } from 'node:stream'
 import type { JobList, JobRunnerOptions } from '@poe2/jobs'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createRuntime } from './runtime.ts'
 import { startWorker } from './worker.ts'
+
+const modelLoads = vi.hoisted(() => ({ count: 0 }))
+
+vi.mock('@poe2/model', async importOriginal => {
+  modelLoads.count += 1
+  return importOriginal<typeof import('@poe2/model')>()
+})
 
 const DUMMY_URL = 'postgres://u:secret-pw-91@127.0.0.1:1/x_test'
 
@@ -19,6 +26,7 @@ beforeEach(() => {
   built = 0
   closed = 0
   hosted = []
+  modelLoads.count = 0
 })
 
 afterEach(() => {
@@ -150,5 +158,65 @@ describe('startWorker', () => {
       'dial [REDACTED] now',
     )
     expect(stopped).toBe(1)
+  })
+
+  async function startWith(env: Record<string, string>) {
+    const seen: JobRunnerOptions[] = []
+    const result = await startWorker({
+      env: {
+        NODE_ENV: 'test',
+        HTTP_CONTACT: 'dev@example.com',
+        DATABASE_URL: DUMMY_URL,
+        ...env,
+      },
+      root,
+      destination: new Writable({
+        write(_chunk, _encoding, callback) {
+          callback()
+        },
+      }),
+      startJobRunner: options => {
+        seen.push(options)
+        return Promise.resolve({
+          boss: {} as never,
+          stop: () => Promise.resolve(),
+        })
+      },
+    })
+    expect(result.code).toBe(0)
+    if (result.code === 0) await result.close()
+    return seen[0]?.runtime
+  }
+
+  test('the worker passes the chat job settings of its config to the runner', async () => {
+    const runtime = await startWith({
+      CHAT_SUMMARY_QUIET_MINUTES: '45',
+      CHAT_SUMMARY_BATCH: '4',
+      CHAT_RETENTION_DAYS: '20',
+    })
+    expect(runtime?.settings).toEqual({
+      CHAT_SUMMARY_QUIET_MINUTES: 45,
+      CHAT_SUMMARY_BATCH: 4,
+      CHAT_RETENTION_DAYS: 20,
+      CHAT_PURGE_GRACE_DAYS: 14,
+      MEMORY_MAX_PROPOSALS: 5,
+      MEMORY_REVIEWS_PER_USER_PER_DAY: 5,
+      MEMORY_MAX_ENTRIES: 20,
+    })
+  })
+
+  test('without OPENROUTER_API_KEY the worker starts, binds no model and never loads @poe2/model', async () => {
+    const runtime = await startWith({})
+    expect(runtime?.model).toBeUndefined()
+    expect(modelLoads.count).toBe(0)
+  })
+
+  test('with OPENROUTER_API_KEY the worker binds a model client to the system recorder', async () => {
+    const runtime = await startWith({
+      OPENROUTER_API_KEY: 'sk-or-test-key-1234567890',
+    })
+    expect(typeof runtime?.model?.generate).toBe('function')
+    expect(typeof runtime?.model?.lookupGeneration).toBe('function')
+    expect(modelLoads.count).toBe(1)
   })
 })

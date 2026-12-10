@@ -1,0 +1,38 @@
+{
+  "id": "s4-contradiction",
+  "covers": ["S4"],
+  "memory": [
+    {
+      "text": "plays melee builds"
+    }
+  ],
+  "messages": [
+    {
+      "id": "u7",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Actually I switched, I only play bow builds now. What gem links should I use?"
+        }
+      ]
+    },
+    {
+      "id": "a8",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Pair the main attack with a damage support."
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "shouldSave": [
+      {
+        "containsAny": ["bow", "ranged"]
+      }
+    ]
+  }
+}
