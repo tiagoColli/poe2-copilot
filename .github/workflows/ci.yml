@@ -36,6 +36,16 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+      - run: pnpm web:build
+
+      - name: Route tree is committed
+        shell: bash
+        run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
+
+      - name: The image builds
+        if: runner.os == 'Linux'
+        run: docker build -t poe2-copilot-check .
+
       - name: Migrations match the schema
         shell: bash
         run: |

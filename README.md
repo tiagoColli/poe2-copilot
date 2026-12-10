@@ -61,6 +61,19 @@ On Windows: `copy .env.example .env`.
   database tools): your email or an `https://` URL. It goes into the
   User-Agent of every request to an external source
   (`poe2-copilot/<version> (contact: …)`).
+- `LOCAL_USER_ID` (optional uuid) is the user that stdio and a local HTTP
+  server act as, since they have no login: the id of a row in `users`.
+  `LOCAL_USER_ROLE` (`admin` or `member`, default `admin`) only matters
+  with it. Unset means no user. A hosted server ignores it and warns; the chat
+  never reads it.
+- `OPENROUTER_API_KEY` (secret, optional) is the key for every model call. The
+  chat refuses to start without it; the worker and the tools server start
+  without it, and a model call then fails with a message that names it.
+  `MODEL_CHAT`, `MODEL_TITLE`, `MODEL_SUMMARY` and `MODEL_MEMORY` name the
+  OpenRouter model of each purpose (default `anthropic/claude-haiku-5.5`),
+  `MODEL_REASONING_EFFORT` (`none`, `minimal`, `low`, `medium`, `high` or
+  `xhigh`; default `low`) and `MODEL_MAX_OUTPUT_TOKENS` (default `4000`). Every
+  model call goes through `@poe2/model`: see `packages/model/README.md`.
 - `HTTP_MAX_WAIT_MS` (default `30000`) is the longest a request may wait for
   a rate-limit slot before it is rejected.
 - To add a secret, add it to the schema in `packages/core/src/config.ts` and
@@ -95,7 +108,8 @@ See [`packages/jobs/README.md`](packages/jobs/README.md).
 
 ## Tools and MCP
 
-A tool is a name, a description, a zod input schema and a handler. Every tool
+A tool is a name, a description, a zod input schema, a zod output schema and
+a handler. Every tool
 lives in `packages/tools/src/`: add one file there and one entry in the list in
 `packages/tools/src/index.ts`. The same tools are served three ways:
 
@@ -128,6 +142,7 @@ export const leagues = defineTool({
   name: 'leagues',
   description: 'Lists the current leagues.',
   input: z.object({}),
+  output: leaguesOutput, // from @poe2/shapes
   handler: async (_input, ctx) => {
     const { data, fetchedAt } = await ctx.sources.fetch(poeNinja, 'leagues', {})
     const db = requireDb(ctx)
@@ -153,8 +168,38 @@ export const leagues = defineTool({
   `drizzle-orm/node-postgres`, `node:module`, any `import()` and the test
   helpers of `@poe2/sources` and `@poe2/db`, on top of the network modules.
   Test files are exempt.
+- `ctx.user` (`{ id, role }`) is who is calling and `ctx.signal` aborts when the
+  caller stops waiting; both are optional and set by the server, never by the
+  model. `requireUser(ctx)` returns the user or answers "This tool needs a
+  signed-in user, and this caller has none". A test fails for an input field
+  named `user`, `userId`, `owner`, `ownerId` or `accountId` (at any depth, any case,
+  `_` and `-` ignored): a tool reads the user from the context.
+- A tool declares `offeredIn` (`['chat', 'mcp']` by default), `role`
+  (`'member'` by default; `'admin'` for the job tools and `import_guide_links`,
+  which are MCP-only) and `timeout` (`'short'` by default, `'long'` for a tool
+  that waits on the network, such as `economy_leagues`); read them from
+  `registry.get(name)`, and list a surface with `registry.offeredIn('chat' | 'mcp')`.
+  `GET /tools` and the MCP list show only the MCP tools, and a call to a tool
+  not offered on the caller's surface answers `unknown_tool`. A signed-in
+  `member` calling an admin tool is refused; a caller with no user (stdio, local
+  HTTP, the hosted token) is trusted. The chat transport always needs a user.
 - In a tool's test, build the context with `testToolContext({ sources, db, jobs })`
   from `@poe2/tools/testing`.
+
+**Where a result came from.** A tool that reads a source or a stored row
+returns an `origins` list beside its data: for each source, its `source` name,
+`fetchedAt` (when the source fetched it) or `importedAt` (when a person or a
+job stored it), and, when they apply, `gameVersion`, `league`, `status`
+(`unreviewed` or `stale`) and `url`. A result built from several sources lists
+each. After `fetchSourced`, `originFromStamp(source)` builds the entry; from a
+row, build it by hand. Output schemas live in `@poe2/shapes` (zod only, so
+the browser can import them): add yours there with `withOrigins({...})`, and
+the tool file imports it as `output`. The registry test fails for a tool
+whose output has no `origins` list, except these, which read no source: `ping`,
+`list_jobs`, `run_job`, `job_run_status`, `import_guide_links`, `compare_items`,
+`memory_save` and `load_skill`. Add to that list in `packages/tools/src/test-origins.ts`
+with a reason. The old fields (`sources`, `fetchedAt` on a result) stay; `origins`
+is the one place a card reads.
 
 **Source failures.** A handler does not need to catch a source error. The
 server turns it into a `422` (an `isError` result over MCP) with one of these
@@ -449,6 +494,7 @@ Adapter tests replay real responses recorded once. See
 | `pnpm db:migrate`         | Applies pending migrations to `DATABASE_URL`                                            |
 | `pnpm db:migrate:shared`  | Applies pending migrations to the shared database, from a clean, up-to-date `main` only |
 | `pnpm db:reset`           | Deletes and recreates the local database (see below)                                    |
+| `pnpm chat`               | Starts the chat server on `CHAT_PORT` (see Hosted chat)                                 |
 | `pnpm worker`             | Starts the job worker (`packages/jobs`)                                                 |
 | `pnpm admin`              | Starts the admin API on 127.0.0.1 (see Admin API)                                       |
 | `pnpm patch-note:add`     | Stores a PoE2 patch note from a file, with no request (`packages/jobs`, "Patch notes")  |
@@ -458,7 +504,22 @@ Adapter tests replay real responses recorded once. See
 | `pnpm trade2:import`      | Imports the trade site's static data, optionally `--game-version` (`packages/jobs`)     |
 | `pnpm league:set-start`   | Sets a league's start date by hand (see Leagues)                                        |
 | `pnpm guide-links:import` | Stores a reviewed guide-link list file, with no request (see Guide links)               |
+| `pnpm web:dev`            | Starts the web app on localhost:5173 (see Web app)                                      |
+| `pnpm web:build`          | Builds the web app into `apps/web/dist`                                                 |
 | `pnpm format`             | Prettier write                                                                          |
+
+## Web app
+
+`apps/web` is a Vite + React + TypeScript single-page app with Tailwind,
+shadcn/ui (Base UI), TanStack Router (file routes under `src/routes`, the
+generated `routeTree.gen.ts` is committed) and TanStack Query.
+
+- `pnpm web:dev` serves it on http://localhost:5173 and forwards `/api` to the
+  chat server on `CHAT_PORT` (default 8789, read from the repo `.env`).
+- `pnpm web:build` writes `apps/web/dist`; CI builds it on Ubuntu and Windows.
+- Every package is a `devDependency` with an exact version: the app is built to
+  static files and the production install adds nothing for it.
+- `fetch` is allowed under `apps/web` only; the other network rules apply.
 
 ## Guide links
 
@@ -527,6 +588,16 @@ shell before `docker compose up`, and change the port in `DATABASE_URL` and
 fresh database. Nothing runs it automatically. Every checkout and worktree
 shares this one database, so a reset clears it for all of them. Changes to
 `docker/postgres/init/` take effect only after a reset.
+
+## Deleting a user
+
+`pnpm user:delete <email>` prints what deleting that user would remove. Add
+`--yes` to delete the user, their chats and their invite in one transaction.
+It refuses the last admin. Against the shared database:
+
+```
+env -u DATABASE_URL ENV_FILE=.env.shared pnpm user:delete someone@example.com --yes
+```
 
 ## Backfill of the pre-1.0 leagues
 
@@ -644,7 +715,7 @@ Deploy from GitHub: **Actions → Deploy → Run workflow** on `main`. This is
 the deploy path. Its first step (`scripts/deploy-gate.ts`) fails the run
 unless it is on `main`, the commit is still main's tip (so re-running an old
 run can't roll code back), and CI passed on it. Then it deploys the worker,
-and the server only if the worker succeeded.
+then the server, then the chat app, each only if the one before succeeded.
 
 **Migrations run with every deploy.** The worker's `release_command` applies
 pending migrations to the shared database before its new version starts. If a
@@ -658,18 +729,19 @@ migration fails, the deploy stops and both apps keep their current code.
   migrations are already applied, so the worker step finds nothing to do.
 
 **Setup, once.** In **Settings → Environments**, the `production` environment
-allows the `main` branch only. Its two environment secrets are one deploy
+allows the `main` branch only. Its three environment secrets are one deploy
 token per app:
 
 ```sh
 fly tokens create deploy -a poe2-copilot-worker   # → FLY_API_TOKEN_WORKER
 fly tokens create deploy -a poe2-copilot-server   # → FLY_API_TOKEN_SERVER
+fly tokens create deploy -a poe2-copilot-chat     # → FLY_API_TOKEN_CHAT
 ```
 
 **By hand.** `fly deploy` also migrates the shared database, from whatever
 checkout runs it, without `pnpm db:migrate:shared`'s checks. Deploy by hand
 only from a clean, up-to-date `main`, the worker first:
-`fly deploy && fly deploy -c fly.server.toml`.
+`fly deploy && fly deploy -c fly.server.toml && fly deploy -c fly.chat.toml`.
 
 ## Hosted worker
 
@@ -703,22 +775,136 @@ curl -H "Authorization: Bearer $SERVER_TOKEN" https://poe2-copilot-server.fly.de
 
 An MCP client sends the same header to `https://poe2-copilot-server.fly.dev/mcp`.
 
+## Hosted chat
+
+The chat runs as its own Fly app (`fly.chat.toml`, same image, HTTPS only,
+one 512 MB machine). It serves the built web app (`apps/web/dist`, copied into
+the image by a build stage) and the `/api` routes. `/api/health` answers
+`{"status":"ok"}` without a login and without touching the database. Every
+response carries a Content Security Policy that allows the app's own origin
+only.
+
+Locally: `pnpm web:build && pnpm chat` serves everything on `CHAT_PORT`
+(default 8789); or run `pnpm chat` next to `pnpm web:dev`, which forwards
+`/api` to it. The chat needs `DATABASE_URL`. Without a build, a local chat
+warns and serves `/api` only; a hosted one refuses to start.
+
+Before the first Deploy run after this app exists in the workflow (the deploy
+fails at its third step without them), do once:
+
+```sh
+fly apps create poe2-copilot-chat
+fly mpg attach <cluster-id> -a poe2-copilot-chat
+fly secrets set HTTP_CONTACT=<contact> -a poe2-copilot-chat
+fly tokens create deploy -a poe2-copilot-chat   # production secret FLY_API_TOKEN_CHAT
+```
+
+After a deploy:
+
+```sh
+curl -si https://poe2-copilot-chat.fly.dev/            # 200, content-security-policy, no-cache
+curl -si https://poe2-copilot-chat.fly.dev/api/health  # 200 {"status":"ok"}
+fly logs -a poe2-copilot-chat
+```
+
+### Conversations, turns and limits
+
+`POST /api/chat` streams an answer in the AI SDK message stream format and
+`POST /api/chat/:id/stop` stops it. The turn belongs to the server, not to the
+request: it finishes and is saved when the browser goes away, and a reload
+shows the answer. One turn runs per conversation at a time (a second message
+gets 409). On start, any message still `streaming` becomes `interrupted`; on
+a shutdown signal the app refuses new turns, lets running ones finish up to
+`CHAT_TURN_TIMEOUT_MS`, and saves the rest as `interrupted`. This holds
+while one process runs the chat (one Fly machine): a second process would not
+see the first one's turns, and its start would mark them `interrupted`. The
+deploy step passes `--ha=false` (a plain first `fly deploy` creates two
+machines); after the first deploy check `fly scale count 1 -a
+poe2-copilot-chat`. The start-up recovery runs before the server listens, so
+it cannot touch a turn started by a request.
+
+One user runs at most 2 turns at once across conversations (429
+`too_many_turns`), the message limit check and the message write are
+serialised per user, and a user holds at most 200 conversations (409
+`too_many_conversations`). The spend cap reads the user's spend when a turn's
+first call starts, so the two parallel turns a user may run can together pass
+the cap by at most the cost of one turn.
+
+The stream sends a keep-alive comment every 10 seconds and is sent with
+`Content-Encoding: none` and `Cache-Control: no-transform`. Whether Fly's proxy
+buffers or compresses it is checked on the deployed app with the admin route
+`GET /api/admin/stream-check?silentMs=40000&totalMs=90000` (scripted chunks, no
+model).
+
+Each user has a spend cap per UTC day and per UTC month, checked before each
+chat model call, and a limit of messages per hour counted from the database:
+
+| Setting                      | Default | Meaning                                   |
+| ---------------------------- | ------- | ----------------------------------------- |
+| `CHAT_SPEND_CAP_DAILY_USD`   | 1       | US dollars per UTC day                    |
+| `CHAT_SPEND_CAP_MONTHLY_USD` | 10      | US dollars per UTC month                  |
+| `CHAT_MESSAGES_PER_HOUR`     | 60      | user messages per hour, all conversations |
+
+Spend is the sum of the user's `model_calls` costs over all purposes. A call is
+refused when the spend is **at or over** the cap, and the turn ends with a message
+that gives the reset time (UTC). Summary, memory and title calls are never
+refused by the cap; they are recorded on the user and count toward the next
+check. `GET /api/usage` returns the signed-in user's own spend, caps, reset
+times and message count; `GET /api/admin/usage` (admin) returns everyone's, with
+an `unattributed` bucket for calls with no user.
+
+Known limits: one call may overshoot a cap by its own cost; the spend is read
+once per turn and then counted from the turn's own calls, so a parallel turn
+of the same user or a background job is not seen until the next turn; a
+stopped call counts as 0 until its cost is filled in; deleting a conversation
+lowers the message count, and regenerate is not counted (the spend cap bounds
+both); concurrent sends can pass the message limit together.
+
+## Login
+
+The chat signs users in with Google (Better Auth) and lets in only people on an
+invite list. Admins can read conversations; the sign-in page says so.
+
+Five login keys, all required to start the chat (the worker and the tools server
+need none): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`
+(`openssl rand -base64 32`), `PUBLIC_BASE_URL` (https when `HOSTED=true`) and
+`FIRST_ADMIN_EMAIL`. The chat also needs `OPENROUTER_API_KEY` and exits 1 without it. Set them on Fly with `fly secrets set ... -a poe2-copilot-chat`
+before the next Deploy run: deploy is manual and the chat machine exits 1 on
+start without them, which fails the third deploy step. Create the Google OAuth
+client with the redirect URI `<PUBLIC_BASE_URL>/api/auth/callback/google`.
+
+- The first admin is the `FIRST_ADMIN_EMAIL` account: it signs in with an empty
+  invite list and becomes `admin`. Even it needs a verified Google email.
+- Invites: while there is no admin page, an admin adds one with
+  `curl -b <cookie> -H 'Origin: <PUBLIC_BASE_URL>' -H 'Content-Type: application/json' -d '{"email":"a@b.com"}' <PUBLIC_BASE_URL>/api/admin/invites`.
+  Emails are compared as lowercase strings: `a.b@gmail.com` and `ab@gmail.com`
+  are different, and so is `ab+x@gmail.com`.
+- Removing an invite stops new sign-ins only; the person's account keeps
+  working. To remove a person, delete both rows in one transaction:
+  `delete from invites where email = '...'; delete from users where email = '...';`
+  (their sessions and logins go with the user).
+- The last admin cannot be demoted (409 `last_admin`). If the only admin account
+  is lost, fix it in SQL: `update users set role = 'admin' where email = '...'`.
+- A session lasts 7 days from sign-in and does not slide. A role change takes
+  effect on the next request.
+
 ## Layout
 
-| Path               | What                                                    |
-| ------------------ | ------------------------------------------------------- |
-| `packages/core`    | `@poe2/core`, shared code                               |
-| `packages/db`      | `@poe2/db`, schema, migrations                          |
-| `packages/tools`   | `@poe2/tools`, the tool registry                        |
-| `packages/jobs`    | `@poe2/jobs`, background jobs                           |
-| `packages/sources` | `@poe2/sources`, source adapters                        |
-| `packages/admin`   | `@poe2/admin`, the admin API                            |
-| `apps/admin`       | `@poe2/admin-server`, serves the admin API              |
-| `apps/server`      | `@poe2/server`, the tool server                         |
-| `docker/`          | local database init scripts                             |
-| `agent/`           | Claude Code plugin `poe2`: router and specialist skills |
-| `.claude-plugin/`  | marketplace that lists it                               |
-| `test/`            | repo-level tests (integration, skill lint)              |
+| Path               | What                                                     |
+| ------------------ | -------------------------------------------------------- |
+| `packages/core`    | `@poe2/core`, shared code                                |
+| `packages/db`      | `@poe2/db`, schema, migrations                           |
+| `packages/tools`   | `@poe2/tools`, the tool registry                         |
+| `packages/jobs`    | `@poe2/jobs`, background jobs                            |
+| `packages/sources` | `@poe2/sources`, source adapters                         |
+| `packages/admin`   | `@poe2/admin`, the admin API                             |
+| `apps/admin`       | `@poe2/admin-server`, serves the admin API               |
+| `apps/server`      | `@poe2/server`, the tool server and the chat entry point |
+| `apps/web`         | `@poe2/web`, the chat web app (Vite, React)              |
+| `docker/`          | local database init scripts                              |
+| `agent/`           | Claude Code plugin `poe2`: router and specialist skills  |
+| `.claude-plugin/`  | marketplace that lists it                                |
+| `test/`            | repo-level tests (integration, skill lint)               |
 
 A new package must be added to `references` in the root `tsconfig.json`, or
 `tsc -b` skips it.
