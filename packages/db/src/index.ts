@@ -149,14 +149,17 @@ export {
 } from './search-docs.ts'
 export {
   EVENT_LEVELS,
+  accounts,
   docChunks,
   docKinds,
+  docStatuses,
   docMentions,
   docs,
   gameVersions,
   httpCache,
   ingestEvents,
   ingestRuns,
+  invites,
   leagues,
   rawObjects,
   refAscendancies,
@@ -180,12 +183,27 @@ export {
   refTreeNodes,
   refUniques,
   RUN_STATUSES,
+  sessions,
   statBridge,
   RUN_TRIGGERS,
+  USER_ROLES,
+  users,
+  verifications,
   type EventLevel,
   type RunStatus,
   type RunTrigger,
+  type UserRole,
 } from './schema/index.ts'
+export {
+  addInvite,
+  deleteUserAndInvite,
+  isInvited,
+  listInvites,
+  normaliseEmail,
+  removeInvite,
+  type Invite,
+} from './invites.ts'
+export { LastAdminError, setUserRole, type User } from './users.ts'
 export {
   REFRESH_TREE,
   treeDataVersion,

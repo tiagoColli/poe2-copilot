@@ -646,6 +646,40 @@ crashing the process.
 `purgeRunEvents(db, before)` deletes the events older than `before`. Runs are
 never deleted.
 
+## User-owned data
+
+The chat tables are `conversations`, `messages`, `tool_calls`, `model_calls` and `message_feedback`. Every one carries a user (on `model_calls` it may be null). Messages are a tree: an edit or a regenerate adds a sibling under the same parent and moves `conversations.current_message_id`; nothing is deleted, and reading follows the current path.
+
+Code reaches these tables only through three entry points, none of them the `@poe2/db` barrel:
+
+- `@poe2/db/chat`: `createUserData(db, user)` builds repositories whose every query carries the user id. `dataForSession(db, session)` is the only way a route gets data: a member gets the user layer, an admin also gets `admin`, nobody gets `system`.
+- `@poe2/db/admin`: `createAdminData(db, admin)` reads any user's conversations and throws `ForbiddenError` for anyone but an admin.
+- `@poe2/db/system`: `createSystemData(db)` does work that belongs to no user (marking streaming messages interrupted at startup). Only the worker, the chat start file and the jobs may import it.
+
+ESLint enforces this by import path (`chat-data-lint.test.ts` proves it): the schema modules of the owned tables, and their names from `schema/index.ts`, may be imported only inside `packages/db/src/chat/` and `schema/`.
+
+Stored parts are the AI SDK's message parts. `ai` is loaded lazily, inside `chat/parts.ts` only, so a tool that uses the data layer does not load it (about 20 MB). Reasoning parts and `reasoning_details` are not stored. A row whose parts no longer validate is left out of `readPath` and listed in `problems`; a caller must not build a model history from a path that has any.
+
+To add a user-owned table: give it a user column with `on delete cascade` (or `set null` with a reason, as `model_calls` and `invites.invited_by_user_id` do), put its repository in `packages/db/src/chat/`, add its seed to `delete-user.int.test.ts`, an isolation case to `isolation.int.test.ts`, and its schema file and export names to the lint constants in `eslint.config.js`.
+
+### Chat memory
+
+`user_memory` holds one line per row that a user wants the chat to remember (`createUserData(db, user).memory`: `list`, `count`, `add`, `remove`). The text follows `memoryTextSchema` from `@poe2/core` (one line, at most 200 characters, no link or hidden character) and is unique per user. The list is capped by `MEMORY_MAX_ENTRIES` (default 20); entries of an ended league count toward it, and the user frees room on the Memory page. `add` counts and inserts inside one transaction under `pg_advisory_xact_lock(memoryLockKey(userId))`, so two parallel saves cannot pass the limit together; anything else that changes the count takes the same key. Saving a text that is already there returns the existing row and uses no slot.
+
+`conversation_id` and `league_id` are `on delete set null`: memory is kept until the user deletes it, also when the conversation is deleted or purged, or the league row is removed (the entry then reads as general). The user's row goes with the user. `user_memory` is in the kept list of `retention.ts`. `remove` deletes the row and, in the same transaction, blanks the entry's text (`[deleted]`) in the stored copies of it that other tickets add (`memory_reviews.changes`, session blocks); summaries are left.
+
+#### Automatic memory
+
+After `summarize-conversations` has written a summary, the same run reviews it: a cheap model proposes changes to the list from the user's own words, a stronger one (`MODEL_MEMORY_REVIEW`; unset turns the step off) approves, edits or rejects each, and `applyReview` (`createSystemData(db).memoryReviews.apply`) writes the approved ones under the memory lock and the review row in one transaction. `memory_reviews` has one row per (conversation, `covered_until`) with a status (`retry`, `done`, `failed`; three attempts), the changes made and `told_at`. `covered_until` is compared as text in SQL, never through a `Date`. A review reads only user text newer than the previous review's `covered_until`, so an entry the user deleted is not re-added from old messages. `memory.listLoadable(now)` is what a new chat loads (general entries and those of a running league). `memoryReviews.untoldChanges()` and `markTold(ids)` give the next chat what was noted, once. Deleting an entry blanks its text (`[deleted]`) in the `text` and `previousText` of that user's review changes; `memory_reviews` is in the kept list of `retention.ts` and goes with the user.
+
+### Session context
+
+`conversations.session_context` (jsonb, nullable) holds the background block a new chat starts with: `{ version: 1, text, builtOn, league }`, parsed with a zod schema on read. `conversations.setSessionContext(id, value)` writes it only while it is null and returns false when one is already stored or the conversation is not the user's, so a block never changes after the first turn. `summaries.latestExcept(conversationId)` returns the newest summary (by `covered_until`, as text) of another conversation of the same user, or nothing.
+
+The block is data the app writes from stored rows (league and day, the memories a new chat may load, what the last review noted, the last conversation's summary), cut to `CHAT_SESSION_CONTEXT_CHARS` (default 3000): the oldest memories leave first, then the last conversation, never the noted lines. Deleting a memory blanks its text in stored blocks (`[deleted]`), and the retention purge sets `session_context` to null on the rows it keeps (`PURGE_CLEARED_COLUMNS`).
+
+A chat request is laid out as: system prompt, tool list, the block (a leading user message), the compaction summary if any, the stored history, and, when the league day has moved on since the block was built, a one-line update appended to the newest user message at request time (never stored).
+
 ## Migrations
 
 Migrations run only when you ask. The server never runs them on start.

@@ -4,6 +4,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./chat": "./src/chat/index.ts",
+    "./admin": "./src/admin.ts",
+    "./system": "./src/system.ts",
     "./testing": "./src/testing.ts",
     "./run-store-contract": "./src/run-store-contract.ts",
     "./run-store-testing": "./src/memory-run-store.ts"
@@ -11,6 +14,8 @@
   "scripts": {
     "generate": "drizzle-kit generate",
     "game-version": "node src/game-version-cli.ts",
+    "user-delete": "node src/user-delete-cli.ts",
+    "report-eval-case": "node src/report-eval-case-cli.ts",
     "guide-links": "node src/guide-links-cli.ts",
     "league": "node src/league-cli.ts",
     "migrate": "node src/migrate-cli.ts",
@@ -18,10 +23,14 @@
   },
   "dependencies": {
     "@poe2/core": "workspace:*",
+    "@poe2/model": "workspace:*",
+    "@poe2/shapes": "workspace:*",
+    "ai": "7.1.1",
     "drizzle-orm": "~0.45.4",
     "marked": "^18.4.0",
     "pg": "^8.23.1",
-    "pg-boss": "~12.40.1"
+    "pg-boss": "~12.40.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",

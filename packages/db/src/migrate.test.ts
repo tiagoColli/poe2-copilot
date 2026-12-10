@@ -70,6 +70,8 @@ describe('migration call sites', () => {
   const root = findRepoRoot()
   if (root === undefined) throw new Error('repo root not found')
   const allowed = [
+    'apps/server/src/chat/test-db.ts',
+    'packages/db/src/chat/int-support.ts',
     'packages/db/src/index.ts',
     'packages/db/src/jobs-schema.ts',
     'packages/db/src/migrate-cli.ts',
